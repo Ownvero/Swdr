@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 import handler from '../api/team';
 import type { TeamResponse, TeamSignedIn } from '../src/workspace/team-contract';
 import { startTestDatabase } from '../tests/support/team-postgres';
-import { getPool } from './team-db';
+import { closePool } from './team-db';
 import { ensureSchema, schemaStatements, teamDatabaseUrl } from './team-migrate';
 
 const databaseUrl = process.env.SWDR_TEST_DATABASE_URL;
@@ -32,9 +32,8 @@ test('a fresh database is migrated on first use, so open sign-up works with only
   const isolated = await startTestDatabase({ isolated: true });
   const database = new Pool({ connectionString: isolated.url, allowExitOnIdle: true });
   const other = new Pool({ connectionString: isolated.url, allowExitOnIdle: true });
-  const pools = [database, other];
   t.after(async () => {
-    await Promise.all(pools.map(pool => pool.end()));
+    await Promise.all([database.end(), other.end(), closePool()]);
     await isolated.stop();
   });
   await Promise.all([ensureSchema(database), (async () => {
@@ -52,7 +51,6 @@ test('a fresh database is migrated on first use, so open sign-up works with only
   process.env.DATABASE_URL = isolated.url;
   process.env.SWDR_TEAM_SIGNUP = 'open';
   delete process.env.SWDR_TEAM_DATABASE_URL;
-  pools.push(getPool());
   t.after(() => { delete process.env.DATABASE_URL; delete process.env.SWDR_TEAM_SIGNUP; });
 
   const server = createServer((request, response) => { void handler(request, response); });

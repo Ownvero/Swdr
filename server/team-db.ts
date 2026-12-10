@@ -6,6 +6,13 @@ import { TeamFault } from './team-model.js';
 let pool: Pool | undefined;
 let poolUrl: string | undefined;
 
+export async function closePool(): Promise<void> {
+  const previous = pool;
+  pool = undefined;
+  poolUrl = undefined;
+  await previous?.end();
+}
+
 export async function transaction<T>(pool: Pool, run: (db: PoolClient) => Promise<T>): Promise<T> {
   const db = await pool.connect();
   try {
@@ -27,8 +34,7 @@ export function getPool(): Pool {
   if (!connectionString) throw new TeamFault(503, 'Private team access is not configured.');
   // A changed connection string (a rotated credential or a new database) gets a fresh pool.
   if (pool && poolUrl !== connectionString) {
-    void pool.end().catch(() => undefined);
-    pool = undefined;
+    void closePool().catch(() => undefined);
   }
   if (!pool) {
     poolUrl = connectionString;

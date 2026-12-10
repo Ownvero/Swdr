@@ -13,6 +13,7 @@ import { extname, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Pool } from 'pg';
 import handler from '../../api/team.js';
+import { closePool } from '../../server/team-db.js';
 import { startTestDatabase } from './team-postgres.js';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -80,7 +81,7 @@ export async function startTeamServer(options: { port?: number; signup?: 'open' 
       const closed = new Promise<void>(done => server.close(() => done()));
       server.closeAllConnections();
       await closed;
-      await database.end();
+      await Promise.all([database.end(), closePool()]);
       await db.stop();
     }
   };
