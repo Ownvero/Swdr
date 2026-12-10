@@ -40,7 +40,7 @@ export function parseRoute(location: Pick<Location, 'hash' | 'pathname'> = windo
     projectId, documentId: documentId || undefined, view: view as Destination, revisionId: params.get('rev') ?? undefined,
     sceneId: params.get('scene') ?? undefined, blockId: params.get('block') ?? undefined, shotId: params.get('shot') ?? undefined,
     tab: params.get('tab') ?? undefined, character: params.get('character') ?? undefined,
-    storyAsOf: view === 'story' ? params.get('asOf') ?? undefined : undefined
+    storyAsOf: params.get('asOf') ?? undefined
   };
 }
 
@@ -59,7 +59,7 @@ export function encodeRoute(route: Route): string {
   if (route.shotId) params.set('shot', route.shotId);
   if (route.tab) params.set('tab', route.tab);
   if (route.character) params.set('character', route.character);
-  if (route.view === 'story' && route.storyAsOf !== undefined) params.set('asOf', route.storyAsOf);
+  if (route.storyAsOf !== undefined) params.set('asOf', route.storyAsOf);
   const query = params.size ? `?${params}` : '';
   return `#p/${route.projectId}/${route.view}${route.documentId ? `/${route.documentId}` : ''}${query}`;
 }

@@ -143,8 +143,9 @@ export function App() {
     const project = projects.find(item => item.id === next.projectId);
     const opening = project?.documents.find(item => item.id === next.documentId);
     if (project) remember(project, next.view, opening);
-    go(next);
-  }, [go, projects, remember]);
+    const sameDocument = project?.id === route.projectId && opening?.id === head?.id;
+    go({ ...next, storyAsOf: next.storyAsOf ?? (sameDocument ? route.storyAsOf : undefined) });
+  }, [go, head?.id, projects, remember, route.projectId, route.storyAsOf]);
 
   function openProject(project: Project, view: Destination = 'project', selected?: DocumentModel) {
     const opening = selected ?? project.documents[0];
@@ -221,7 +222,7 @@ export function App() {
 
   const selectDocument = useCallback((documentId: string) => {
     if (!active || documentId === route.documentId) return;
-    go({ ...route, documentId, revisionId: undefined, sceneId: undefined, blockId: undefined, shotId: undefined }, { replace: true });
+    go({ ...route, documentId, revisionId: undefined, sceneId: undefined, blockId: undefined, shotId: undefined, storyAsOf: undefined }, { replace: true });
   }, [active, go, route]);
 
   const collapsed = writing ? sidebar.writing : sidebar.other;
