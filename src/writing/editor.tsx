@@ -15,7 +15,7 @@ import { Kbd } from '@astryxdesign/core/Kbd';
 import { sceneList } from '../model';
 import { newId } from '../model';
 import type { Block, BlockKind, DocumentModel, ScriptComment, SourceRef, WorkspaceViewProps } from '../model';
-import { geometryFor, paginateDocument } from './layout';
+import { geometryFor, markDetachedPageLocks, paginateDocument } from './layout';
 import { pairDialogue } from './keyboard';
 import { StoryDrawer } from './StoryDrawer';
 import { isStoryProject, storyWorkspaceTitle } from '../story/story-profile';
@@ -290,7 +290,14 @@ export function WritingView(props: WritingProps) {
       emitted.current = blocks;
       const comments = reanchor(current.comments, commentAnchors(ed.state));
       emittedComments.current = comments;
-      emit(working => comments === working.comments ? { ...working, blocks } : { ...working, blocks, comments });
+      emit(working => {
+        const lockedPages = markDetachedPageLocks(working.lockedPages, blocks);
+        return {
+          ...working, blocks,
+          ...(comments === working.comments ? {} : { comments }),
+          ...(lockedPages === working.lockedPages ? {} : { lockedPages })
+        };
+      });
     };
 
     const editor: EditorView = new EditorView(mount.current, {

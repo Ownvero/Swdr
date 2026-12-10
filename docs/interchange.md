@@ -21,6 +21,8 @@ PDF extraction supports a bounded set of page text structures. It presents a rec
 
 Inputs are capped at 24 MB compressed and ZIP expansion is capped at 80 MB. Export a standalone archive before clearing local workspace data. Original attachments in the archive are identified by asset ID and keep their bytes.
 
+Revision sources retain their episode IDs even after a working script is unlinked. If that episode has been removed, restoring the revision as a new draft uses the working script's current episode or leaves it standalone. Storyboard images referenced by a retained revision stay in use in Files & media. If a locked page loses its first block, its archive preserves the inactive anchor. Older archives can restore an unmarked inactive anchor when a retained revision contains the original block.
+
 ## Repeatable checks
 
 Run `node --import tsx --test src/interchange/interchange.test.ts` with Node 22 and installed dependencies. The fixtures check editable script fields, A4 and Letter media boxes, PDF classifications, AV timing and formats, scene and cue identity, and native project archive recovery. Commercial-format claims are limited to the supported fields and conversion exercises above.

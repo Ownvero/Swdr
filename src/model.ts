@@ -52,6 +52,8 @@ export interface TitlePage {
 export interface LockedPage {
   label: string;
   firstBlockId: string;
+  /** Keep the lock when its first block is deleted so undo can reactivate it. */
+  detached?: true;
 }
 
 /** A note anchored to a passage of one screenplay element (offsets into its text). */

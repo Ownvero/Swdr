@@ -82,6 +82,9 @@ export function restoreDocument(project: Project, snapshotId: string): Project {
     ? snapshotDocument(project, existing.id, 'Before restore', 'stash')
     : project;
   const document = { ...structuredClone(saved.document), revisionId: newId() };
+  if (document.episodeId && !project.episodes.some(episode => episode.id === document.episodeId)) {
+    document.episodeId = existing?.episodeId;
+  }
   return {
     ...next,
     documents: existing

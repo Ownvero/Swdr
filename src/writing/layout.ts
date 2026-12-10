@@ -324,6 +324,18 @@ export function lockManuscriptPages(document: DocumentModel): LockedPage[] {
   });
 }
 
+export function markDetachedPageLocks(locks: LockedPage[] | undefined, blocks: Block[]): LockedPage[] | undefined {
+  if (!locks?.length) return locks;
+  const present = new Set(blocks.map(block => block.id));
+  const updated = locks.map(lock => {
+    if (present.has(lock.firstBlockId)) {
+      return lock.detached ? { label: lock.label, firstBlockId: lock.firstBlockId } : lock;
+    }
+    return lock.detached ? lock : { ...lock, detached: true as const };
+  });
+  return updated.some((lock, index) => lock !== locks[index]) ? updated : locks;
+}
+
 export function revisionInk(label?: string): string {
   if (!label) return '';
   const inks: Record<string, string> = {

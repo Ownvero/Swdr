@@ -21,6 +21,18 @@ export function assetUsage(project: Project): Map<string, string[]> {
     ...Object.entries(project.modules).map(([key, value]) => [key === 'story' ? storyWorkspaceTitle(project.kind) : (MODULE_LABELS[key] ?? key), JSON.stringify(value)] as const),
     ...project.documents.map(item => [item.title || 'Untitled document', JSON.stringify(item)] as const)
   ];
-  return new Map(project.assets.map(asset => [asset.id, [...new Set(sources.filter(([, text]) => text.includes(asset.id)).map(([label]) => label))]]));
+  const history = new Map<string, Set<string>>();
+  for (const snapshot of project.snapshots) {
+    for (const { storyboardAssetId } of snapshot.document.avRows) {
+      if (!storyboardAssetId) continue;
+      const labels = history.get(storyboardAssetId) ?? new Set<string>();
+      labels.add(`Revision history · ${snapshot.label}`);
+      history.set(storyboardAssetId, labels);
+    }
+  }
+  return new Map(project.assets.map(asset => {
+    const usage = sources.filter(([, text]) => text.includes(asset.id)).map(([label]) => label);
+    return [asset.id, [...new Set([...usage, ...(history.get(asset.id) ?? [])])]];
+  }));
 }
 

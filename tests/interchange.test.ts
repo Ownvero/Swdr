@@ -1,7 +1,9 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { newBlock, newDocument, newId, sceneList, sourceFor } from '../src/model';
-import { createProject, issueDocument, resolveSource } from '../src/workspace/project';
+import { assetUsage } from '../src/workspace/media';
+import { assignDocumentEpisode } from '../src/workspace/organize';
+import { createProject, issueDocument, resolveSource, restoreDocument } from '../src/workspace/project';
 import { exportArchive, importArchive } from '../src/interchange/archive';
 import { readImport } from '../src/interchange/intake';
 import { exportAvDocx, exportDocx } from '../src/interchange/office';
@@ -9,7 +11,10 @@ import { exportPdf } from '../src/interchange/pdf-write';
 import { acceptRevision, reviewRevision } from '../src/interchange/reconcile';
 import { exportFdx, exportFountain } from '../src/interchange/screenplay';
 import { exportAvCsv, exportAvXlsx, exportAvYaml, tableToAv } from '../src/interchange/tabular';
-import { lockManuscriptPages, paginateDocument, revisionInk } from '../src/writing/layout';
+import { getProductionPlan, startProduction } from '../src/production/model';
+import { getStory, saveStoryPoint } from '../src/story/series-model';
+import { exactSource, sourceText, validSource } from '../src/story/source';
+import { lockManuscriptPages, markDetachedPageLocks, paginateDocument, revisionInk } from '../src/writing/layout';
 import { timedRows } from '../src/writing/av-timing';
 import { onePixelPng, rasterPdf, sampleScreenplay } from './support/fixtures';
 
@@ -116,6 +121,90 @@ test('archive restores an asset, revision and exact source link into a blank wor
   assert.deepEqual(restored.modules.test, JSON.parse(JSON.stringify(issued.project.modules.test)));
   assert.deepEqual(restored.snapshots[0].document.blocks, issued.snapshot.document.blocks);
   assert.equal(resolveSource(restored, reference)?.blocks.find(block => block.id === reference.blockId)?.text, 'Count the red lamps.');
+});
+
+test('archive round-trips deleted lock anchors without changing the issued script or working pagination', () => {
+  const project = createProject('Breakwater', 'film');
+  const script = sampleScreenplay();
+  const tail = Array.from({ length: 95 }, (_, index) => newBlock('action', `Beat ${index}.`));
+  script.blocks = [...script.blocks, ...tail];
+  script.lockedPages = lockManuscriptPages(script);
+  const secondPage = script.lockedPages.find(page => page.label === '2');
+  assert(secondPage);
+  project.documents = [script];
+  const issued = issueDocument(project, script.id, 'Blue Issue');
+  const working = issued.project.documents[0];
+  working.blocks = working.blocks.filter(block => block.id !== secondPage.firstBlockId);
+
+  const restored = importArchive(exportArchive(issued.project));
+  assert.deepEqual(restored.documents[0].lockedPages, script.lockedPages);
+  assert.deepEqual(paginateDocument(restored.documents[0]), paginateDocument(working));
+  assert.deepEqual(restored.snapshots[0].document.blocks, script.blocks);
+  assert.deepEqual(restored.snapshots[0].document.lockedPages, script.lockedPages);
+
+  working.lockedPages = [{ label: '2', firstBlockId: '../invalid' }];
+  assert.throws(() => importArchive(exportArchive(issued.project)), /invalid identifier/);
+});
+
+test('a lock detached by an editor deletion can travel without a preceding revision', () => {
+  const project = createProject('Breakwater', 'film');
+  const script = sampleScreenplay();
+  const pages = lockManuscriptPages(script);
+  const anchor = pages[0];
+  assert(anchor);
+  const blocks = script.blocks.filter(block => block.id !== anchor.firstBlockId);
+  project.documents = [{ ...script, blocks, lockedPages: markDetachedPageLocks(pages, blocks) }];
+
+  const [restored] = importArchive(exportArchive(project)).documents;
+  assert.deepEqual(restored.lockedPages?.[0], { ...anchor, detached: true });
+  assert.deepEqual(markDetachedPageLocks(restored.lockedPages, script.blocks), pages);
+});
+
+test('archive retains a source for an episode removed from the active script list', () => {
+  const project = createProject('Breakwater', 'series');
+  const [script] = project.documents;
+  script.blocks = [newBlock('scene', 'EXT. FERRY - NIGHT'), newBlock('action', 'The ferry approaches.')];
+  const issued = issueDocument(project, script.id, 'Episode 1 issue');
+  const reference = exactSource(issued.project, issued.snapshot.document, script.blocks[1].id);
+  const withStory = saveStoryPoint(issued.project, {
+    id: newId(), kind: 'event', title: 'Ferry approaches', detail: '', participants: [], source: reference, storyOrder: 1
+  });
+  const inProduction = startProduction(withStory, script.id, issued.snapshot.id);
+  const detached = assignDocumentEpisode(inProduction, script.id, null);
+  assert.deepEqual(detached.episodes, []);
+
+  const restored = importArchive(exportArchive(detached));
+  assert.equal(restored.documents[0].episodeId, undefined);
+  const storySource = getStory(restored).draft.points[0]?.source;
+  assert.deepEqual(storySource, reference);
+  assert(storySource && validSource(restored, storySource, true));
+  assert.equal(sourceText(restored, storySource), 'The ferry approaches.');
+  const productionSource = getProductionPlan(restored, script.id)?.scenes[0].source;
+  assert(productionSource);
+  assert.equal(resolveSource(restored, productionSource)?.blocks[1].text, 'The ferry approaches.');
+  const newDraft = restoreDocument(restored, issued.snapshot.id);
+  assert.equal(newDraft.documents[0].episodeId, undefined);
+  assert.equal(resolveSource(newDraft, reference)?.blocks[1].text, 'The ferry approaches.');
+  assert.doesNotThrow(() => importArchive(exportArchive(newDraft)));
+
+  newDraft.documents[0].episodeId = script.episodeId;
+  assert.throws(() => importArchive(exportArchive(newDraft)), /document links to a missing episode/);
+});
+
+test('media referenced only by an issued AV script stays in use and travels with the archive', () => {
+  const project = createProject('The Dock', 'commercial');
+  const [script] = project.documents;
+  const asset = { id: newId(), name: 'shot.png', mime: 'image/png', dataUrl: `data:image/png;base64,${onePixelPng}`, addedAt: project.createdAt };
+  project.assets = [asset];
+  script.avRows[0].storyboardAssetId = asset.id;
+  const issued = issueDocument(project, script.id, 'Client issue');
+  issued.project.documents[0].avRows = [{ ...script.avRows[0], storyboardAssetId: undefined }];
+
+  assert.deepEqual(assetUsage(issued.project).get(asset.id), ['Revision history · Client issue']);
+  const restored = importArchive(exportArchive(issued.project));
+  assert.equal(restored.assets[0].dataUrl, asset.dataUrl);
+  assert.equal(restored.snapshots[0].document.avRows[0].storyboardAssetId, asset.id);
+  assert.throws(() => importArchive(exportArchive({ ...issued.project, assets: [] })), /storyboard links to a missing asset/);
 });
 
 test('reimport previews added, omitted, moved and edited scenes while retaining approved identifiers', () => {

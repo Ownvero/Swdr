@@ -51,12 +51,17 @@ function acceptKind(value: unknown, kinds: readonly string[], label: string): vo
   if (typeof value !== 'string' || !kinds.includes(value)) throw new Error('The archive contains an unknown ' + label + '.');
 }
 
-function validateDocument(item: Record<string, unknown>, episodes: Set<string>, assets: Set<string>): void {
+function validateDocument(
+  item: Record<string, unknown>, assets: Set<string>, retainedBlocks: Map<string, Set<string>>, activeEpisodes?: Set<string>
+): void {
   string(item.title, 'document title');
   opaqueId(item.revisionId);
   acceptKind(item.kind, DOCUMENT_KINDS, 'document type');
   acceptKind(item.paper, ['letter', 'a4'], 'paper size');
-  if (item.episodeId !== undefined && !episodes.has(opaqueId(item.episodeId))) throw new Error('A document links to a missing episode.');
+  if (item.episodeId !== undefined) {
+    const episodeId = opaqueId(item.episodeId);
+    if (activeEpisodes && !activeEpisodes.has(episodeId)) throw new Error('A document links to a missing episode.');
+  }
   const scenes = new Set<string>();
   const blockIds = uniqueIds(list(item.blocks), block => {
     acceptKind(block.kind, BLOCK_KINDS, 'screenplay element');
@@ -92,10 +97,16 @@ function validateDocument(item: Record<string, unknown>, episodes: Set<string>, 
     for (const field of ['byline', 'author', 'contact', 'draftDate']) optionalString(titlePage[field], 'title page field');
   }
   if (item.lockedPages !== undefined) {
+    const known = retainedBlocks.get(opaqueId(item.id));
     for (const page of list(item.lockedPages)) {
       const locked = record(page);
       string(locked.label, 'locked page label');
-      if (!blockIds.has(opaqueId(locked.firstBlockId))) throw new Error('A locked page links to a missing block.');
+      const blockId = opaqueId(locked.firstBlockId);
+      if (locked.detached !== undefined && locked.detached !== true) throw new Error('The archive contains an invalid locked page state.');
+      // Older exports did not mark deleted anchors. A retained revision can verify the original block.
+      if (!blockIds.has(blockId) && locked.detached !== true && !known?.has(blockId)) {
+        throw new Error('A locked page links to a missing block.');
+      }
     }
   }
 }
@@ -156,20 +167,30 @@ export function importArchive(data: Uint8Array): Project {
       if (typeof folder.order !== 'number' || !Number.isFinite(folder.order)) throw new Error('The archive contains an invalid folder order.');
     })
     : undefined;
+  const snapshots = list(project.snapshots, 5000);
+  const retainedBlocks = new Map<string, Set<string>>();
+  for (const value of snapshots) {
+    const document = record(record(value).document);
+    const id = opaqueId(document.id);
+    const known = retainedBlocks.get(id) ?? new Set<string>();
+    for (const block of list(document.blocks)) known.add(opaqueId(record(block).id));
+    retainedBlocks.set(id, known);
+  }
   uniqueIds(list(project.documents, 5000), document => {
-    validateDocument(document, episodes, assets);
+    validateDocument(document, assets, retainedBlocks, episodes);
     if (document.folderId !== undefined) {
       const fid = opaqueId(document.folderId);
       if (folders && !folders.has(fid)) throw new Error('A document links to a missing folder.');
     }
   });
-  uniqueIds(list(project.snapshots, 5000), snapshot => {
+  uniqueIds(snapshots, snapshot => {
     acceptKind(snapshot.kind, ['draft', 'issued', 'stash'], 'snapshot type');
     string(snapshot.createdAt, 'snapshot date');
     string(snapshot.label, 'snapshot label');
     const document = record(snapshot.document);
     opaqueId(document.id);
-    validateDocument(document, episodes, assets);
+    // An immutable snapshot can retain its original episode after the working script is moved or unlinked.
+    validateDocument(document, assets, retainedBlocks);
   });
   return { ...project, assets: restored } as unknown as Project;
 }
