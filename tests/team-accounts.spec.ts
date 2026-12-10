@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { TeamListing } from '../src/workspace/team-contract';
 import { expect, loadDemo, manuscript, test } from './support/browser';
 import { createWorkspaceInvitation } from '../server/team-invitations';
 import { startTeamServer } from './support/team-server';
@@ -137,7 +138,7 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     await expect(writerPage.locator('.team-heading')).toHaveText('The North Shore');
     const documents = writerPage.locator('.team-editor-tools label', { hasText: 'Document' }).locator('select');
     await expect(documents.locator('option')).toHaveText(['Doubt']);
-    const listed = await api<Array<{ title: string; role: string }>>(writerPage, 'list');
+    const listed = await api<TeamListing[]>(writerPage, 'list');
     expect(listed.body.data?.map(item => [item.title, item.role])).toEqual([['The North Shore', 'editor']]);
     await expect(writerPage.getByRole('button', { name: 'Team & sharing' })).toHaveCount(0);
     const editor = manuscript(writerPage);
