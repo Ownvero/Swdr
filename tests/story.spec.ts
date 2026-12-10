@@ -58,6 +58,28 @@ test('filters a 24-episode series, exports spoiler-safe data and traces a dossie
   expect(pageFaults).toEqual([]);
 });
 
+test('keeps the explicit reveal cutoff when searching the same manuscript from another section', async ({ page, pageFaults }) => {
+  await loadDemo(page);
+  await page.getByRole('button', { name: 'Open project The North Shore' }).click();
+  const sections = page.getByRole('navigation', { name: 'Project sections' });
+  await sections.getByRole('link', { name: 'Series Intelligence', exact: true }).click();
+  await choose(page, 'As of episode', 'As of S1E03');
+
+  await sections.getByRole('link', { name: 'Script', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
+  await expect(page).toHaveURL(/\/write\/.*[?&]asOf=/);
+  await page.reload();
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await palette.getByRole('combobox', { name: 'Search commands' }).fill('The timetable they sent you is for tomorrow');
+  await expect(palette.getByText('No results', { exact: true })).toBeVisible();
+  await expect(palette.getByRole('option', { name: /The timetable they sent you is for tomorrow/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'As of episode' })).toContainText('As of S1E03');
+  expect(pageFaults).toEqual([]);
+});
+
 test('connects portraits, series timeline filters, script drawer, command palette and script scan across the workspace', async ({ page, pageFaults }) => {
   await loadDemo(page);
   await page.getByRole('button', { name: 'Open project The North Shore' }).click();
