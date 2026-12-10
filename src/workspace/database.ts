@@ -154,6 +154,18 @@ export async function removeWorkspaceCache(key: string): Promise<void> {
   });
 }
 
+export async function removeWorkspaceCacheWhen<T>(key: string, canRemove: (value: T | undefined) => boolean): Promise<boolean> {
+  const db = await openDatabase();
+  return transact(db, CACHE_STORE, 'readwrite', (store, finish) => {
+    const read = store.get(key);
+    read.onsuccess = () => {
+      const allowed = canRemove(read.result as T | undefined);
+      if (allowed) store.delete(key);
+      finish(allowed);
+    };
+  });
+}
+
 function documentPatch(previous: DocumentModel, next: DocumentModel): DocumentPatch {
   const fields: DocumentFields = {};
   const removed = (Object.keys(previous) as (keyof DocumentFields)[]).filter(key => next[key] === undefined);

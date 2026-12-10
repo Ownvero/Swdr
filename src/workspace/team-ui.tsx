@@ -120,6 +120,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
   const [invite, setInvite] = useState<TeamInvitePreview>();
   const [inviteError, setInviteError] = useState<string>();
   const [busy, setBusy] = useState(true);
+  const [signingOut, setSigningOut] = useState(false);
   const [message, setMessage] = useState<string>();
   const [projects, setProjects] = useState<TeamListing[]>([]);
   const [shareId, setShareId] = useState('');
@@ -214,11 +215,15 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
   });
 
   const signOut = () => void handle(async () => {
-    if (state?.draft || state?.pending || state?.conflict) throw new Error('Sync or recover pending edits before signing out.');
-    await accountApi.signOut();
-    await forget();
-    setAccount(undefined);
-    setProjects([]);
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await draft.signOut(accountApi.signOut);
+      setAccount(undefined);
+      setProjects([]);
+    } finally {
+      setSigningOut(false);
+    }
   });
 
   const selectDocument = useCallback((next: string) => {
@@ -289,7 +294,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
 
   const editor = grant?.role === 'owner' || grant?.role === 'editor';
   const administer = grant?.role === 'owner' && grant.episodeIds === null;
-  const canEditDocument = editor && !state?.conflict && document?.revisionId === current?.revisionId;
+  const canEditDocument = editor && !signingOut && !state?.conflict && document?.revisionId === current?.revisionId;
   const connected = draft.serverStatus === 'synced';
   const showPanel = (next: Panel) => setPanel(panel === next ? undefined : next);
 
@@ -330,7 +335,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
       </section>}
       {email && project && grant && <section className="team-editor">
         <div className="team-editor-tools">
-          <button onClick={() => { void handle(async () => {
+          <button disabled={signingOut} onClick={() => { void handle(async () => {
             await draft.close();
             setProjects(await teamRequest<TeamListing[]>('list'));
           }); }}><ArrowLeft size={15}/> Projects</button>

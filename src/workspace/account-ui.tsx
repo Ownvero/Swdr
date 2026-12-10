@@ -13,7 +13,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Crown, KeyRound, LogOut, MailOpen, Plug, ShieldCheck, Users, WifiOff } from 'lucide-react';
 import { ConnectorDialog, PlansDialog, PRO_PRICE } from './plans';
-import { accountApi, readResetToken, hasUnsyncedTeamEdits, roleDescriptions, roleLabels } from './account-api';
+import { accountApi, readResetToken, roleDescriptions, roleLabels } from './account-api';
 import { errorMessage, TeamRequestError } from './team-client';
 import type { TeamAccount, TeamConfig, TeamInvitePreview, TeamSignedIn } from './team-contract';
 import './team.css';
@@ -315,30 +315,4 @@ export function AccountMenu({ account, onSignOut, onAccountChange }: {
     {passwordOpen && onAccountChange && <SetPasswordDialog account={account} isOpen onClose={() => setPasswordOpen(false)}
       onSaved={next => { setPasswordOpen(false); onAccountChange(next); }} />}
   </>;
-}
-
-/**
- * Self-contained account control for the app shell. Shows the team account and a sign-out item, or a
- * "Team sign in" button that calls `onOpenTeam` (route to `#team`). It refuses to sign out while the
- * cached team draft still has unsynced edits.
- */
-export function TeamAccountMenu({ onOpenTeam, onMessage }: { onOpenTeam: () => void; onMessage?: (message: string) => void }) {
-  const [account, setAccount] = useState<TeamAccount | null>();
-  useEffect(() => {
-    let live = true;
-    accountApi.session().then(value => { if (live) setAccount(value); }, () => { if (live) setAccount(null); });
-    return () => { live = false; };
-  }, []);
-  if (account === undefined) return null;
-  if (!account) return <Button size="sm" variant="secondary" icon={<Users size={16} aria-hidden />} label="Team sign in" onClick={onOpenTeam} />;
-  return <AccountMenu account={account} onAccountChange={setAccount} onSignOut={() => {
-    void (async () => {
-      if (await hasUnsyncedTeamEdits()) {
-        onMessage?.('Open the team workspace and let pending edits sync before signing out.');
-        return;
-      }
-      await accountApi.signOut().catch(() => undefined);
-      setAccount(null);
-    })();
-  }} />;
 }

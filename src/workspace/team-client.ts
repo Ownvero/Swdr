@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { mergeTeamProjects } from '../../server/team-model';
 import { newId } from '../model';
 import type { Project } from '../model';
-import { readWorkspaceCache, removeWorkspaceCache, writeWorkspaceCache } from './database';
+import { readWorkspaceCache, removeWorkspaceCache, removeWorkspaceCacheWhen, writeWorkspaceCache } from './database';
 import type { TeamProject, TeamResponse } from './team-contract';
 
 const RECORD_KEY = 'team/current';
@@ -60,6 +60,10 @@ interface TeamCache {
   conflict?: { latest: TeamProject; paths: string[] };
 }
 
+function hasPendingEdits(cache?: TeamCache): boolean {
+  return Boolean(cache?.draft || cache?.pending || cache?.conflict);
+}
+
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'The team request failed.';
 }
@@ -81,6 +85,7 @@ export function useTeamDraft() {
   const cache = useRef<TeamCache | undefined>(undefined);
   const writes = useRef(Promise.resolve());
   const busy = useRef(false);
+  const signingOut = useRef(false);
   const generation = useRef(0);
   const mount = useRef(true);
 
@@ -107,7 +112,7 @@ export function useTeamDraft() {
 
   const flush = useCallback(async () => {
     const opening = cache.current;
-    if (!opening || busy.current) return;
+    if (!opening || busy.current || signingOut.current) return;
     if (!navigator.onLine) {
       setServerStatus('offline');
       return;
@@ -219,10 +224,13 @@ export function useTeamDraft() {
   }, [flush]);
 
   const open = useCallback(async (projectId: string, email: string, initial?: TeamProject) => {
+    if (signingOut.current) return;
+    let stamp = generation.current;
     const old = await readWorkspaceCache<TeamCache>(RECORD_KEY);
     try {
       const remote = initial ?? await teamRequest<TeamProject>('open', { projectId });
-      generation.current++;
+      if (generation.current !== stamp) return;
+      stamp = ++generation.current;
       if (old?.head.project.id === projectId && old.head.grant.email === email && sameAccess(old.head, remote)
         && (old.draft || old.pending || old.conflict)) {
         await persist({ ...old, verifiedAt: Date.now() });
@@ -233,6 +241,7 @@ export function useTeamDraft() {
       }
       setMessage(undefined);
     } catch (error) {
+      if (generation.current !== stamp) return;
       if (old?.head.project.id === projectId && old.head.grant.email === email && error instanceof TeamRequestError && error.status === 0
         && old.verifiedAt > Date.now() - CACHE_WINDOW) {
         generation.current++;
@@ -261,12 +270,41 @@ export function useTeamDraft() {
   }, [open, persist]);
 
   const close = useCallback(async () => {
-    if (cache.current?.draft || cache.current?.pending || cache.current?.conflict) {
+    if (hasPendingEdits(cache.current)) {
       throw new Error('This draft has pending edits. Sync or resolve them before opening another team project.');
     }
     generation.current++;
     await persist(undefined);
   }, [persist]);
+
+  const signOut = useCallback(async (endSession: () => Promise<null>) => {
+    if (signingOut.current) throw new Error('Sign-out is already in progress.');
+    const pendingMessage = 'Sync or recover pending edits in the team workspace or the other SWDR tab before signing out.';
+    if (hasPendingEdits(cache.current)) throw new Error(pendingMessage);
+    signingOut.current = true;
+    generation.current++;
+    try {
+      let removed: boolean;
+      try {
+        await writes.current;
+        removed = await removeWorkspaceCacheWhen<TeamCache>(RECORD_KEY, saved => !hasPendingEdits(saved));
+      } catch {
+        throw new Error('SWDR could not check the saved team draft. Reopen the team workspace and try signing out again.');
+      }
+      if (!removed || hasPendingEdits(cache.current)) throw new Error(pendingMessage);
+      cache.current = undefined;
+      setState(undefined);
+      setLocalStatus('saved');
+      setMessage(undefined);
+      try {
+        await endSession();
+      } catch {
+        throw new Error('SWDR could not confirm sign-out. Check your connection and try again.');
+      }
+    } finally {
+      signingOut.current = false;
+    }
+  }, []);
 
   const forget = useCallback(async () => {
     generation.current++;
@@ -328,5 +366,5 @@ export function useTeamDraft() {
     }
   }, [persist]);
 
-  return { state, localStatus, serverStatus, message, open, resume, close, forget, edit, acceptServer, resolve, flush, setPace };
+  return { state, localStatus, serverStatus, message, open, resume, close, signOut, forget, edit, acceptServer, resolve, flush, setPace };
 }

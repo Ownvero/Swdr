@@ -1,4 +1,3 @@
-import { readWorkspaceCache } from './database';
 import { teamRequest } from './team-client';
 import type {
   TeamAccount, TeamConfig, TeamGrant, TeamInvitation, TeamInvitePreview, TeamInviteIssued, TeamMember, TeamRole,
@@ -75,10 +74,4 @@ export function scopeLabel(grant: Pick<TeamGrant, 'episodeIds'>, episodes: { id:
     .map(id => episodes.find(episode => episode.id === id))
     .map(episode => episode ? `S${episode.season} · E${episode.number} ${episode.title}` : 'Removed episode')
     .join(', ');
-}
-
-/** True while the cached team draft holds edits that have not reached the server. */
-export async function hasUnsyncedTeamEdits(): Promise<boolean> {
-  const cached = await readWorkspaceCache<{ draft?: unknown; pending?: unknown; conflict?: unknown }>('team/current').catch(() => undefined);
-  return !!(cached?.draft || cached?.pending || cached?.conflict);
 }
