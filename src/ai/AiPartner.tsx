@@ -66,9 +66,9 @@ function download(name: string, text: string) {
 }
 
 /** The AI writing partner: a toolbar button that opens a streaming, project-aware assistant. */
-export function AiPartner({ project, document, onDocumentChange, onStatus, readOnly, mode: initial = 'brainstorm', extraContext, label = 'AI partner' }: {
+export function AiPartner({ project, document, onDocumentChange, onStatus, readOnly, mode: initial = 'brainstorm', extraContext, storyAsOf, label = 'AI partner' }: {
   project: Project; document?: DocumentModel; onDocumentChange?: WorkspaceViewProps['onDocumentChange']; onStatus: (message: string) => void;
-  readOnly?: boolean; mode?: Mode; extraContext?: string; label?: string;
+  readOnly?: boolean; mode?: Mode; extraContext?: string; storyAsOf?: string; label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const caret = useRef<EditorCaret>({});
@@ -80,13 +80,13 @@ export function AiPartner({ project, document, onDocumentChange, onStatus, readO
       <MessageSquare size={15} aria-hidden="true" /> {label}
     </button>
     {open && <AiDialog project={project} document={document} onDocumentChange={readOnly ? undefined : onDocumentChange} onStatus={onStatus}
-      initial={initial} caret={caret.current} extraContext={extraContext} onClose={() => setOpen(false)} />}
+      initial={initial} caret={caret.current} extraContext={extraContext} storyAsOf={storyAsOf} onClose={() => setOpen(false)} />}
   </>;
 }
 
-function AiDialog({ project, document, onDocumentChange, onStatus, initial, caret, extraContext, onClose }: {
+function AiDialog({ project, document, onDocumentChange, onStatus, initial, caret, extraContext, storyAsOf, onClose }: {
   project: Project; document?: DocumentModel; onDocumentChange?: WorkspaceViewProps['onDocumentChange']; onStatus: (message: string) => void;
-  initial: Mode; caret: EditorCaret; extraContext?: string; onClose: () => void;
+  initial: Mode; caret: EditorCaret; extraContext?: string; storyAsOf?: string; onClose: () => void;
 }) {
   const [mode, setMode] = useState<Mode>(initial);
   const [prompt, setPrompt] = useState('');
@@ -138,7 +138,7 @@ function AiDialog({ project, document, onDocumentChange, onStatus, initial, care
     if (!selectedModel || abort.current || (requestMode === 'ask' && !ask)) return;
     setPending({
       model: selectedModel, mode: requestMode, prompt: ask,
-      context: aiContext(project, document, { ...caret, extra: extraContext }),
+      context: aiContext(project, document, { ...caret, extra: extraContext, storyAsOf }),
       history: question === undefined ? [] : [...history, { role: 'assistant' as const, content: output }].slice(-8)
     });
   }

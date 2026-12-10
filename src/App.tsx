@@ -412,14 +412,14 @@ export function App() {
     <WritingView key={shared.document.id} {...shared} saveLabel={deviceLabels[activeSaveStatus]} target={target} onFocusChange={setFocus}
       onOpenOutline={() => openProject(shared.project, 'outline', shared.document)}
       onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
-      toolbarEnd={<><AiPartner {...shared} mode="continue" /><ScriptTools {...shared} /><ExportActions {...shared} /></>} />
+      toolbarEnd={<><AiPartner {...shared} mode="continue" storyAsOf={route.storyAsOf} /><ScriptTools {...shared} /><ExportActions {...shared} /></>} />
   </div>;
   else if (route.view === 'outline' && shared) page = <OutlineView key={shared.project.id} {...shared} onSelectDocument={selectDocument}
     onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
-    toolbarEnd={<AiPartner {...shared} mode="outline" />} />;
+    toolbarEnd={<AiPartner {...shared} mode="outline" storyAsOf={route.storyAsOf} />} />;
   else if (route.view === 'av' && shared && hasRequestedRevision) page = <AVView key={shared.document.id} {...shared} saveLabel={deviceLabels[activeSaveStatus]} target={target}
     onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
-    toolbarEnd={<><AiPartner {...shared} /><ExportActions {...shared} /></>} />;
+    toolbarEnd={<><AiPartner {...shared} storyAsOf={route.storyAsOf} /><ExportActions {...shared} /></>} />;
   else if (route.view === 'production' && shared) page = <ProductionView key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab}
     onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined} />;
   else if (route.view === 'story' && shared) page = <SeriesView key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab} characterId={route.character} onCharacterChange={setCharacter}

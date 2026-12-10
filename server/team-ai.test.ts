@@ -129,6 +129,9 @@ test('reviewed AI context excludes later scenes, unplaced beats and unscoped sto
   const late = aiContext(withCanon, script, { blockId: script.blocks[5].id });
   assert.match(late, /Late reveal/);
   assert.match(late, /Betrays the crew/);
+  const outsideReveal = aiContext(withCanon, script, { blockId: script.blocks[5].id, storyAsOf: prior.id });
+  assert.equal(outsideReveal, `Project: ${withCanon.title} (series)`);
+  assert.equal(aiContext(withCanon, script, { blockId: script.blocks[5].id, storyAsOf: current.id }), late);
   const backwardsSelection = aiContext(withCanon, script, { blockId: script.blocks[2].id, selectionAnchorId: script.blocks[5].id, selection: 'I sold the records.' });
   assert.doesNotMatch(backwardsSelection, /I sold the records/);
   assert.doesNotMatch(aiContext(withCanon, unassigned), /Prior reveal|Unassigned reveal/);

@@ -4,8 +4,8 @@
  */
 import { sceneList } from '../model';
 import type { Block, DocumentModel, Project, SourceRef } from '../model';
-import { getStory, knowledgeStates, queryStory, relationshipStates, sortStory } from '../story/series-model';
-import { episodeCode } from '../story/source';
+import { getStory, knowledgeStates, queryStory, relationshipStates, sortStory, storySourceInScope } from '../story/series-model';
+import { episodeCode, exactSource } from '../story/source';
 import { isStoryProject, storyStructure } from '../story/story-profile';
 import { scriptReport } from '../writing/script-insights';
 
@@ -31,10 +31,22 @@ function sceneBounds(blocks: Block[], at: number): { start: number; end: number 
   return { start, end };
 }
 
-export function aiContext(project: Project, document: DocumentModel | undefined, options: { blockId?: string; selection?: string; selectionAnchorId?: string; extra?: string } = {}): string {
+interface ContextOptions {
+  blockId?: string;
+  selection?: string;
+  selectionAnchorId?: string;
+  extra?: string;
+  storyAsOf?: string;
+}
+
+export function aiContext(project: Project, document: DocumentModel | undefined, options: ContextOptions = {}): string {
   const parts: string[] = [`Project: ${project.title} (${project.kind})`];
   const storyProject = isStoryProject(project);
   const structure = storyProject ? storyStructure(project, document?.id) : undefined;
+  const explicitScope = structure && options.storyAsOf
+    ? storySourceInScope(project, { asOfId: options.storyAsOf, documentId: document?.id })
+    : undefined;
+  if (explicitScope && (!document || !explicitScope(exactSource(project, document, options.blockId)))) return parts[0];
   const episode = project.episodes.find(item => item.id === document?.episodeId);
   const cursor = document?.blocks.findIndex(block => block.id === options.blockId) ?? -1;
   const bounds = document && cursor >= 0 ? sceneBounds(document.blocks, cursor) : undefined;
@@ -45,7 +57,7 @@ export function aiContext(project: Project, document: DocumentModel | undefined,
   const blockIds = new Set(scriptBlocks.map(block => block.id));
   const episodeIndex = structure?.units.findIndex(unit => unit.id === episode?.id) ?? -1;
   const sourceInScope = (source: SourceRef): boolean => {
-    if (source.projectId !== project.id || !structure) return false;
+    if (source.projectId !== project.id || !structure || (explicitScope && !explicitScope(source))) return false;
     if (structure.mode === 'episodic') {
       const sourceIndex = structure.unitIndexOfSource(source);
       if (sourceIndex < 0 || sourceIndex > episodeIndex) return false;
