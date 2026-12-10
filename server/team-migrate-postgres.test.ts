@@ -32,9 +32,9 @@ test('a fresh database is migrated on first use, so open sign-up works with only
   const isolated = await startTestDatabase({ isolated: true });
   const database = new Pool({ connectionString: isolated.url, allowExitOnIdle: true });
   const other = new Pool({ connectionString: isolated.url, allowExitOnIdle: true });
-  let apiPool: Pool | undefined;
+  const pools = [database, other];
   t.after(async () => {
-    await Promise.all([database.end(), other.end(), apiPool?.end()]);
+    await Promise.all(pools.map(pool => pool.end()));
     await isolated.stop();
   });
   await Promise.all([ensureSchema(database), (async () => {
@@ -52,7 +52,7 @@ test('a fresh database is migrated on first use, so open sign-up works with only
   process.env.DATABASE_URL = isolated.url;
   process.env.SWDR_TEAM_SIGNUP = 'open';
   delete process.env.SWDR_TEAM_DATABASE_URL;
-  apiPool = getPool();
+  pools.push(getPool());
   t.after(() => { delete process.env.DATABASE_URL; delete process.env.SWDR_TEAM_SIGNUP; });
 
   const server = createServer((request, response) => { void handler(request, response); });
