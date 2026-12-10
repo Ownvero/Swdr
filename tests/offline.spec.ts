@@ -12,7 +12,8 @@ test('reopens a saved screenplay from the production service worker offline', as
     const name = (await caches.keys()).find(key => key.startsWith('swdr-app-'));
     return name ? (await (await caches.open(name)).keys()).map(request => new URL(request.url).pathname) : [];
   });
-  expect(resources).toEqual(expect.arrayContaining(['/index.html', '/manifest.webmanifest']));
+  expect(resources).toEqual(expect.arrayContaining(['/index.html', '/manifest.webmanifest', '/swdr-192.png', '/swdr-512.png']));
+  expect(resources.filter(path => path.startsWith('/portraits/'))).toEqual([]);
   await context.route('**/*', route => route.abort('internetdisconnected'));
   await context.setOffline(true);
   await page.reload();

@@ -73,14 +73,13 @@ test('connects portraits, series timeline filters, script drawer, command palett
   await expect(page.getByRole('heading', { name: 'Elias Crowe', level: 1 })).toBeVisible();
   expect(page.url()).toContain('character=');
 
-  // Back to Relationship web: portraits load cleanly and Major Events timeline filters by character.
+  // Back to Relationship web: the demo shows named initials and the timeline filters by character.
   await page.getByRole('button', { name: 'Relationship web', exact: true }).click();
   await choose(page, 'Season', 'All seasons');
-  const loadedPortraits = await page.locator('img[src^="/portraits/"]').evaluateAll(imgs =>
-    imgs.map(img => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0)
-  );
-  expect(loadedPortraits.length).toBeGreaterThan(0);
-  expect(loadedPortraits.every(Boolean)).toBe(true);
+  const avatar = page.locator('[role="img"][aria-label="Nora Vale"]').first();
+  await expect(avatar).toBeVisible();
+  await expect(avatar.locator('img')).toHaveCount(0);
+  await expect(page.locator('img[src^="/portraits/"]')).toHaveCount(0);
 
   const timeline = page.getByRole('region', { name: 'Major events timeline' });
   await timeline.getByRole('button', { name: 'Jonah', exact: true }).click();

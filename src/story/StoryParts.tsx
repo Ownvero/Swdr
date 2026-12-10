@@ -106,7 +106,7 @@ export const kindTokenColor: Record<StoryKind, TokenColor> = {
 
 export type CanonLookup = Map<string, CanonState> | undefined;
 
-/** Portrait avatar for a series character, resolving uploaded assets, cast photos and built-in portraits with initials fallback. */
+/** Portrait avatar for a story character with an initials fallback. */
 export function CharacterAvatar({ project, character, size = 40, shape = 'circle', decorative, highlighted }: {
   project: Project;
   character: Pick<Character, 'name' | 'aliases' | 'photoAssetId' | 'portraitUrl'>;

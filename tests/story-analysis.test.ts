@@ -10,6 +10,7 @@ import {
 } from '../src/story/series-analysis';
 import { getStory, queryStory } from '../src/story/series-model';
 import { exactSource, orderedEpisodes, sourceText } from '../src/story/source';
+import { onePixelPng } from './support/fixtures';
 
 // The same shape as the in-app demo: two seasons of twelve, with the full ferry office scene in S1E04.
 const ferryOffice = [
@@ -144,7 +145,11 @@ test('character portraits, arc progression stages, script scanning and spoiler-s
   const { aiContext } = await import('../src/ai/context');
 
   const nora = store.draft.characters.find(person => person.name === 'Nora Vale')!;
-  assert.equal(resolveCharacterPhoto(series, nora), '/portraits/nora-vale.jpg');
+  assert.equal(resolveCharacterPhoto(series, nora), undefined);
+  const legacyNora = { ...nora, portraitUrl: '/portraits/nora-vale.jpg' };
+  assert.equal(resolveCharacterPhoto(series, legacyNora), undefined);
+  const uploaded = { id: newId(), name: 'portrait.png', mime: 'image/png', dataUrl: `data:image/png;base64,${onePixelPng}`, addedAt: new Date().toISOString() };
+  assert.equal(resolveCharacterPhoto({ ...series, assets: [...series.assets, uploaded] }, { ...legacyNora, photoAssetId: uploaded.id }), uploaded.dataUrl);
   const stats = characterSummaryStats(series, store.draft, nora.id);
   assert(stats.records > 10 && stats.arcMilestones >= 3 && stats.relationships >= 4);
 

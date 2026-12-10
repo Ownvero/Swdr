@@ -700,7 +700,7 @@ export function findCastMatch(project: Project, character: Pick<Character, 'name
   return undefined;
 }
 
-/** Resolves a character's portrait URL: uploaded character asset -> linked production cast photo -> built-in portrait URL. */
+/** Resolves an uploaded character photo, linked cast photo, or a retained portrait URL. */
 export function resolveCharacterPhoto(project: Project, character: Pick<Character, 'name' | 'aliases' | 'photoAssetId' | 'portraitUrl'>): string | undefined {
   if (character.photoAssetId) {
     const asset = project.assets.find(item => item.id === character.photoAssetId);
@@ -711,7 +711,9 @@ export function resolveCharacterPhoto(project: Project, character: Pick<Characte
     const asset = project.assets.find(item => item.id === cast.photoAssetId);
     if (asset?.dataUrl) return asset.dataUrl;
   }
-  return character.portraitUrl || undefined;
+  // Saved demos and archives can still carry the retired bundled portrait paths.
+  const url = character.portraitUrl;
+  return url && !url.startsWith('/portraits/') ? url : undefined;
 }
 
 export interface CharacterStats {
