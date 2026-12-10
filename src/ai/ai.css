@@ -1,4 +1,4 @@
-.ai-trigger { color: var(--color-text-accent); }
+.ai-trigger { color: var(--color-text-primary); background: var(--color-background-surface); }
 .ai { display: grid; gap: var(--spacing-4); }
 .ai-top { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--spacing-3); flex-wrap: wrap; }
 .ai-modes { display: flex; flex-wrap: wrap; gap: var(--spacing-1-5, 6px); }

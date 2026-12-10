@@ -726,7 +726,8 @@ export function WritingView(props: WritingProps) {
       </div>}
 
       <div className="swdr-w-stage">
-        <div ref={scroller} className={`swdr-manuscript-scroll ${compact ? 'swdr-compact' : ''}`} onScroll={onScroll} aria-label="Manuscript pages">
+        <div ref={scroller} className={`swdr-manuscript-scroll ${compact ? 'swdr-compact' : ''}`} onScroll={onScroll}
+          role="region" aria-label="Manuscript pages" tabIndex={0}>
           {titleSheet && <button type="button" className={`swdr-sheet swdr-title-sheet swdr-sheet-${document.paper}`} style={compact ? undefined : { zoom: zoom / 100 }}
             aria-label="Title page. Edit title page details" onClick={() => { setNotesSection('title'); setDrawer('notes'); }}>
             {titleSheet.lines.map((line, index) => <span key={index} className="swdr-title-line" style={{
