@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { Pool } from 'pg';
 import handler from '../api/team';
 import type { TeamResponse, TeamSignedIn } from '../src/workspace/team-contract';
-import { startTestDatabase } from '../tests/support/team-postgres';
-import { closePool } from './team-db';
+import { closePool } from './team-db.js';
 import { ensureSchema, schemaStatements, teamDatabaseUrl } from './team-migrate';
 
 const databaseUrl = process.env.SWDR_TEST_DATABASE_URL;
@@ -28,13 +28,30 @@ test('Vercel previews only receive explicitly isolated database credentials', ()
 });
 
 test('a fresh database is migrated on first use, so open sign-up works with only DATABASE_URL set', { skip: !databaseUrl }, async t => {
+  const base = new URL(databaseUrl!);
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname) && /^\/swdr_test_[a-z0-9_]+$/.test(base.pathname));
+  const operator = new Pool({ connectionString: databaseUrl, allowExitOnIdle: true });
+  const name = `swdr_test_migration_${randomBytes(6).toString('hex')}`;
+  try {
+    await operator.query(`CREATE DATABASE ${name} TEMPLATE template0`);
+  } catch (error) {
+    await operator.end();
+    throw error;
+  }
+  base.pathname = `/${name}`;
+  const isolated = base.toString();
   // Concurrent cold starts serialise on the advisory lock instead of racing on CREATE TABLE.
-  const isolated = await startTestDatabase({ isolated: true });
-  const database = new Pool({ connectionString: isolated.url, allowExitOnIdle: true });
-  const other = new Pool({ connectionString: isolated.url, allowExitOnIdle: true });
+  const database = new Pool({ connectionString: isolated, allowExitOnIdle: true });
+  const other = new Pool({ connectionString: isolated, allowExitOnIdle: true });
+  const server = createServer((request, response) => { void handler(request, response); });
   t.after(async () => {
-    await Promise.all([database.end(), other.end(), closePool()]);
-    await isolated.stop();
+    try {
+      if (server.listening) await new Promise<void>(resolve => server.close(() => resolve()));
+      await Promise.all([database.end(), other.end(), closePool()]);
+      await operator.query(`DROP DATABASE ${name}`);
+    } finally {
+      await operator.end();
+    }
   });
   await Promise.all([ensureSchema(database), (async () => {
     const client = await other.connect();
@@ -48,14 +65,12 @@ test('a fresh database is migrated on first use, so open sign-up works with only
   const tables = await database.query<{ name: string }>("SELECT table_name AS name FROM information_schema.tables WHERE table_name LIKE 'swdr_team_%'");
   assert.ok(tables.rows.map(row => row.name).includes('swdr_team_users'));
 
-  process.env.DATABASE_URL = isolated.url;
+  process.env.DATABASE_URL = isolated;
   process.env.SWDR_TEAM_SIGNUP = 'open';
   delete process.env.SWDR_TEAM_DATABASE_URL;
   t.after(() => { delete process.env.DATABASE_URL; delete process.env.SWDR_TEAM_SIGNUP; });
 
-  const server = createServer((request, response) => { void handler(request, response); });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(async () => await new Promise<void>(resolve => server.close(() => resolve())));
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
   const origin = `http://127.0.0.1:${address.port}`;
