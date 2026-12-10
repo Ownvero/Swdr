@@ -17,9 +17,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await server?.stop(); });
 
 async function context(browser: Browser): Promise<BrowserContext> {
-  const created = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', baseURL: server.origin });
-  await created.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: server.origin });
-  return created;
+  return browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', baseURL: server.origin });
 }
 
 async function openDoubt(page: Page) {

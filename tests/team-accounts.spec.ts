@@ -22,11 +22,9 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await server?.stop(); });
 
 async function context(browser: Browser): Promise<BrowserContext> {
-  const created = await browser.newContext({
+  return browser.newContext({
     viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL: server.origin
   });
-  await created.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: server.origin });
-  return created;
 }
 
 async function capture(page: Page, name: string) {
@@ -105,9 +103,19 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     await expect(linkDialog.getByText('SWDR has no email service')).toBeVisible();
     const link = await linkDialog.getByRole('textbox', { name: 'Invitation link' }).inputValue();
     expect(link).toMatch(new RegExp(`^${server.origin}/#team\\?invite=[A-Za-z0-9_-]{43}$`));
+    await ownerPage.bringToFront();
     await linkDialog.getByRole('button', { name: 'Copy link' }).click();
     await expect(linkDialog.getByRole('button', { name: 'Copied' })).toBeVisible();
-    expect(await ownerPage.evaluate(() => navigator.clipboard.readText())).toBe(link);
+    // Exercise a real paste because Playwright's clipboard-read permission is Chromium-specific.
+    await linkDialog.evaluate(dialog => {
+      const field = dialog.ownerDocument.createElement('textarea');
+      field.setAttribute('aria-label', 'Test clipboard paste target');
+      dialog.append(field);
+    });
+    const pasteTarget = linkDialog.getByRole('textbox', { name: 'Test clipboard paste target' });
+    await pasteTarget.press('ControlOrMeta+v');
+    await expect.poll(async () => (await pasteTarget.inputValue()) === link).toBe(true);
+    await pasteTarget.evaluate(field => field.remove());
     await linkDialog.getByRole('button', { name: 'Done' }).click();
     const pending = sharing.getByRole('table').nth(1);
     await expect(pending.getByRole('row', { name: new RegExp(writer.email) })).toContainText('Writer');
