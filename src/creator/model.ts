@@ -12,7 +12,7 @@ export interface PlatformSpec {
   label: string;
   form: Form;
   aspect: string;
-  /** The length that usually performs, in seconds. */
+  /** Editorial pacing guidance, in seconds. */
   target: [number, number];
   /** The longest upload the platform accepts for this format, in seconds. */
   maxSeconds: number;
@@ -22,13 +22,38 @@ export interface PlatformSpec {
   captionLimit?: number;
 }
 
-export const PLATFORMS: Record<Platform, PlatformSpec> = {
-  tiktok: { label: 'TikTok', form: 'short', aspect: '9:16', target: [15, 60], maxSeconds: 600, hookSeconds: 3, captionLimit: 4000 },
-  reels: { label: 'Instagram Reels', form: 'short', aspect: '9:16', target: [15, 90], maxSeconds: 180, hookSeconds: 3, captionLimit: 2200 },
-  shorts: { label: 'YouTube Shorts', form: 'short', aspect: '9:16', target: [15, 60], maxSeconds: 180, hookSeconds: 3, titleLimit: 100 },
-  linkedin: { label: 'LinkedIn video', form: 'short', aspect: '4:5', target: [30, 90], maxSeconds: 600, hookSeconds: 3, captionLimit: 3000 },
+// Manual publishing limits and sources are recorded in docs/creator-publishing.md.
+const DEFAULT_PLATFORMS: Record<Platform, PlatformSpec> = {
+  tiktok: { label: 'TikTok', form: 'short', aspect: '9:16', target: [15, 60], maxSeconds: 3600, hookSeconds: 3 },
+  reels: { label: 'Instagram Reels', form: 'short', aspect: '9:16', target: [15, 90], maxSeconds: 1200, hookSeconds: 3 },
+  shorts: { label: 'YouTube Shorts', form: 'short', aspect: '9:16', target: [15, 60], maxSeconds: 180, hookSeconds: 3, titleLimit: 100, captionLimit: 5000 },
+  linkedin: { label: 'LinkedIn video', form: 'short', aspect: '4:5', target: [30, 90], maxSeconds: 900, hookSeconds: 3, captionLimit: 3000 },
   youtube: { label: 'YouTube long-form', form: 'long', aspect: '16:9', target: [480, 1200], maxSeconds: 43200, hookSeconds: 30, titleLimit: 100, captionLimit: 5000 }
 };
+
+const LIMIT_FIELDS = ['maxSeconds', 'titleLimit', 'captionLimit'] as const;
+
+export function configuredPlatformSpecs(overrides?: string): Record<Platform, PlatformSpec> {
+  const specs = { ...DEFAULT_PLATFORMS };
+  if (!overrides) return specs;
+
+  let parsed: unknown;
+  try { parsed = JSON.parse(overrides); } catch { return specs; }
+  if (!parsed || typeof parsed !== 'object') return specs;
+  for (const platform of Object.keys(specs) as Platform[]) {
+    const limits = (parsed as Record<string, unknown>)[platform];
+    if (!limits || typeof limits !== 'object') continue;
+    const spec = { ...specs[platform] };
+    for (const field of LIMIT_FIELDS) {
+      const value = (limits as Record<string, unknown>)[field];
+      if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) spec[field] = value;
+    }
+    specs[platform] = spec;
+  }
+  return specs;
+}
+
+export const PLATFORMS = configuredPlatformSpecs(import.meta.env?.VITE_SWDR_CREATOR_LIMITS);
 
 export type BeatKind = 'hook' | 'cut' | 'convert' | 'intro' | 'chapter' | 'sponsor' | 'recap' | 'outro';
 
@@ -147,7 +172,7 @@ export function newBeat(kind: BeatKind): Beat {
   return beat(kind);
 }
 
-/** YouTube chapters: the first starts at 0:00 and takes in the cold open. */
+/** YouTube chapters: the first starts at zero and takes in the cold open. */
 export function chapters(piece: Piece): Array<{ start: number; title: string; seconds: number }> {
   const timed = timeline(piece).filter(item => item.kind !== 'hook' || item.start > 0);
   const marks = timed.filter((item, index) => index === 0 || item.kind !== 'hook');
@@ -163,7 +188,7 @@ export function publishText(piece: Piece): string {
   const parts = [piece.description.trim()];
   if (PLATFORMS[piece.platform].form === 'long') {
     const list = chapters(piece);
-    if (list.length) parts.push(['Chapters', ...list.map(item => `${clock(item.start)} ${item.title}`)].join('\n'));
+    if (list.length) parts.push(['Chapters', ...list.map(item => `${clock(item.start).padStart(5, '0')} ${item.title}`)].join('\n'));
   }
   const tags = hashtagList(piece.hashtags);
   if (tags.length) parts.push(tags.join(' '));
@@ -183,19 +208,23 @@ export function checks(piece: Piece): CreatorCheck[] {
   const out: CreatorCheck[] = [];
   const first = timed[0];
   if (!first || first.kind !== 'hook') out.push({ level: 'error', message: 'Open with a hook. The first beat decides whether anyone keeps watching.' });
-  else if (first.end > spec.hookSeconds) out.push({ level: 'warning', beatId: first.id, message: `The hook runs ${clock(first.end)}. On ${spec.label} it should land within ${spec.hookSeconds} seconds.` });
+  else if (first.end > spec.hookSeconds) out.push({ level: 'warning', beatId: first.id, message: `The hook runs ${clock(first.end)}. Aim for ${spec.hookSeconds} seconds for this format.` });
   if (first?.kind === 'hook' && !first.spoken.trim() && !first.onScreen.trim()) out.push({ level: 'error', beatId: first.id, message: 'The hook is empty.' });
   if (total > spec.maxSeconds) out.push({ level: 'error', message: `${clock(total)} is longer than ${spec.label} allows (${clock(spec.maxSeconds)}).` });
   else if (total && (total < spec.target[0] || total > spec.target[1])) {
-    out.push({ level: 'tip', message: `${clock(total)} is outside the usual ${clock(spec.target[0])}–${clock(spec.target[1])} for ${spec.label}.` });
+    out.push({ level: 'tip', message: `${clock(total)} falls outside the ${clock(spec.target[0])}–${clock(spec.target[1])} editorial target for ${spec.label}.` });
   }
+  if (piece.platform === 'tiktok' && total > 600 && total <= spec.maxSeconds) out.push({ level: 'warning', message: 'The TikTok camera records up to 10 minutes. Upload a finished file for longer videos.' });
+  if (piece.platform === 'reels' && total > 180 && total <= spec.maxSeconds) out.push({ level: 'warning', message: 'Instagram Reels over three minutes will not be recommended to new audiences.' });
+  if (piece.platform === 'youtube' && total > 900 && total <= spec.maxSeconds) out.push({ level: 'warning', message: 'A verified YouTube account is required to upload a video longer than 15 minutes.' });
   if (!piece.title.trim()) out.push({ level: 'warning', message: 'Add a title.' });
   if (spec.titleLimit && piece.title.length > spec.titleLimit) out.push({ level: 'error', message: `The title is ${piece.title.length} characters; ${spec.label} allows ${spec.titleLimit}.` });
-  if (spec.form === 'long' && piece.title.length > 60) out.push({ level: 'tip', message: 'Titles over about 60 characters are cut off in search and suggestions.' });
+  if (spec.form === 'long' && piece.title.length > 60) out.push({ level: 'tip', message: 'Keep important words early in case YouTube shortens the title in some views.' });
   if (!timed.some(item => item.kind === 'convert' || item.kind === 'outro')) out.push({ level: 'warning', message: 'End with a call to action.' });
   const text = publishText(piece);
-  if (spec.captionLimit && text.length > spec.captionLimit) out.push({ level: 'error', message: `The ${spec.form === 'long' ? 'description' : 'caption'} is ${text.length} characters; ${spec.label} allows ${spec.captionLimit}.` });
-  if (piece.platform === 'youtube' || piece.platform === 'shorts') {
+  const isYouTube = piece.platform === 'youtube' || piece.platform === 'shorts';
+  if (spec.captionLimit && text.length > spec.captionLimit) out.push({ level: 'error', message: `The ${isYouTube ? 'description' : 'caption'} is ${text.length} characters; ${spec.label} allows ${spec.captionLimit}.` });
+  if (isYouTube) {
     if (hashtagList(piece.hashtags).length > 60) out.push({ level: 'error', message: 'YouTube ignores every hashtag on a video with more than 60.' });
   }
   if (spec.form === 'long') {

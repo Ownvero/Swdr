@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { checks, chapters, clock, cutShort, hashtagList, newPiece, publishText, runtime, timeline, toAvRows } from '../src/creator/model';
+import { checks, chapters, clock, configuredPlatformSpecs, cutShort, hashtagList, newPiece, publishText, runtime, timeline, toAvRows } from '../src/creator/model';
 
 test('beat timing comes from spoken words at the piece pace unless a beat sets its own length', () => {
   const piece = newPiece('shorts', 'Fast car');
@@ -15,7 +15,7 @@ test('beat timing comes from spoken words at the piece pace unless a beat sets i
   assert.deepEqual(checks(piece).filter(item => item.level === 'error'), []);
 });
 
-test('YouTube chapters start at 0:00, fold in the cold open and feed the description', () => {
+test('YouTube chapters start at 00:00, fold in the cold open and feed the description', () => {
   const video = newPiece('youtube', 'Car chase');
   video.beats = video.beats.map(beat => ({ ...beat, seconds: beat.kind === 'hook' ? 8 : 60 }));
   video.description = 'Every trick.';
@@ -26,7 +26,7 @@ test('YouTube chapters start at 0:00, fold in the cold open and feed the descrip
   assert.equal(list[0].seconds, 68);
   assert.equal(list.length, 6);
   assert.deepEqual(hashtagList(video.hashtags), ['#filmmaking', '#indie']);
-  assert.match(publishText(video), /^Every trick\.\n\nChapters\n0:00 Intro\n1:08 Chapter 1\n2:08 Chapter 2/);
+  assert.match(publishText(video), /^Every trick\.\n\nChapters\n00:00 Intro\n01:08 Chapter 1\n02:08 Chapter 2/);
   assert.match(publishText(video), /#filmmaking #indie$/);
 });
 
@@ -34,10 +34,10 @@ test('checks catch a slow hook, an overlong short, a long title and short chapte
   const short = newPiece('reels', 'x'.repeat(10));
   short.beats[0].seconds = 6;
   short.beats[0].spoken = 'A slow opening line.';
-  short.beats[1].seconds = 200;
+  short.beats[1].seconds = 1200;
   const messages = checks(short).map(item => item.message).join('\n');
   assert.match(messages, /hook runs 0:06/);
-  assert.match(messages, /longer than Instagram Reels allows \(3:00\)/);
+  assert.match(messages, /longer than Instagram Reels allows \(20:00\)/);
 
   const video = newPiece('youtube', 'y'.repeat(101));
   video.beats = video.beats.slice(0, 3).map(beat => ({ ...beat, seconds: 5, spoken: 'Words.' }));
@@ -46,6 +46,45 @@ test('checks catch a slow hook, an overlong short, a long title and short chapte
   assert.match(long, /at least three chapters/);
   assert.match(long, /must be at least 10 seconds/);
   assert.match(long, /call to action/);
+});
+
+test('upload checks apply documented platform limits and surface route-specific guidance', () => {
+  const durations = { tiktok: 3600, reels: 1200, shorts: 180, linkedin: 900, youtube: 43200 } as const;
+  for (const platform of Object.keys(durations) as Array<keyof typeof durations>) {
+    const piece = newPiece(platform, platform);
+    piece.beats[0].spoken = 'Start here.';
+    piece.beats[0].seconds = 1;
+    piece.beats[1].seconds = durations[platform] - 1;
+    assert.equal(checks(piece).some(item => item.level === 'error' && /longer than/.test(item.message)), false, platform);
+    piece.beats[1].seconds++;
+    assert.equal(checks(piece).some(item => item.level === 'error' && /longer than/.test(item.message)), true, platform);
+  }
+
+  const youtube = newPiece('youtube');
+  youtube.beats[1].seconds = 901;
+  assert.ok(checks(youtube).some(item => item.level === 'warning' && /verified YouTube account/i.test(item.message)));
+  const reels = newPiece('reels');
+  reels.beats[1].seconds = 181;
+  assert.ok(checks(reels).some(item => item.level === 'warning' && /recommended to new audiences/.test(item.message)));
+  const tiktok = newPiece('tiktok');
+  tiktok.beats[1].seconds = 601;
+  tiktok.description = 'x'.repeat(4001);
+  assert.ok(checks(tiktok).some(item => item.level === 'warning' && /TikTok camera/.test(item.message)));
+  assert.equal(checks(tiktok).some(item => item.level === 'error' && /caption/.test(item.message)), false);
+
+  const shorts = newPiece('shorts');
+  shorts.description = 'x'.repeat(5001);
+  assert.ok(checks(shorts).some(item => item.level === 'error' && /description is 5001 characters/.test(item.message)));
+});
+
+test('deployment overrides can adjust verified fields and ignore malformed values', () => {
+  const specs = configuredPlatformSpecs('{"reels":{"maxSeconds":900,"captionLimit":2000,"hookSeconds":8},"youtube":{"titleLimit":-1},"shorts":{"maxSeconds":"200"}}');
+  assert.equal(specs.reels.maxSeconds, 900);
+  assert.equal(specs.reels.captionLimit, 2000);
+  assert.equal(specs.reels.hookSeconds, 3);
+  assert.equal(specs.youtube.titleLimit, 100);
+  assert.equal(specs.shorts.maxSeconds, 180);
+  assert.equal(configuredPlatformSpecs('{bad').reels.maxSeconds, 1200);
 });
 
 test('a chapter can be cut into a short and any piece becomes AV rows', () => {
@@ -80,6 +119,6 @@ test('captions and SRT follow the script timing, the calendar runs Monday first,
   short.beats = short.beats.map(beat => ({ ...beat, seconds: 50, spoken: 'Words.', broll: 'b' }));
   short.crossPost = ['reels'];
   assert.ok(checks(short).every(item => !/cross-post/.test(item.message)));
-  short.beats[1].seconds = 200;
+  short.beats[1].seconds = 1200;
   assert.ok(checks(short).some(item => /Too long to cross-post to Instagram Reels/.test(item.message)));
 });

@@ -67,7 +67,7 @@ export function CreatorStudio({ project, onProjectChange, onStatus, readOnly }: 
   const shorts = module.pieces.filter(item => PLATFORMS[item.platform].form === 'short').length;
   return <section className="creator" aria-label="Creator studio" id="main-content">
     <PageHeader className="creator-head" title="Creator studio"
-      subtitle={module.pieces.length ? `${module.pieces.length - shorts} long-form · ${shorts} short-form · ${module.pieces.filter(item => item.status === 'published').length} published` : 'Plan, script, package and publish short-form and YouTube videos.'}
+      subtitle={module.pieces.length ? `${module.pieces.length - shorts} long-form · ${shorts} short-form · ${module.pieces.filter(item => item.status === 'published').length} published` : 'Plan scripts and prepare publishing packs for short-form and YouTube videos.'}
       actions={<div className="creator-actions">
         <div className="creator-segmented" role="group" aria-label="View">
           <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}><Kanban size={15} aria-hidden="true" /> Board</button>
@@ -376,7 +376,7 @@ function PublishPanel({ piece, patch, readOnly, onStatus }: { piece: Piece; patc
       </header>
       <pre>{text || 'Your description, chapters and hashtags appear here.'}</pre>
       {spec.captionLimit && <small className={text.length > spec.captionLimit ? 'is-over' : undefined}>{text.length.toLocaleString()} / {spec.captionLimit.toLocaleString()} characters</small>}
-      {list.length > 0 && <p className="creator-muted">{list.length} chapters are included, starting at 0:00 as YouTube requires.</p>}
+      {list.length > 0 && <p className="creator-muted">{list.length} chapters are included, starting at 00:00.</p>}
     </div>
   </section>;
 }
