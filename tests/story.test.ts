@@ -86,6 +86,8 @@ test('two seasons keep relationship and knowledge states spoiler-safe with exact
   const earlyScope = JSON.stringify(first);
   assert(!earlyScope.includes(flashback.title));
   assert(!earlyScope.includes(finalSource.revisionId));
+  const staleCutoff = queryStory(project, canon.data, { asOfId: newId() });
+  assert.deepEqual(staleCutoff, { characters: [], points: [], exceptions: [] });
 
   const latest = queryStory(project, canon.data, { asOfId: project.episodes[23].id });
   assert.deepEqual(relationshipStates(project, latest.points).map(point => point.relationship), ['Conflict']);
@@ -99,6 +101,23 @@ test('two seasons keep relationship and knowledge states spoiler-safe with exact
 
   project = saveStoryPoint(project, { ...interaction, title: 'A new working draft interaction' });
   assert.equal(getStory(project).canon[0].data.points.find(point => point.id === interaction.id)?.title, interaction.title);
+});
+
+test('a film cutoff never interprets a different screenplay as an early scene', () => {
+  const project = createProject('Two films', 'film');
+  const opening = project.documents[0];
+  const alternate = newDocument('Alternate feature', 'screenplay');
+  opening.blocks = [newBlock('scene', 'INT. STATION - DAY'), newBlock('action', 'A train arrives.')];
+  alternate.blocks = [newBlock('scene', 'INT. SHED - NIGHT'), newBlock('action', 'The secret is revealed.')];
+  project.documents.push(alternate);
+  const first = exactSource(project, opening, opening.blocks[1].id);
+  const other = exactSource(project, alternate, alternate.blocks[1].id);
+  const points: StoryPoint[] = [
+    { id: newId(), kind: 'event', title: 'Arrival', detail: '', participants: [], source: first, storyOrder: 1 },
+    { id: newId(), kind: 'event', title: 'Reveal', detail: '', participants: [], source: other, storyOrder: 2 }
+  ];
+  const scoped = queryStory(project, { characters: [], points, exceptions: [] }, { documentId: opening.id, asOfId: first.sceneId });
+  assert.deepEqual(scoped.points, [points[0]]);
 });
 
 test('twenty-four factual episodes issue four reproducible outputs and flag a shared claim correction', () => {

@@ -65,7 +65,7 @@ export function StoryDrawer({ project, document, activeBlockId, docked = false, 
     () => activeSceneId ? structure.scenes.find(slot => slot.scene.id === activeSceneId) : undefined,
     [structure.scenes, activeSceneId]
   );
-  const asOfId = structure.mode === 'episodic' ? document.episodeId : activeSlot?.scene.id;
+  const asOfId = structure.mode === 'episodic' ? document.episodeId ?? structure.units[0]?.id : activeSlot?.scene.id;
 
   const scoped = useMemo(
     () => queryStory(project, activeData, { asOfId, documentId: document.id }),

@@ -30,7 +30,23 @@ test('filters a 24-episode series, exports spoiler-safe data and traces a dossie
   expect(spoilerSafe).not.toContain('Elias');
   expect(spoilerSafe).not.toContain('The last departure');
 
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('combobox', { name: 'Search commands' });
+  await search.fill('The timetable they sent you is for tomorrow');
+  await expect(page.getByText('No results', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(page).toHaveURL(/asOf=/);
+  await page.keyboard.press('Control+k');
+  await search.fill('Elias Crowe');
+  await expect(page.getByText('No results', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+
   await choose(page, 'As of episode', 'As of S1E04');
+  await page.keyboard.press('Control+k');
+  await search.fill('The timetable they sent you is for tomorrow');
+  await expect(page.getByRole('option', { name: /The timetable they sent you is for tomorrow/ })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Open character dossier' }).click();
   const interaction = page.locator('li').filter({ hasText: 'Elias changes the date on the timetable' });
   const specificSource = page.getByRole('button', { name: /S1E04 · Scene 1 · Line 9/ });
@@ -356,6 +372,7 @@ test('shows everyone a character interacts with, supports asymmetric both-ways r
 
   // Switch to Full series so all 6 of Nora's connections are visible
   await choose(page, 'Season', 'All seasons');
+  await choose(page, 'As of episode', 'Latest in scope');
 
   const inspector = page.getByRole('complementary', { name: 'Selected character' });
   await expect(inspector).toContainText('Everyone Nora interacts with');

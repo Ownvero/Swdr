@@ -192,30 +192,33 @@ export function approveCanon(project: Project, label?: string): Project {
   return withStory(project, { ...store, canon: [...store.canon, snapshot] });
 }
 
+export function storySourceInScope(project: Project, scope: StoryScope): (source: SourceRef) => boolean {
+  const structure = storyStructure(project, scope.documentId);
+  const units = new Map(structure.units.map((unit, index) => [unit.id, index] as const));
+  const scenes = new Map(structure.scenes.map(slot => [slot.scene.id, slot] as const));
+  const cutoffUnit = units.get(scope.asOfId ?? '');
+  const cutoffScene = scenes.get(scope.asOfId ?? '');
+  return source => {
+    if (source.projectId !== project.id) return false;
+    if (structure.mode === 'episodic') {
+      if (!scope.asOfId) return true;
+      const episodeIndex = units.get(source.episodeId ?? '');
+      return cutoffUnit !== undefined && episodeIndex !== undefined && episodeIndex <= cutoffUnit;
+    }
+    if ((scope.documentId || scope.asOfId) && source.documentId !== structure.document?.id) return false;
+    if (!scope.asOfId) return true;
+    // An omitted or unknown scene has no position in the open manuscript. Preserve its exact evidence for the unfiltered view.
+    const scene = scenes.get(source.sceneId ?? '');
+    if (!scene) return false;
+    if (cutoffScene) return scene.sceneIndex <= cutoffScene.sceneIndex;
+    const unitIndex = units.get(scene.unitId);
+    return cutoffUnit !== undefined && unitIndex !== undefined && unitIndex <= cutoffUnit;
+  };
+}
+
 export function queryStory(project: Project, data: StoryState, scope: StoryScope): StoryState {
   const structure = storyStructure(project, scope.documentId);
-  const units = structure.units;
-  const cutoffUnitIdx = scope.asOfId ? units.findIndex(unit => unit.id === scope.asOfId) : units.length - 1;
-  // Also allow scene-level asOfId (e.g. cursor scene inside a long bucketed feature script).
-  const cutoffSceneIdx = scope.asOfId && cutoffUnitIdx < 0
-    ? structure.scenes.findIndex(slot => slot.scene.id === scope.asOfId)
-    : -1;
-
-  const beforeCutoff = (source: SourceRef) => {
-    if (!scope.asOfId) return true;
-    if (cutoffSceneIdx >= 0) {
-      const sIdx = structure.sceneIndexOfSource(source);
-      return sIdx >= 0 && sIdx <= cutoffSceneIdx;
-    }
-    if (cutoffUnitIdx < 0) return true;
-    if (structure.mode === 'episodic') {
-      if (!source.episodeId) return true;
-      const idx = structure.unitIndexOfSource(source);
-      return idx >= 0 && idx <= cutoffUnitIdx;
-    }
-    const idx = structure.unitIndexOfSource(source);
-    return idx >= 0 && idx <= cutoffUnitIdx;
-  };
+  const beforeCutoff = storySourceInScope(project, scope);
 
   const matchesExact = (source: SourceRef) => {
     if (!scope.episodeId) return true;

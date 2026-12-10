@@ -207,6 +207,14 @@ export function App() {
     });
   }, []);
 
+  const setStoryAsOf = useCallback((storyAsOf: string) => {
+    setRoute(current => {
+      const next = { ...current, storyAsOf };
+      window.history.replaceState({ swdrDepth: historyDepth() }, '', encodeRoute(next));
+      return next;
+    });
+  }, []);
+
   const selectDocument = useCallback((documentId: string) => {
     if (!active || documentId === route.documentId) return;
     go({ ...route, documentId, revisionId: undefined, sceneId: undefined, blockId: undefined, shotId: undefined }, { replace: true });
@@ -408,7 +416,8 @@ export function App() {
     toolbarEnd={<><AiPartner {...shared} /><ExportActions {...shared} /></>} />;
   else if (route.view === 'production' && shared) page = <ProductionView key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab}
     onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined} />;
-  else if (route.view === 'story' && shared) page = <SeriesView key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab} characterId={route.character} onCharacterChange={setCharacter} />;
+  else if (route.view === 'story' && shared) page = <SeriesView key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab} characterId={route.character} onCharacterChange={setCharacter}
+    storyAsOf={route.storyAsOf} onAsOfChange={setStoryAsOf} />;
   else if (route.view === 'media' && shared) page = <MediaLibrary key={shared.project.id} {...shared} />;
   else if (route.view === 'creator' && shared) page = <CreatorStudio key={shared.project.id} {...shared} />;
   else if (route.view === 'editorial' && shared) page = <EditorialView key={shared.project.id} {...shared} tab={route.tab} onTabChange={setTab} onSelectDocument={selectDocument} />;
@@ -427,7 +436,7 @@ export function App() {
         <Suspense fallback={loading}>{page}</Suspense>
       </Shell>}
       {palette && <CommandMenu isOpen={palette} onOpenChange={setPalette} projects={projects} project={isProjectView ? active : undefined} document={head}
-        navigate={navigate} openScene={openScene} switchEpisode={switchEpisode} actions={actions}
+        navigate={navigate} openScene={openScene} switchEpisode={switchEpisode} actions={actions} storyAsOf={route.storyAsOf} sceneId={route.sceneId}
         openLine={(documentId, blockId) => { const doc = active?.documents.find(item => item.id === documentId); if (active && doc) openSource(sourceFor(active, doc, { blockId })); }} />}
       {shortcuts && <ShortcutsDialog isOpen={shortcuts} onOpenChange={setShortcuts} />}
       {error && ready && <aside className="save-error" role="alert">{error}<button onClick={retrySave}>Retry save</button></aside>}

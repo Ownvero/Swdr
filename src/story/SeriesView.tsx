@@ -802,7 +802,9 @@ export function SeriesView({
   tab,
   onTabChange,
   characterId,
-  onCharacterChange
+  onCharacterChange,
+  storyAsOf,
+  onAsOfChange
 }: WorkspaceViewProps & {
   /** The story workspace named in the address, e.g. story-map. */
   tab?: string;
@@ -810,15 +812,19 @@ export function SeriesView({
   /** Optional deep-linked character dossier id from the route or command palette. */
   characterId?: string;
   onCharacterChange?: (characterId?: string) => void;
+  storyAsOf?: string;
+  onAsOfChange?: (asOf: string) => void;
 }) {
   const structure = useMemo(() => storyStructure(project, document.id), [project, document.id]);
   const units = structure.units;
   const currentUnit = structure.mode === 'episodic'
-    ? units.find(item => item.id === document.episodeId)
+    ? units.find(item => item.id === document.episodeId) ?? units[0]
     : undefined;
   const [group, setGroup] = useState(currentUnit?.groupNumber ?? 0);
   const [exact, setExact] = useState('');
-  const [asOf, setAsOf] = useState(currentUnit?.id ?? '');
+  const [localAsOf, setLocalAsOf] = useState(currentUnit?.id ?? '');
+  const asOf = onAsOfChange ? storyAsOf ?? currentUnit?.id ?? '' : localAsOf;
+  const setAsOf = onAsOfChange ?? setLocalAsOf;
   const [version, setVersion] = useState('');
   const [localView, setLocalView] = useState<View>(() => PANES.find(pane => viewSlug(pane) === tab) ?? 'Relationship web');
   const view = onTabChange ? PANES.find(pane => viewSlug(pane) === tab) ?? 'Relationship web' : localView;
@@ -951,7 +957,7 @@ export function SeriesView({
   const asOfOptions = [
     { value: '', label: structure.terms.asOfAllLabel },
     ...units
-      .filter(item => !group || item.groupNumber === group)
+      .filter(item => !group || item.groupNumber === group || item.id === asOf)
       .map(item => ({ value: item.id, label: `As of ${item.code}` }))
   ];
   const exactFilterOptions = [
@@ -1008,7 +1014,7 @@ export function SeriesView({
             size="sm"
             width={145}
             value={String(group)}
-            onChange={value => { setGroup(Number(value)); setExact(''); setAsOf(''); }}
+            onChange={value => { setGroup(Number(value)); setExact(''); }}
             options={groupOptions}
           />
         )}

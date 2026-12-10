@@ -8,6 +8,7 @@ async function openSeries(page: Page) {
   await page.getByRole('button', { name: /^Series Intelligence/ }).click();
   await expect(page.getByRole('heading', { name: 'Series Intelligence', exact: true })).toBeVisible();
   await choose(page, 'Season', 'All seasons');
+  await choose(page, 'As of episode', 'Latest in scope');
 }
 
 test('maps every character across 24 episodes and opens an interaction at its exact script line', async ({ page, pageFaults }, testInfo) => {
