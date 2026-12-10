@@ -4,11 +4,17 @@ const DATABASE = 'swdr-workspace';
 const PROJECT_STORE = 'projects';
 const CACHE_STORE = 'cache';
 const JOURNAL = 'swdr:journal:';
+const RECOVERED = 'swdr:recovered:';
 
 export interface ProjectRecord {
   id: string;
   stamp: string;
   project: Project | null;
+}
+
+export interface RecoveredDraft {
+  id: string;
+  project: Project;
 }
 
 type ProjectFields = Partial<Omit<Project, 'documents'>>;
@@ -61,12 +67,14 @@ function transact<T>(
   db: IDBDatabase,
   name: string,
   mode: IDBTransactionMode,
-  execute: (store: IDBObjectStore, completeWith: (result: T) => void, failWith: (error: Error) => void) => void
+  execute: (store: IDBObjectStore, completeWith: (result: T) => void, failWith: (error: Error) => void) => void,
+  relatedStores: string[] = []
 ): Promise<T> {
   return new Promise((resolve, reject) => {
+    const stores = [name, ...relatedStores];
     const transaction = mode === 'readwrite'
-      ? db.transaction(name, mode, { durability: 'strict' })
-      : db.transaction(name, mode);
+      ? db.transaction(stores, mode, { durability: 'strict' })
+      : db.transaction(stores, mode);
     let value: T;
     let failure: Error | undefined;
     transaction.oncomplete = () => resolve(value);
@@ -88,19 +96,37 @@ async function allRecords(): Promise<ProjectRecord[]> {
   });
 }
 
-export async function writeProject(record: ProjectRecord, base: string | null): Promise<void> {
+export async function writeProject(record: ProjectRecord, base: string | null, recoveryId: string): Promise<RecoveredDraft | undefined> {
   const db = await openDatabase();
   return transact(db, PROJECT_STORE, 'readwrite', (store, finish, fail) => {
     const read = store.get(record.id);
     read.onsuccess = () => {
       const saved = read.result as ProjectRecord | undefined;
+      if (saved?.stamp === record.stamp) {
+        finish(undefined);
+        return;
+      }
       if ((saved?.stamp ?? null) !== base) {
-        fail(new Error('Another tab saved this project. Close other SWDR tabs and reopen before resuming this draft.'));
+        if (!record.project) {
+          fail(new Error('Another tab saved this project first. Reopen it before removing it.'));
+          return;
+        }
+        const recovered = { id: recoveryId, project: record.project };
+        store.transaction.objectStore(CACHE_STORE).put(recovered, RECOVERED + recoveryId);
+        finish(recovered);
         return;
       }
       store.put(record);
       finish(undefined);
     };
+  }, [CACHE_STORE]);
+}
+
+async function readRecoveredDrafts(): Promise<RecoveredDraft[]> {
+  const db = await openDatabase();
+  return transact(db, CACHE_STORE, 'readonly', (store, finish) => {
+    const read = store.getAll(IDBKeyRange.bound(RECOVERED, RECOVERED + '\uffff'));
+    read.onsuccess = () => finish(read.result);
   });
 }
 
@@ -234,7 +260,13 @@ function readJournal(): Array<[string, JournalEntry]> {
   return result.sort((left, right) => left[1].at - right[1].at);
 }
 
-async function recoverWorkspace(): Promise<Map<string, ProjectRecord>> {
+interface OpenWorkspace {
+  records: Map<string, ProjectRecord>;
+  recovered: RecoveredDraft[];
+  stranded: JournalEntry[];
+}
+
+async function recoverWorkspace(): Promise<OpenWorkspace> {
   const records = new Map((await allRecords()).map(record => [record.id, record]));
   const journal = readJournal();
   const committed = new Map(records);
@@ -259,9 +291,13 @@ async function recoverWorkspace(): Promise<Map<string, ProjectRecord>> {
       progress = true;
     }
   }
+  let lostRace = false;
   for (const record of records.values()) {
     const saved = committed.get(record.id);
-    if (record.stamp !== saved?.stamp) await writeProject(record, saved?.stamp ?? null);
+    if (record.stamp !== saved?.stamp) {
+      const backup = await writeProject(record, saved?.stamp ?? null, record.stamp);
+      lostRace ||= Boolean(backup);
+    }
   }
   // An intermediate record can have reached IDB just before a hard restart.
   // Its already-superseded predecessors can be discarded.
@@ -275,12 +311,16 @@ async function recoverWorkspace(): Promise<Map<string, ProjectRecord>> {
     }
   }
   clearJournal([...applied]);
-  return records;
+  return {
+    records: lostRace ? new Map((await allRecords()).map(record => [record.id, record])) : records,
+    recovered: await readRecoveredDrafts(),
+    stranded: journal.filter(([key]) => !applied.has(key)).map(([, entry]) => entry)
+  };
 }
 
-let loading: Promise<Map<string, ProjectRecord>> | undefined;
+let loading: Promise<OpenWorkspace> | undefined;
 
-export function loadWorkspace(): Promise<Map<string, ProjectRecord>> {
+export function loadWorkspace(): Promise<OpenWorkspace> {
   loading ??= recoverWorkspace().finally(() => { loading = undefined; });
   return loading;
 }

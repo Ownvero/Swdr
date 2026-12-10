@@ -63,6 +63,7 @@ interface HomeProps {
   restoreArchived: (id: string) => void;
   openTeam: () => void;
   openPalette?: () => void;
+  openRecovery?: () => void;
 }
 
 function projectDetail(project: Project): string {
@@ -164,7 +165,7 @@ function NewProjectDialog({ initialKind, onClose, create }: { initialKind: Proje
   </Dialog>;
 }
 
-export function Home({ projects, recent, open, resume, create, importScript, uploadSeries, loadDemo, restoreArchived, openTeam, openPalette }: HomeProps) {
+export function Home({ projects, recent, open, resume, create, importScript, uploadSeries, loadDemo, restoreArchived, openTeam, openPalette, openRecovery }: HomeProps) {
   const [tab, setTab] = useState<LibraryTab>('recent');
   const [query, setQuery] = useState('');
   const [newKind, setNewKind] = useState<ProjectKind>();
@@ -185,6 +186,7 @@ export function Home({ projects, recent, open, resume, create, importScript, upl
         <Text type="supporting" as="p">Open a draft, pick up an episode or start something new.</Text>
       </div>
       <div className="page-actions">
+        {openRecovery && <Button label="Recovered drafts" onClick={openRecovery} />}
         <Button label="Import script" icon={<ArrowDownToLine size={16} aria-hidden="true" />} onClick={importScript} />
         {uploadSeries && <Button label="Upload series" icon={<Layers size={16} aria-hidden="true" />} onClick={uploadSeries} />}
         <Button label="New project" variant="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setNewKind('film')} />

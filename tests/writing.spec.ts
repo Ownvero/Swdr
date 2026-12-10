@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import type { Page } from '@playwright/test';
+import { importArchive } from '../src/interchange/archive';
 import { caretIn, element, elementKinds, expect, loadDemo, makeProject, manuscript, openHome, test } from './support/browser';
 
 test('creates, formats, saves and reopens a screenplay with the keyboard', async ({ page, pageFaults }) => {
@@ -128,6 +131,83 @@ test('recovers a pending offline edit after an interrupted write and page restar
   await expect(element(page, 'scene').first()).toHaveText('EXT. BREAKWATER - DAWN');
   await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('swdr:journal:')).length)).toBe(0);
+});
+
+async function appendScene(page: Page, text: string) {
+  await element(page, 'scene').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(text);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Notes', exact: true }).focus();
+}
+
+test('keeps the winning tab and downloads the conflicting draft after reload', async ({ page, context }) => {
+  await openHome(page);
+  await makeProject(page, 'The Breakwater Conflict');
+  await appendScene(page, 'EXT. BREAKWATER - DAY');
+  await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible();
+  const draftUrl = page.url();
+  const second = await context.newPage();
+  await second.goto(draftUrl);
+  await expect(element(second, 'scene').first()).toHaveText('EXT. BREAKWATER - DAY');
+
+  await appendScene(page, ' WINNING');
+  await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible();
+  await appendScene(second, ' SECOND TAB');
+  await expect(second.getByText('Saved as a recovery copy', { exact: true })).toBeVisible();
+  await appendScene(second, ' LATER EDIT');
+  await expect(element(second, 'scene').first()).toHaveText('EXT. BREAKWATER - DAY SECOND TAB LATER EDIT');
+  await expect(second.getByText('Saved as a recovery copy', { exact: true })).toBeVisible();
+  await second.close();
+
+  await page.reload();
+  await expect(element(page, 'scene').first()).toHaveText('EXT. BREAKWATER - DAY WINNING');
+  await openHome(page);
+  await page.getByRole('button', { name: 'Recovered drafts', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Recovered drafts' });
+  const pending = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Download recovery archive', exact: true }).click();
+  const download = await pending;
+  const path = await download.path();
+  if (!path) throw new Error('Recovery archive download did not create a file.');
+  const archived = importArchive(await readFile(path));
+  expect(archived.documents[0].blocks[0].text).toBe('EXT. BREAKWATER - DAY SECOND TAB LATER EDIT');
+});
+
+test('exports the stranded text when storage interrupts a conflicting write', async ({ page, context }) => {
+  await openHome(page);
+  await makeProject(page, 'The Uncommitted Draft');
+  await appendScene(page, 'INT. FERRY - DAWN');
+  await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible();
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await expect(element(second, 'scene').first()).toHaveText('INT. FERRY - DAWN');
+  await appendScene(page, ' WINNING');
+  await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible();
+
+  await second.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+      const request = put.call(this, value, key);
+      if (this.name === 'cache' && typeof key === 'string' && key.startsWith('swdr:recovered:')) this.transaction.abort();
+      return request;
+    };
+  });
+  await appendScene(second, ' INTERRUPTED');
+  await expect(second.getByText('Local save needs attention', { exact: true })).toBeVisible();
+  await second.close();
+  await page.reload();
+  await expect(element(page, 'scene').first()).toHaveText('INT. FERRY - DAWN WINNING');
+
+  await openHome(page);
+  await page.getByRole('button', { name: 'Recovered drafts', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Recovered drafts' });
+  const pending = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Download interrupted edits', exact: true }).click();
+  const download = await pending;
+  const path = await download.path();
+  if (!path) throw new Error('Interrupted edit download did not create a file.');
+  expect(await readFile(path, 'utf8')).toContain('INT. FERRY - DAWN INTERRUPTED');
 });
 
 test('keeps the selection through Focus and drawers, and the scene list moves the caret', async ({ page, pageFaults }) => {

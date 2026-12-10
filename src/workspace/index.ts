@@ -2,16 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { newId } from '../model';
 import type { Project } from '../model';
 import { clearJournal, journalProject, loadWorkspace, writeProject } from './database';
-import type { ProjectRecord } from './database';
+import type { JournalEntry, ProjectRecord, RecoveredDraft } from './database';
 
 export { createProject, issueDocument, resolveSource, restoreDocument, snapshotDocument } from './project';
 
-export type LocalSaveStatus = 'loading' | 'saving' | 'saved' | 'error';
+export type LocalSaveStatus = 'loading' | 'saving' | 'saved' | 'recovery' | 'error';
 type ProjectMutation = Project | ((project: Project) => Project);
 
 interface SaveQueue {
   queued?: ProjectRecord;
   persistedStamp: string | null;
+  recoveryId: string;
+  hasConflict?: boolean;
   journalKeys: string[];
   active: boolean;
 }
@@ -33,6 +35,8 @@ export function useWorkspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [status, setStatus] = useState<LocalSaveStatus>('loading');
   const [error, setError] = useState<string | null>(null);
+  const [recovered, setRecovered] = useState<RecoveredDraft[]>([]);
+  const [stranded, setStranded] = useState<JournalEntry[]>([]);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -40,8 +44,10 @@ export function useWorkspace() {
     mounted.current = true;
     loadWorkspace().then(loaded => {
       if (cancelled) return;
-      records.current = loaded;
-      setProjects(toProjects(loaded));
+      records.current = loaded.records;
+      setProjects(toProjects(loaded.records));
+      setRecovered(loaded.recovered);
+      setStranded(loaded.stranded);
       setStatus('saved');
       setReady(true);
     }).catch((cause: unknown) => {
@@ -58,8 +64,11 @@ export function useWorkspace() {
   const syncStatus = useCallback(() => {
     if (!mounted.current) return;
     const failure = errors.current.values().next().value as string | undefined;
+    const pending = [...queues.current.values()];
     setError(failure ?? null);
-    setStatus(failure ? 'error' : [...queues.current.values()].some(queue => queue.active || queue.queued) ? 'saving' : 'saved');
+    if (failure) setStatus('error');
+    else if (pending.some(queue => queue.active || queue.queued)) setStatus('saving');
+    else setStatus(pending.some(queue => queue.hasConflict) ? 'recovery' : 'saved');
   }, []);
 
   const drain = useCallback(async (id: string, queue: SaveQueue) => {
@@ -74,8 +83,13 @@ export function useWorkspace() {
       queue.queued = undefined;
       const journalKeys = queue.journalKeys.splice(0);
       try {
-        await writeProject(writing, queue.persistedStamp);
-        queue.persistedStamp = writing.stamp;
+        const backup = await writeProject(writing, queue.persistedStamp, queue.recoveryId);
+        if (backup) {
+          queue.hasConflict = true;
+          if (mounted.current) setRecovered(current => [...current.filter(draft => draft.id !== backup.id), backup]);
+        } else {
+          queue.persistedStamp = writing.stamp;
+        }
         errors.current.delete(id);
         clearJournal(journalKeys);
       } catch (cause) {
@@ -86,7 +100,7 @@ export function useWorkspace() {
       }
     }
     queue.active = false;
-    if (!queue.queued) queues.current.delete(id);
+    if (!queue.queued && !queue.hasConflict) queues.current.delete(id);
     syncStatus();
   }, [syncStatus]);
 
@@ -95,7 +109,7 @@ export function useWorkspace() {
     const next = { id, stamp: newId(), project };
     let queue = queues.current.get(id);
     if (!queue) {
-      queue = { persistedStamp: previous?.stamp ?? null, journalKeys: [], active: false };
+      queue = { persistedStamp: previous?.stamp ?? null, recoveryId: next.stamp, journalKeys: [], active: false };
       queues.current.set(id, queue);
     }
     const key = journalProject(previous, next);
@@ -134,8 +148,10 @@ export function useWorkspace() {
   }, [change]);
 
   const retrySave = useCallback(() => {
-    for (const [id, queue] of queues.current) void drain(id, queue);
+    for (const [id, queue] of queues.current) if (queue.queued) void drain(id, queue);
   }, [drain]);
 
-  return { projects, ready, status, error, saveProject, updateProject, removeProject, retrySave };
+  const hasLocalConflict = useCallback((id: string) => queues.current.get(id)?.hasConflict === true, []);
+
+  return { projects, ready, status, error, recovered, stranded, saveProject, updateProject, removeProject, retrySave, hasLocalConflict };
 }

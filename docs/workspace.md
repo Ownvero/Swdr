@@ -2,7 +2,7 @@
 
 ## Local work
 
-Create or import a project from Home, edit the script, and reopen it after the save indicator confirms the local write. SWDR stores project state in IndexedDB under the browser origin. Recent edits also use a compact recovery journal when browser storage is available. Choose **Export archive** to back up projects beyond the current browser profile. The local project store checks for concurrent writes from another tab and keeps an edit pending if its saved base changed.
+Create or import a project from Home, edit the script, and reopen it after the save indicator confirms the local write. SWDR stores project state in IndexedDB under the browser origin. Recent edits also use a compact recovery journal when browser storage is available. Choose **Export archive** to back up projects beyond the current browser profile. When two tabs save from the same older draft, SWDR keeps the first committed draft and saves the other tab's edits as a separate recovery copy. Open **Recovered drafts** from the save notice or Home and download the archive. Restore the archive in a fresh browser profile to compare it with the committed draft. If storage interrupted the recovery write and the original draft is unavailable, **Download interrupted edits** preserves the recorded text and changes for manual recovery.
 
 **Name draft**, **Stash** and **Issue** capture an immutable draft revision. Restore creates a new working revision and keeps the previous working copy in the draft history. The original issue and its block and scene IDs remain available to source links.
 

@@ -1,3 +1,4 @@
+import { Button } from '@astryxdesign/core/Button';
 import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 import { Theme } from '@astryxdesign/core/theme';
 import { LoaderCircle } from 'lucide-react';
@@ -29,6 +30,7 @@ const MediaLibrary = lazy(() => import('./workspace/MediaLibrary').then(module =
 const TeamWorkspace = lazy(() => import('./workspace/team-ui').then(module => ({ default: module.TeamWorkspace })));
 const ReviewWorkspace = lazy(() => import('./workspace/team-ui').then(module => ({ default: module.ReviewWorkspace })));
 const ImportView = lazy(() => import('./interchange/import-view').then(module => ({ default: module.ImportView })));
+const RecoveryDialog = lazy(() => import('./workspace/RecoveryDialog').then(module => ({ default: module.RecoveryDialog })));
 import { CommandMenu } from './shell/CommandMenu';
 import type { CommandAction } from './shell/CommandMenu';
 import { Shell } from './shell/Shell';
@@ -49,7 +51,7 @@ const modeKey = 'swdr.appearance.v1';
 function systemColorMode(): ColorMode {
   try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch { return 'light'; }
 }
-const deviceLabels = { loading: 'Opening local workspace', saving: 'Saving on this device…', saved: 'Saved on this device', error: 'Local save needs attention' };
+const deviceLabels = { loading: 'Opening local workspace', saving: 'Saving on this device…', saved: 'Saved on this device', recovery: 'Saved as a recovery copy', error: 'Local save needs attention' };
 
 function readJson<T>(key: string, fallback: T): T {
   try { return (JSON.parse(localStorage.getItem(key) ?? 'null') as T | null) ?? fallback; }
@@ -67,10 +69,11 @@ function historyDepth(): number {
 }
 
 export function App() {
-  const { projects, ready, status, error, saveProject, updateProject, retrySave } = useWorkspace();
+  const { projects, ready, status, error, recovered, stranded, saveProject, updateProject, retrySave, hasLocalConflict } = useWorkspace();
   const [route, setRoute] = useState(() => parseRoute());
   const [focus, setFocus] = useState(false);
   const [message, setMessage] = useState('');
+  const [showRecovery, setShowRecovery] = useState(false);
   const [recent, setRecent] = useState(() => readJson<{ projectId: string; documentId: string } | null>(recentKey, null));
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -78,6 +81,7 @@ export function App() {
   const [mode, setModeState] = useState<ColorMode>(() => readJson<ColorMode>(modeKey, systemColorMode()));
   const setMode = useCallback((next: ColorMode) => { setModeState(next); writeJson(modeKey, next); }, []);
   const active = projects.find(project => project.id === route.projectId && !project.archivedAt);
+  const activeSaveStatus = status === 'recovery' && (!active || !hasLocalConflict(active.id)) ? 'saved' : status;
   const head = active?.documents.find(document => document.id === route.documentId) ?? (!route.documentId ? active?.documents[0] : undefined);
   const saved = route.revisionId && active?.snapshots.find(snapshot => snapshot.document.id === route.documentId && snapshot.document.revisionId === route.revisionId);
   const document = saved ? saved.document : head;
@@ -390,7 +394,8 @@ export function App() {
     open={openProject} resume={resume} create={create} importScript={() => go({ view: 'import' })}
     uploadSeries={() => go({ view: 'import', tab: 'series' })} loadDemo={loadDemo}
     restoreArchived={id => { updateProject(id, project => ({ ...project, archivedAt: undefined })); setMessage('Project restored.'); }}
-    openTeam={() => go({ view: 'team' })} openPalette={() => setPalette(true)} />;
+    openTeam={() => go({ view: 'team' })} openPalette={() => setPalette(true)}
+    openRecovery={recovered.length || stranded.length ? () => setShowRecovery(true) : undefined} />;
   else if (route.view === 'project' && active) page = <ProjectView key={active.id} project={active} current={head}
     open={(view, doc, tab) => {
       const opening = doc ?? head ?? active.documents[0];
@@ -403,7 +408,7 @@ export function App() {
     initialTab={route.tab} onImportDocument={commitIntake} onImportBatch={commitBatchIntake} onRestoreProject={restoreArchive}
     onStatus={setMessage} onCancel={() => active ? openProject(active, 'project', head) : goHome()} />;
   else if (route.view === 'write' && shared && hasRequestedRevision) page = <div className="script-stage" id="main-content">
-    <WritingView key={shared.document.id} {...shared} saveLabel={deviceLabels[status]} target={target} onFocusChange={setFocus}
+    <WritingView key={shared.document.id} {...shared} saveLabel={deviceLabels[activeSaveStatus]} target={target} onFocusChange={setFocus}
       onOpenOutline={() => openProject(shared.project, 'outline', shared.document)}
       onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
       toolbarEnd={<><AiPartner {...shared} mode="continue" /><ScriptTools {...shared} /><ExportActions {...shared} /></>} />
@@ -411,7 +416,7 @@ export function App() {
   else if (route.view === 'outline' && shared) page = <OutlineView key={shared.project.id} {...shared} onSelectDocument={selectDocument}
     onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
     toolbarEnd={<AiPartner {...shared} mode="outline" />} />;
-  else if (route.view === 'av' && shared && hasRequestedRevision) page = <AVView key={shared.document.id} {...shared} saveLabel={deviceLabels[status]} target={target}
+  else if (route.view === 'av' && shared && hasRequestedRevision) page = <AVView key={shared.document.id} {...shared} saveLabel={deviceLabels[activeSaveStatus]} target={target}
     onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
     toolbarEnd={<><AiPartner {...shared} /><ExportActions {...shared} /></>} />;
   else if (route.view === 'production' && shared) page = <ProductionView key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab}
@@ -439,7 +444,11 @@ export function App() {
         navigate={navigate} openScene={openScene} switchEpisode={switchEpisode} actions={actions} storyAsOf={route.storyAsOf} sceneId={route.sceneId}
         openLine={(documentId, blockId) => { const doc = active?.documents.find(item => item.id === documentId); if (active && doc) openSource(sourceFor(active, doc, { blockId })); }} />}
       {shortcuts && <ShortcutsDialog isOpen={shortcuts} onOpenChange={setShortcuts} />}
+      {showRecovery && <Suspense fallback={null}><RecoveryDialog recovered={recovered} stranded={stranded} onClose={() => setShowRecovery(false)} /></Suspense>}
       {error && ready && <aside className="save-error" role="alert">{error}<button onClick={retrySave}>Retry save</button></aside>}
+      {!error && !message && activeSaveStatus === 'recovery' && <aside className="save-error" role="status">
+        Another tab saved first. Your edits are in a recovery copy.<Button label="Recovered drafts" size="sm" onClick={() => setShowRecovery(true)} />
+      </aside>}
       {message && <div className="status-toast" role="status">{message}</div>}
     </div>
   </Theme></InternationalizationProvider>;

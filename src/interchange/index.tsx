@@ -11,7 +11,7 @@ export { exportArchive, importArchive } from './archive';
 export { readImport } from './intake';
 export { acceptAvRevision, acceptRevision, reviewAvRevision, reviewRevision } from './reconcile';
 
-function download(name: string, type: string, content: string | Uint8Array) {
+export function download(name: string, type: string, content: string | Uint8Array) {
   const part = typeof content === 'string' ? content : Uint8Array.from(content).buffer;
   const href = URL.createObjectURL(new Blob([part], { type }));
   const link = window.document.createElement('a');
@@ -24,7 +24,7 @@ function download(name: string, type: string, content: string | Uint8Array) {
 }
 
 // eslint-disable-next-line no-control-regex -- Remove characters the download filename cannot contain.
-const fileBase = (title: string) => title.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').slice(0, 120) || 'SWDR';
+export const fileBase = (title: string) => title.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').slice(0, 120) || 'SWDR';
 
 interface ExportFile {
   label: string;
