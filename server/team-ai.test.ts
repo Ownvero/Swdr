@@ -5,7 +5,10 @@ import { aiModels, aiProviders, openRouterKey, readAiRequest, readKeys, streamAi
 import { parseBeats } from '../src/ai/beats';
 import { trainingExamples } from '../src/ai/dataset';
 import { aiContext } from '../src/ai/context';
-import { newBlock } from '../src/model';
+import { newBlock, newId, sceneList } from '../src/model';
+import { withStory } from '../src/story/series-model';
+import type { StoryPoint } from '../src/story/series-model';
+import { exactSource } from '../src/story/source';
 import { createProject } from '../src/workspace/project';
 
 /** A stand-in OpenAI-compatible provider: lists two models and streams an answer as server-sent events. */
@@ -69,9 +72,12 @@ test('requests are validated and need a configured provider', async () => {
   assert.throws(() => readAiRequest({ mode: 'hack' }), /Choose what you want help with/);
   assert.throws(() => readAiRequest({ mode: 'ask', prompt: ' ' }), /Type a question/);
   assert.throws(() => readAiRequest({ mode: 'notes', context: 'x'.repeat(60_001) }), /too long/);
-  assert.equal(readAiRequest({ mode: 'notes', model: 'bad model!' }).model, undefined);
-  await assert.rejects(streamAi(readAiRequest({ mode: 'notes' }), () => undefined, undefined, {}), /No AI model is connected yet/);
+  assert.throws(() => readAiRequest({ mode: 'notes', model: 'bad model!' }), /Choose an AI model/);
+  assert.throws(() => readAiRequest({ mode: 'notes' }), /Choose an AI model/);
+  await assert.rejects(streamAi(readAiRequest({ mode: 'notes', model: 'openai:gpt' }), () => undefined, undefined, {}), /No AI model is connected yet/);
   await assert.rejects(streamAi(readAiRequest({ mode: 'notes', model: 'openai:gpt' }), () => undefined, undefined, { GROQ_API_KEY: 'g', SWDR_AI_GROQ_MODELS: 'x' }), /not available/);
+  await assert.rejects(streamAi(readAiRequest({ mode: 'notes', model: 'groq:excluded' }), () => undefined, undefined, { GROQ_API_KEY: 'g', SWDR_AI_GROQ_MODELS: 'x' }), /not available/);
+  await assert.rejects(streamAi(readAiRequest({ mode: 'notes', model: 'mine-groq:x' }), () => undefined, undefined, { GROQ_API_KEY: 'g', SWDR_AI_GROQ_MODELS: 'x' }), /not available/);
 });
 
 test("context carries the scene at the cursor, and training data pairs each heading with the writer's real scene", () => {
@@ -88,6 +94,44 @@ test("context carries the scene at the cursor, and training data pairs each head
   assert.equal(examples.length, 2);
   assert.match(examples[1].messages[1].content, /Previous scene:[\s\S]*Write the scene that begins: EXT\. PIER - DAY/);
   assert.match(examples[1].messages[2].content, /^EXT\. PIER - DAY/);
+});
+
+test('reviewed AI context excludes later scenes, unplaced beats and unscoped story records', () => {
+  const project = createProject('Tide', 'series', 'Reveal from a future episode');
+  const script = project.documents[0];
+  const prior = { id: newId(), season: 1, number: 1, title: 'The bay', synopsis: '' };
+  const current = { id: newId(), season: 1, number: 2, title: 'The jetty', synopsis: 'Reveal from later in this episode' };
+  const previous = { ...script, id: newId(), episodeId: prior.id, blocks: [newBlock('scene', 'EXT. BAY - DAY')] };
+  const unassigned = { ...script, id: newId(), blocks: [newBlock('scene', 'EXT. NEW SET - DAY')] };
+  project.episodes = [prior, current];
+  script.episodeId = current.id;
+  script.blocks = [newBlock('scene', 'EXT. JETTY - DAY'), newBlock('character', 'NORA'), newBlock('dialogue', 'Where is your coat?'),
+    newBlock('scene', 'INT. SECRET ROOM - NIGHT'), newBlock('character', 'THE UNKNOWN SPY'), newBlock('dialogue', 'I sold the records.')];
+  const [earlyScene, lateScene] = sceneList(script);
+  script.beats = [
+    { id: newId(), title: 'Find the coat', notes: '', sceneId: earlyScene.id },
+    { id: newId(), title: 'Betrays the crew', notes: '', sceneId: lateScene.id },
+    { id: newId(), title: 'Unplaced reveal', notes: '' }
+  ];
+  project.documents.push(previous, unassigned);
+  const points: StoryPoint[] = [
+    { id: newId(), kind: 'event', title: 'Prior reveal', detail: '', source: exactSource(project, previous, previous.blocks[0].id), participants: [], storyOrder: 1 },
+    { id: newId(), kind: 'event', title: 'Current reveal', detail: '', source: exactSource(project, script, script.blocks[2].id), participants: [], storyOrder: 2 },
+    { id: newId(), kind: 'event', title: 'Late reveal', detail: '', source: exactSource(project, script, script.blocks[5].id), participants: [], storyOrder: 3 },
+    { id: newId(), kind: 'event', title: 'Unassigned reveal', detail: '', source: exactSource(project, unassigned, unassigned.blocks[0].id), participants: [], storyOrder: 4 }
+  ];
+  const withCanon = withStory(project, { schema: 1, draft: { characters: [], points, exceptions: [] }, canon: [] });
+  const early = aiContext(withCanon, script, { blockId: script.blocks[2].id });
+  for (const value of ['Find the coat', 'Where is your coat?', 'Prior reveal', 'Current reveal']) assert.ok(early.includes(value), value);
+  for (const value of ['future episode', 'later in this episode', 'SECRET ROOM', 'UNKNOWN SPY', 'Betrays the crew', 'Unplaced reveal', 'Late reveal', 'Unassigned reveal']) {
+    assert.ok(!early.includes(value), value);
+  }
+  const late = aiContext(withCanon, script, { blockId: script.blocks[5].id });
+  assert.match(late, /Late reveal/);
+  assert.match(late, /Betrays the crew/);
+  const backwardsSelection = aiContext(withCanon, script, { blockId: script.blocks[2].id, selectionAnchorId: script.blocks[5].id, selection: 'I sold the records.' });
+  assert.doesNotMatch(backwardsSelection, /I sold the records/);
+  assert.doesNotMatch(aiContext(withCanon, unassigned), /Prior reveal|Unassigned reveal/);
 });
 
 test("a user's own key runs requests on their account, and OpenRouter sign-in returns their key", async t => {
@@ -111,36 +155,11 @@ test("a user's own key runs requests on their account, and OpenRouter sign-in re
   await assert.rejects(openRouterKey({ code: 'x', verifier: 'short' }, env), /could not be completed/);
 });
 
-test('Gemini lists only writing models, best first; a failing model falls through to the next; outline beats parse', async t => {
+test('Gemini lists only writing models, best first, and outline beats parse', () => {
   const listed = writingModels({ id: 'gemini', label: 'Google Gemini' }, ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-3.8-pro', 'gemini-3.1-pro-preview', 'lyria-3.5', 'gemini-robotics-er-2-preview',
     'gemini-3.8-live', 'nano-banana-pro-preview', 'deep-research-preview-04-2026', 'gemini-3.8-flash-lite', 'models/gemini-3.9-flash-preview', 'antigravity-preview-latest', 'gemini-embedding-2'].map(id => ({ id })));
   assert.deepEqual(listed.map(item => item.label), ['Gemini 3.9 Flash (preview)', 'Gemini 3.8 Flash', 'Gemini 3.8 Pro', 'Gemini 3.8 Flash-Lite', 'Gemini 3.1 Pro (preview)', 'Gemini 2.5 Flash']);
   assert.equal(listed[1].id, 'gemini:gemini-3.8-flash');
-
-  // A provider whose first model is retired: SWDR moves to the next model and says nothing went wrong.
-  const server = createServer((request, response) => {
-    if (request.url === '/v1/models') { response.end(JSON.stringify({ data: [{ id: 'retired-model' }, { id: 'working-model' }] })); return; }
-    let body = '';
-    request.on('data', chunk => { body += chunk; });
-    request.on('end', () => {
-      if (JSON.parse(body).model === 'broke-model') { response.statusCode = 429; response.end(JSON.stringify([{ error: { message: 'Your prepayment credits are depleted. Please go to AI Studio.' } }])); return; }
-      if (JSON.parse(body).model === 'retired-model') { response.statusCode = 404; response.end(JSON.stringify({ error: { message: 'models/retired-model is not found' } })); return; }
-      response.setHeader('Content-Type', 'text/event-stream');
-      response.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Plan ready.' } }] })}\n\ndata: [DONE]\n\n`);
-    });
-  });
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
-  const env = { SWDR_AI_CUSTOM_BASE_URL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1` };
-  let text = '';
-  await streamAi(readAiRequest({ mode: 'outline', model: 'custom:retired-model' }), chunk => { text += chunk; }, undefined, env);
-  assert.equal(text, 'Plan ready.');
-  // A model with no free quota (like Pro on a free key) falls through to one that has it.
-  text = '';
-  await streamAi(readAiRequest({ mode: 'outline', model: 'custom:broke-model' }), chunk => { text += chunk; }, undefined, env);
-  assert.equal(text, 'Plan ready.');
-  // When every model on the key is out of credit, the writer is told plainly what to do.
-  await assert.rejects(streamAi(readAiRequest({ mode: 'outline', model: 'custom:broke-model' }), () => undefined, undefined, { ...env, SWDR_AI_CUSTOM_MODELS: 'broke-model' }), /no credit or free quota left/);
 
   assert.deepEqual(parseBeats('I | The last boat | Nora misses the ferry and finds a ticket.\n- II | Lies | She covers for Elias.\nIII: Reckoning | The tide turns.\nBiggest question: who sold the ticket?'), [
     { act: 1, title: 'The last boat', notes: 'Nora misses the ferry and finds a ticket.' },
@@ -149,7 +168,31 @@ test('Gemini lists only writing models, best first; a failing model falls throug
   ]);
 });
 
-test('a model that thinks too long without writing is stopped and the next one answers; nothing hangs', async t => {
+test('a retired or out-of-credit model never falls through to another model', async t => {
+  const seen: string[] = [];
+  const server = createServer((request, response) => {
+    if (request.url === '/v1/models') { response.end(JSON.stringify({ data: [{ id: 'retired:free' }, { id: 'out-of-credit:free' }, { id: 'working-paid-model' }] })); return; }
+    let body = '';
+    request.on('data', chunk => { body += chunk; });
+    request.on('end', () => {
+      const model = JSON.parse(body).model as string;
+      seen.push(model);
+      if (model === 'out-of-credit:free') { response.statusCode = 429; response.end(JSON.stringify([{ error: { message: 'Your prepayment credits are depleted. Please go to AI Studio.' } }])); return; }
+      if (model === 'retired:free') { response.statusCode = 404; response.end(JSON.stringify({ error: { message: 'models/retired-model is not found' } })); return; }
+      response.setHeader('Content-Type', 'text/event-stream');
+      response.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Plan ready.' } }] })}\n\ndata: [DONE]\n\n`);
+    });
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const env = { SWDR_AI_CUSTOM_BASE_URL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`, SWDR_AI_CUSTOM_MODELS: 'retired:free,out-of-credit:free,working-paid-model' };
+  const unexpectedOutput = () => assert.fail('An unapproved model wrote output');
+  await assert.rejects(streamAi(readAiRequest({ mode: 'outline', model: 'custom:retired:free' }), unexpectedOutput, undefined, env), /could not run retired:free/);
+  await assert.rejects(streamAi(readAiRequest({ mode: 'outline', model: 'custom:out-of-credit:free' }), unexpectedOutput, undefined, env), /no credit or free quota left/);
+  assert.deepEqual(seen, ['retired:free', 'out-of-credit:free']);
+});
+
+test('a model that thinks too long without writing is stopped without switching models', async t => {
   const server = createServer((request, response) => {
     if (request.url === '/v1/models') { response.end(JSON.stringify({ data: [{ id: 'slow-thinker' }, { id: 'quick-model' }] })); return; }
     let body = '';
@@ -163,9 +206,6 @@ test('a model that thinks too long without writing is stopped and the next one a
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { server.closeAllConnections(); return new Promise<void>(resolve => server.close(() => resolve())); });
   const env = { SWDR_AI_CUSTOM_BASE_URL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`, SWDR_AI_FIRST_TEXT_MS: '300' };
-  let text = '';
-  await streamAi(readAiRequest({ mode: 'outline', model: 'custom:slow-thinker' }), chunk => { text += chunk; }, undefined, env);
-  assert.equal(text, 'Act one.');
-  // With nowhere else to go, the writer gets a clear reason instead of an endless wait.
-  await assert.rejects(streamAi(readAiRequest({ mode: 'outline', model: 'custom:slow-thinker' }), () => undefined, undefined, { ...env, SWDR_AI_CUSTOM_MODELS: 'slow-thinker' }), /took too long to start answering/);
+  await assert.rejects(streamAi(readAiRequest({ mode: 'outline', model: 'custom:slow-thinker' }),
+    () => assert.fail('An unapproved model wrote output'), undefined, env), /took too long to start answering/);
 });

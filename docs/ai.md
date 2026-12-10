@@ -13,13 +13,20 @@ Free tiers are rate-limited, and on Google's free tier prompts may be used to im
 
 ## Users' own accounts (optional)
 
-Under **Your AI accounts** in the AI partner, a user can connect their own provider account so their requests are billed to them: **Connect OpenRouter** signs in to OpenRouter and returns a key for their account, or they paste an Anthropic, OpenAI, Gemini, Groq or Mistral API key. Keys stay in that browser and are sent only with their AI requests; the server uses them for that request and stores nothing. Once connected, their account's models come first.
+Under **Your AI accounts** in the AI partner, a writer can connect a provider account. **Connect OpenRouter** uses OpenRouter's OAuth PKCE flow to issue an API key billed to the writer's OpenRouter credits. Writers can also paste an Anthropic, OpenAI, Gemini, Groq or Mistral API key. The browser stores these keys and sends them to SWDR for model discovery. Generation sends only the key for the selected personal account. The server uses the keys for those requests and does not persist them. [OpenRouter OAuth](https://openrouter.ai/docs/guides/overview/auth/oauth)
 
-Consumer subscriptions (Claude Pro or Max, ChatGPT Plus or Pro) cannot be used inside other apps; neither company offers that. The route that does use a subscription is the other way round: an SWDR connector (an MCP server) added to Claude or ChatGPT, so people work on their SWDR projects from inside those apps.
+### Subscription eligibility
+
+- OpenAI's Sign in with ChatGPT supports plan-funded requests for eligible users in approved applications. Hosted or paid SWDR requires OpenAI approval. An OpenAI identity sign-in alone grants no inference permission. There is no subscription connection in SWDR. [Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart) · [Hosted app eligibility](https://developers.openai.com/siwc/token-sharing-open-source)
+- Anthropic bills the Claude API through Claude Console. Eligible Max, Ultra and Team plans can redeem separate monthly API credits in Console, usable through the ordinary API account. Anthropic restricts Claude consumer sign-in to its authorized flows. [Claude API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans) · [Anthropic credential use](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use)
+- Google documents API key and OAuth authorization to a Google Cloud project. The project's Google Cloud Billing account handles Gemini API charges. [Gemini API OAuth](https://ai.google.dev/gemini-api/docs/oauth) · [Gemini API billing](https://ai.google.dev/gemini-api/docs/billing)
+- Grok's developer API uses a Console API key and credits. SWDR has no built-in Grok subscription connection. [Grok API quickstart](https://docs.grok.com/developers/quickstart)
+
+The SWDR MCP connector lets writers connect their projects to ChatGPT or Claude from inside those applications. Connector authorization grants access to permitted SWDR project tools.
 
 ## How it works
 
-Every request carries the project's own context, built in the browser: title, synopsis, logline, genre and comparable titles, characters ranked by dialogue, locations, the outline by act, the scene where the cursor is, any selected text, and a sample of the writer's pages so the model matches their voice. The server adds the house rules for the chosen mode and streams the answer back. Drafts from **Continue** and **Dialogue** can be inserted into the script at the cursor and undone like any edit.
+**Review request** shows the selected model, whether the workspace or personal provider account pays, and the exact project context and conversation history prepared in the browser. Project context may include the synopsis, characters, outline, selected text and sample pages. **Send to AI** approves this request. SWDR uses the approved model and account for generation, including when a model refuses, times out, or runs out of quota. The provider's data policy applies to submitted content. Drafts from **Continue** and **Dialogue** can be inserted into the script at the cursor and undone like any edit.
 
 The AI partner needs a signed-in account (keys stay on the server and use is counted) and a connected provider. Each account gets `SWDR_AI_DAILY_LIMIT` requests a day (default 60).
 
@@ -29,7 +36,7 @@ Set any of these in the hosting environment (Vercel → Settings → Environment
 
 | Provider | Key | Notes |
 | --- | --- | --- |
-| Claude (Anthropic) | `ANTHROPIC_API_KEY` | Opus 5.5, Sonnet 5.5, Haiku 5.5. Claude Opus 5.5 is the default when present; refused requests fall back automatically. |
+| Claude (Anthropic) | `ANTHROPIC_API_KEY` | Opus 5.5, Sonnet 5.5, Haiku 5.5. Claude Opus 5.5 is the default when present. |
 | OpenRouter | `OPENROUTER_API_KEY` | One key for hundreds of models from many labs, including free ones. |
 | Groq | `GROQ_API_KEY` | Very fast open models. |
 | Google Gemini | `GEMINI_API_KEY` | Gemini through its OpenAI-compatible endpoint. |
@@ -37,7 +44,7 @@ Set any of these in the hosting environment (Vercel → Settings → Environment
 | OpenAI | `OPENAI_API_KEY` | |
 | Your own model | `SWDR_AI_CUSTOM_BASE_URL` (+ `SWDR_AI_CUSTOM_API_KEY`, `SWDR_AI_CUSTOM_LABEL`) | Any OpenAI-compatible server: Ollama, vLLM, LM Studio, Hugging Face, Together, Fireworks. Use this for a fine-tuned model. |
 
-Optional: `SWDR_AI_<PROVIDER>_MODELS` (comma-separated) limits a provider to the models you name instead of its full list, for example `SWDR_AI_OPENROUTER_MODELS`. `SWDR_AI_DEFAULT_MODEL` picks the default, written `provider:model` (for example `groq:llama-3.3-70b-versatile`).
+`SWDR_AI_<PROVIDER>_MODELS` limits a workspace provider to the named models. Enter a comma-separated list in a variable such as `SWDR_AI_OPENROUTER_MODELS`. `SWDR_AI_DEFAULT_MODEL` suggests an initial model in the picker. Set it to a value such as `groq:llama-3.3-70b-versatile`.
 
 ### Free options
 

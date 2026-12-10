@@ -9,12 +9,15 @@ import type { TeamServer } from './support/team-server';
 
 let server: TeamServer;
 let provider: Server;
+const providerRequests: Array<{ model: string; messages: Array<{ content: string }> }> = [];
 test.beforeAll(async () => {
   test.setTimeout(120_000);
   provider = createServer((request, response) => {
     if (request.url === '/v1/models') { response.end(JSON.stringify({ data: [{ id: 'house-voice', pricing: { prompt: '0', completion: '0' } }] })); return; }
-    request.resume();
+    const chunks: Buffer[] = [];
+    request.on('data', chunk => chunks.push(chunk));
     request.on('end', () => {
+      providerRequests.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
       response.setHeader('Content-Type', 'text/event-stream');
       for (const piece of ['NORA\n', 'The last boat ', 'never left.\n\n', 'She pockets the ticket.']) response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
       response.end('data: [DONE]\n\n');
@@ -64,26 +67,46 @@ test('the AI partner streams a scene continuation from the chosen model and inse
     await editor.locator('.swdr-el-dialogue').last().click();
     await page.getByRole('button', { name: 'AI partner' }).click();
     // One connected model: nothing to choose, so no picker.
-    await expect(dialog.getByRole('button', { name: 'Generate' })).toBeEnabled();
+    await expect(dialog.getByRole('button', { name: 'Review request' })).toBeEnabled();
     await expect(dialog.getByRole('combobox', { name: 'Model' })).toHaveCount(0);
     await expect(dialog.getByRole('tab', { name: 'Write the script' })).toHaveAttribute('aria-selected', 'true');
     await dialog.getByRole('button', { name: 'Continue scene', exact: true }).click();
     await dialog.getByRole('textbox', { name: 'Direction for the AI partner' }).fill('quieter');
-    await dialog.getByRole('button', { name: 'Generate' }).click();
+    await dialog.getByRole('button', { name: 'Review request' }).click();
+    const review = dialog.getByRole('region', { name: 'Review AI request' });
+    await expect(review.getByText('House voice · house-voice')).toBeVisible();
+    await expect(review.getByText('Workspace AI account')).toBeVisible();
+    await expect(review.getByText('quieter', { exact: true })).toBeVisible();
+    const projectContext = await review.getByRole('textbox', { name: 'Project context' }).inputValue();
+    expect(projectContext).toContain('Current scene');
+    expect(providerRequests).toEqual([]);
+    await review.getByRole('button', { name: 'Cancel' }).click();
+    await expect(review).toHaveCount(0);
+    expect(providerRequests).toEqual([]);
+    await dialog.getByRole('button', { name: 'Review request' }).click();
+    await review.getByRole('button', { name: 'Send to AI' }).click();
     await expect(dialog.getByRole('region', { name: 'AI partner response' })).toContainText('The last boat never left.');
+    expect(providerRequests.map(item => item.model)).toEqual(['house-voice']);
+    expect(providerRequests[0].messages[0].content).toContain(projectContext);
     if (process.env.SWDR_SCREENSHOTS) await page.screenshot({ path: `${process.env.SWDR_SCREENSHOTS}/ai-partner.png` });
     await dialog.getByRole('button', { name: 'Insert into script' }).click();
     await expect(editor).toContainText('The last boat never left.');
     await expect(editor).toContainText('She pockets the ticket.');
 
-    // Bring your own key: the user's OpenRouter account appears ahead of the workspace's models.
+    // Connecting an OpenRouter key leaves the current account selected until the writer switches.
     await page.getByRole('button', { name: 'AI partner' }).click();
     await dialog.getByText(/Your AI accounts/).click();
     await dialog.getByRole('textbox', { name: 'OpenRouter API key' }).fill('sk-or-user-key-0001');
     await dialog.getByRole('textbox', { name: 'OpenRouter API key' }).blur();
-    await expect(dialog.getByRole('combobox', { name: 'Model' })).toHaveValue('mine-openrouter:house-voice');
+    const modelPicker = dialog.getByRole('combobox', { name: 'Model' });
+    await expect(modelPicker).toHaveValue('custom:house-voice');
     await expect(dialog.getByRole('option', { name: 'house-voice · free' }).first()).toBeAttached();
     await expect(dialog.getByText('Your AI accounts (1 connected)')).toBeVisible();
+    await modelPicker.selectOption('mine-openrouter:house-voice');
+    await dialog.getByRole('button', { name: 'Review request' }).click();
+    await expect(review.getByText('Your provider account')).toBeVisible();
+    await expect(review.getByText('OpenRouter (your account) · house-voice')).toBeVisible();
+    expect(providerRequests).toHaveLength(1);
     expect(await page.evaluate(() => localStorage.getItem('swdr-ai-keys'))).toContain('sk-or-user-key-0001');
     expect(faults).toEqual([]);
   } finally {

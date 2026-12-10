@@ -43,8 +43,8 @@ const MODE_INSTRUCTIONS: Record<AiMode, string> = {
 export type UserKeys = Partial<Record<'anthropic' | 'openrouter' | 'groq' | 'gemini' | 'mistral' | 'openai', string>>;
 
 export interface AiRequest {
-  /** provider:model, such as anthropic:claude-opus-5-5 or groq:llama-3.3-70b-versatile; mine-<provider> for the user's own key. */
-  model?: string;
+  /** Exact provider:model approved by the writer. The mine- prefix selects the writer's own account. */
+  model: string;
   keys: UserKeys;
   mode: AiMode;
   prompt: string;
@@ -67,7 +67,8 @@ export function readAiRequest(body: Record<string, unknown>): AiRequest {
     }
     return { role: item.role as 'user' | 'assistant', content: item.content };
   }) : [];
-  const model = typeof body.model === 'string' && /^[a-z-]+:[\w./:@-]{1,160}$/.test(body.model) ? body.model : undefined;
+  const model = body.model;
+  if (typeof model !== 'string' || !/^[a-z-]+:[\w./:@-]{1,160}$/.test(model)) throw new TeamFault(400, 'Choose an AI model before sending your request.');
   return { model, keys: readKeys(body.keys), mode, prompt, context, history };
 }
 
@@ -222,44 +223,34 @@ export function writingModels(provider: { id: string; label: string }, items: Ar
 export async function streamAi(request: AiRequest, write: (text: string) => void, signal?: AbortSignal, env: Record<string, string | undefined> = process.env): Promise<void> {
   const providers = [...userProviders(request.keys, env), ...aiProviders(env)];
   if (!providers.length) throw new TeamFault(503, 'No AI model is connected yet. Add your own key, or ask the workspace owner to connect a provider.');
-  const chosen = request.model ?? env.SWDR_AI_DEFAULT_MODEL?.trim() ?? (providers[0].id === 'anthropic' ? 'anthropic:claude-opus-5-5' : `${providers[0].id}:${providers[0].models[0] ?? ''}`);
-  const split = chosen.indexOf(':');
-  const provider = providers.find(item => item.id === chosen.slice(0, split));
-  const model = chosen.slice(split + 1);
-  if (!provider || !model) throw new TeamFault(400, 'That AI model is not available on this server.');
-  if (provider.id === 'anthropic' || provider.id === 'mine-anthropic') return streamClaude(request, model, provider.key!, write, signal);
-  // If the chosen model refuses before writing anything (retired, not on this key, overloaded), try the next ones.
-  const listed = (await aiModels(env, request.keys)).models.filter(item => item.id.startsWith(`${provider.id}:`)).map(item => item.id.slice(provider.id.length + 1));
-  const candidates = [model, ...listed.filter(item => item !== model)].slice(0, 3);
-  let lastError: unknown;
-  let wrote = false;
-  const tracked = (text: string) => { wrote = true; write(text); };
-  // The hosting platform stops a request after two minutes; stay inside that so the writer always gets a real reason.
-  const deadline = Date.now() + AI_BUDGET_MS;
-  for (const candidate of candidates) {
-    const left = deadline - Date.now();
-    if (left < 5_000) break;
-    try {
-      return await streamCompatible(request, provider, candidate, tracked, signal, Math.min(Number(env.SWDR_AI_FIRST_TEXT_MS) || FIRST_TEXT_MS, left));
-    } catch (error) {
-      lastError = error;
-      // Quotas are per model (free tiers often exclude Pro models), so a quota refusal still tries the next one.
-      if (wrote || signal?.aborted || !(error instanceof TeamFault) || [401, 503].includes(error.status)) throw error;
-    }
+  const split = request.model.indexOf(':');
+  const provider = providers.find(item => item.id === request.model.slice(0, split));
+  const model = request.model.slice(split + 1);
+  if (!provider || !model || (provider.models.length && !provider.models.includes(model))) {
+    throw new TeamFault(400, 'That AI model is not available for the selected account.');
   }
-  throw lastError ?? new TeamFault(504, slowMessage(provider));
+  signal?.throwIfAborted();
+  const deadline = AbortSignal.timeout(AI_BUDGET_MS);
+  const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  try {
+    if (provider.id === 'anthropic' || provider.id === 'mine-anthropic') {
+      return await streamClaude(request, model, provider.key!, write, stop);
+    }
+    return await streamCompatible(request, provider, model, write, stop, Number(env.SWDR_AI_FIRST_TEXT_MS) || FIRST_TEXT_MS);
+  } catch (error) {
+    if (deadline.aborted) throw new TeamFault(504, `${provider.label} took too long to finish. Try again, or choose a faster model.`);
+    throw error;
+  }
 }
 
 async function streamClaude(request: AiRequest, model: string, apiKey: string, write: (text: string) => void, signal?: AbortSignal): Promise<void> {
-  const client = new Anthropic({ apiKey });
+  const client = new Anthropic({ apiKey, maxRetries: 0 });
   const { system, messages } = aiMessages(request);
-  const fallbackCapable = model === 'claude-opus-5-5' || model === 'claude-sonnet-5-5';
   const stream = client.beta.messages.stream({
     model,
     max_tokens: 8000,
     // Deeper thinking where judgement matters; quicker for drafting and lists.
     output_config: { effort: request.mode === 'plot' || request.mode === 'notes' ? 'high' : 'medium' },
-    ...(fallbackCapable ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
     system,
     messages
   }, { signal });
@@ -274,7 +265,7 @@ async function streamClaude(request: AiRequest, model: string, apiKey: string, w
 /** Any OpenAI-compatible chat endpoint, read as server-sent events. */
 /** Total time the AI partner may spend on one request, under the platform's two-minute limit. */
 export const AI_BUDGET_MS = 100_000;
-/** How long a model may think before its first words arrive before SWDR moves on. */
+/** How long the selected model may think before SWDR cancels the request. */
 export const FIRST_TEXT_MS = 55_000;
 
 function slowMessage(provider: Provider): string {
@@ -286,8 +277,7 @@ async function streamCompatible(request: AiRequest, provider: Provider, model: s
   // Thinking models (Gemini 3 and later) can reason for minutes before writing. Drafting and planning need little of it.
   const timer = new AbortController();
   let slow = false;
-  const stop = () => timer.abort();
-  signal?.addEventListener('abort', stop, { once: true });
+  const stop = signal ? AbortSignal.any([signal, timer.signal]) : timer.signal;
   let clock: ReturnType<typeof setTimeout> | undefined = setTimeout(() => { slow = true; timer.abort(); }, firstTextMs);
   const started = () => { if (clock) { clearTimeout(clock); clock = undefined; } };
   try {
@@ -297,7 +287,6 @@ async function streamCompatible(request: AiRequest, provider: Provider, model: s
     throw error;
   } finally {
     started();
-    signal?.removeEventListener('abort', stop);
   }
 
   async function streamBody(): Promise<void> {
@@ -308,7 +297,7 @@ async function streamCompatible(request: AiRequest, provider: Provider, model: s
       model, stream: true, max_tokens: 8192, ...(lowEffort ? { reasoning_effort: 'low' } : {}),
       messages: [{ role: 'system', content: system.map(block => block.text).join('\n\n') }, ...messages.map(item => ({ role: item.role, content: String(item.content) }))]
     }),
-    signal: timer.signal
+    signal: stop
   });
   if (!response.ok || !response.body) {
     // Pass on the provider's own reason, trimmed; it never contains the key.

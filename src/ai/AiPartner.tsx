@@ -1,6 +1,10 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Heading } from '@astryxdesign/core/Heading';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
 import { Copy, Database, KeyRound, Link2, LogIn, MessageSquare, Send, Square, TextCursorInput } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { decodeFountain } from '../interchange/screenplay';
@@ -16,6 +20,14 @@ type Mode = 'brainstorm' | 'outline' | 'characters' | 'plot' | 'continue' | 'dia
 type Group = 'plan' | 'write';
 interface Model { id: string; label: string; provider: string; free: boolean }
 interface Turn { role: 'user' | 'assistant'; content: string }
+interface EditorCaret { blockId?: string; selection?: string; selectionAnchorId?: string }
+interface PendingRequest {
+  model: Model;
+  mode: Mode;
+  prompt: string;
+  context: string;
+  history: Turn[];
+}
 
 /** Planning helps shape the story; writing works on the pages. */
 const MODES: Array<{ id: Mode; group: Group; label: string; hint: string; writes?: boolean; outline?: boolean }> = [
@@ -33,11 +45,15 @@ const MODES: Array<{ id: Mode; group: Group; label: string; hint: string; writes
 
 const MODEL_KEY = 'swdr-ai-model';
 
-function editorCaret(): { blockId?: string; selection?: string } {
+function editorCaret(): EditorCaret {
   const selection = window.getSelection();
-  const node = selection?.focusNode;
-  const line = node && (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('.swdr-pm [data-block-id]');
-  return { blockId: line?.dataset.blockId, selection: selection && !selection.isCollapsed ? selection.toString() : undefined };
+  const editorLine = (node: Node | null | undefined) =>
+    (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>('.swdr-pm [data-block-id]');
+  const focus = editorLine(selection?.focusNode);
+  const anchor = editorLine(selection?.anchorNode);
+  const selected = !!focus && !!anchor && focus.closest('.swdr-pm') === anchor.closest('.swdr-pm') && !selection?.isCollapsed;
+  return { blockId: focus?.dataset.blockId, selection: selected ? selection?.toString() : undefined,
+    selectionAnchorId: selected ? anchor?.dataset.blockId : undefined };
 }
 
 function download(name: string, text: string) {
@@ -55,9 +71,12 @@ export function AiPartner({ project, document, onDocumentChange, onStatus, readO
   readOnly?: boolean; mode?: Mode; extraContext?: string; label?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const caret = useRef<{ blockId?: string; selection?: string }>({});
+  const caret = useRef<EditorCaret>({});
   return <>
-    <button type="button" className="swdr-w-button ai-trigger" onMouseDown={() => { caret.current = editorCaret(); }} onClick={() => setOpen(true)}>
+    <button type="button" className="swdr-w-button ai-trigger" onMouseDown={() => { caret.current = editorCaret(); }} onClick={event => {
+      if (event.detail === 0) caret.current = editorCaret();
+      setOpen(true);
+    }}>
       <MessageSquare size={15} aria-hidden="true" /> {label}
     </button>
     {open && <AiDialog project={project} document={document} onDocumentChange={readOnly ? undefined : onDocumentChange} onStatus={onStatus}
@@ -67,7 +86,7 @@ export function AiPartner({ project, document, onDocumentChange, onStatus, readO
 
 function AiDialog({ project, document, onDocumentChange, onStatus, initial, caret, extraContext, onClose }: {
   project: Project; document?: DocumentModel; onDocumentChange?: WorkspaceViewProps['onDocumentChange']; onStatus: (message: string) => void;
-  initial: Mode; caret: { blockId?: string; selection?: string }; extraContext?: string; onClose: () => void;
+  initial: Mode; caret: EditorCaret; extraContext?: string; onClose: () => void;
 }) {
   const [mode, setMode] = useState<Mode>(initial);
   const [prompt, setPrompt] = useState('');
@@ -78,10 +97,14 @@ function AiDialog({ project, document, onDocumentChange, onStatus, initial, care
   const [problem, setProblem] = useState<{ status: number; message: string }>();
   const [models, setModels] = useState<Model[]>();
   const [model, setModel] = useState(() => { try { return localStorage.getItem(MODEL_KEY) ?? ''; } catch { return ''; } });
+  const [pending, setPending] = useState<PendingRequest>();
+  const [followUp, setFollowUp] = useState('');
   const [keys, setKeys] = useState<Keys>(loadKeys);
   const [accounts, setAccounts] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  const review = useRef<HTMLElement>(null);
   const spec = MODES.find(item => item.id === mode)!;
+  const selectedModel = models?.find(item => item.id === model);
 
   useEffect(() => {
     let live = true;
@@ -91,10 +114,8 @@ function AiDialog({ project, document, onDocumentChange, onStatus, initial, care
         if (!live) return;
         if (!response.ok) { setProblem({ status: response.status, message: body.error ?? 'The AI partner is unavailable.' }); setModels([]); return; }
         setModels(body.data?.models ?? []);
-        // Keep the writer's choice, unless they have just connected their own account, which then takes over.
         const list = body.data?.models ?? [];
-        const own = list.some(item => item.id.startsWith('mine-'));
-        setModel(current => list.some(item => item.id === current) && (!own || current.startsWith('mine-')) ? current : body.data?.defaultModel ?? '');
+        setModel(current => list.some(item => item.id === current) ? current : body.data?.defaultModel ?? '');
         if (!body.data?.models.length) { setAccounts(true); setProblem({ status: 503, message: 'No AI model is connected yet. Connect your own account below, or ask the workspace owner to add a provider.' }); }
       })
       .catch(() => { if (live) { setModels([]); setProblem({ status: 0, message: 'The AI partner needs a connection.' }); } });
@@ -109,21 +130,43 @@ function AiDialog({ project, document, onDocumentChange, onStatus, initial, care
     return () => clearInterval(tick);
   }, [busy]);
 
-  async function run(followUp?: string) {
-    const ask = followUp ?? prompt;
-    if (mode === 'ask' && !ask.trim()) return;
+  useEffect(() => { if (pending) review.current?.focus(); }, [pending]);
+
+  function reviewRequest(question?: string) {
+    const requestMode = question === undefined ? mode : 'ask';
+    const ask = (question ?? prompt).trim();
+    if (!selectedModel || abort.current || (requestMode === 'ask' && !ask)) return;
+    setPending({
+      model: selectedModel, mode: requestMode, prompt: ask,
+      context: aiContext(project, document, { ...caret, extra: extraContext }),
+      history: question === undefined ? [] : [...history, { role: 'assistant', content: output }].slice(-8)
+    });
+  }
+
+  async function run(request: PendingRequest) {
+    if (abort.current) return;
+    const { model: approved, ...data } = request;
+    const requestKeys: Keys = {};
+    if (approved.id.startsWith('mine-')) {
+      const provider = approved.id.slice(5, approved.id.indexOf(':')) as KeyProvider;
+      const key = keys[provider];
+      if (!key) {
+        setPending(undefined);
+        setProblem({ status: 400, message: 'Reconnect the selected AI account before sending your request.' });
+        return;
+      }
+      requestKeys[provider] = key;
+    }
+    setPending(undefined);
     setBusy(true);
     setProblem(undefined);
-    const previous = followUp ? [...history, { role: 'assistant' as const, content: output }] : [];
-    const turns: Turn[] = followUp ? [...previous] : [];
     setOutput('');
     abort.current = new AbortController();
     let text = '';
     try {
       const response = await fetch('/api/team', {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, signal: abort.current.signal,
-        body: JSON.stringify({ action: 'ai', keys, model: model || undefined, mode: followUp ? 'ask' : mode, prompt: ask, history: turns,
-          context: aiContext(project, document, { ...caret, extra: extraContext }) })
+        body: JSON.stringify({ action: 'ai', keys: requestKeys, model: approved.id, ...data })
       });
       if (!response.ok || !response.body || response.headers.get('content-type')?.includes('application/json')) {
         const body = await response.json().catch(() => ({})) as { error?: string };
@@ -140,12 +183,13 @@ function AiDialog({ project, document, onDocumentChange, onStatus, initial, care
         text += decoder.decode(value, { stream: true });
         setOutput(text);
       }
-      setHistory([...turns, { role: 'user', content: followUp ? ask : `${spec.label}${ask ? `: ${ask}` : ''}` }]);
+      setHistory([...data.history, { role: 'user', content: data.history.length ? data.prompt : [spec.label, data.prompt].filter(Boolean).join(' — ') }]);
+      setFollowUp('');
     } catch (error) {
       if ((error as Error).name !== 'AbortError') setProblem({ status: 0, message: 'The connection dropped. Try again.' });
     } finally {
+      abort.current = null;
       setBusy(false);
-      if (followUp !== undefined) setPrompt('');
     }
   }
 
@@ -175,8 +219,21 @@ function AiDialog({ project, document, onDocumentChange, onStatus, initial, care
   return <Dialog isOpen onOpenChange={value => { if (!value) onClose(); }} width={820}>
     <Layout
       header={<DialogHeader title="AI partner" subtitle={`Works from ${project.title}'s outline, characters and the scene you are in.`} onOpenChange={value => { if (!value) onClose(); }} />}
-      content={<LayoutContent>
-        <div className="ai">
+      content={<LayoutContent isScrollable>
+        {pending ? <VStack as="section" aria-label="Review AI request" tabIndex={-1} ref={review} gap={3}>
+          <Heading level={3}>Review AI request</Heading>
+          <Text type="label">{pending.model.provider} · {pending.model.label}</Text>
+          <Text type="supporting">{pending.model.id.startsWith('mine-') ? 'Your provider account' : 'Workspace AI account'}</Text>
+          <Text type="supporting">{MODES.find(item => item.id === pending.mode)?.label}</Text>
+          {pending.prompt && <Text as="p">{pending.prompt}</Text>}
+          <TextArea label="Project context" value={pending.context} isReadOnly rows={8} />
+          {pending.history.length > 0 && <TextArea label="Conversation history" isReadOnly rows={4}
+            value={pending.history.map(turn => `${turn.role === 'user' ? 'You' : 'AI partner'}\n${turn.content}`).join('\n\n')} />}
+          <HStack gap={2} justify="end" wrap="wrap">
+            <Button label="Cancel" variant="secondary" onClick={() => setPending(undefined)} />
+            <Button label="Send to AI" variant="primary" icon={<Send size={14} aria-hidden="true" />} onClick={() => void run(pending)} />
+          </HStack>
+        </VStack> : <div className="ai">
           <div className="ai-top">
             <div className="ai-groups" role="tablist" aria-label="Plan or write">
               {(['plan', 'write'] as const).map(group => <button key={group} type="button" role="tab" aria-selected={spec.group === group}
@@ -193,12 +250,12 @@ function AiDialog({ project, document, onDocumentChange, onStatus, initial, care
             {MODES.filter(item => item.group === spec.group).map(item => <button key={item.id} type="button" aria-pressed={mode === item.id} onClick={() => setMode(item.id)}>{item.label}</button>)}
           </div>
           <p className="ai-hint">{spec.hint}{caret.selection ? ' Using your selected text.' : ''}</p>
-          <form className="ai-ask" onSubmit={event => { event.preventDefault(); void run(); }}>
+          <form className="ai-ask" onSubmit={event => { event.preventDefault(); reviewRequest(); }}>
             <textarea rows={2} value={prompt} onChange={event => setPrompt(event.target.value)} aria-label="Direction for the AI partner"
               placeholder={mode === 'ask' ? 'Ask about your story…' : 'Tell it what you need (optional) — “a twist for act two”, “Nora should lie here”, “funnier”…'}
-              onKeyDown={event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void run(); } }} />
+              onKeyDown={event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); reviewRequest(); } }} />
             {busy ? <Button label="Stop" variant="secondary" icon={<Square size={14} aria-hidden="true" />} onClick={() => abort.current?.abort()} />
-              : <Button label="Generate" variant="primary" type="submit" icon={<Send size={14} aria-hidden="true" />} isDisabled={models !== undefined && !models.length} />}
+              : <Button label="Review request" variant="primary" type="submit" isDisabled={!selectedModel || (mode === 'ask' && !prompt.trim())} />}
           </form>
           {problem && <div className="ai-problem" role="alert">
             <span>{problem.status === 401 ? 'Sign in to use the AI partner. It runs on the hosted workspace so your keys stay on the server.' : problem.message}</span>
@@ -210,16 +267,16 @@ function AiDialog({ project, document, onDocumentChange, onStatus, initial, care
               <Button label="Copy" size="sm" variant="secondary" icon={<Copy size={14} aria-hidden="true" />} onClick={() => { void navigator.clipboard?.writeText(output); onStatus('Copied.'); }} />
               {spec.outline && onDocumentChange && document && parseBeats(output).length > 0 && <Button label={`Add ${parseBeats(output).length} beats to outline`} size="sm" variant="primary" icon={<TextCursorInput size={14} aria-hidden="true" />} onClick={addBeats} />}
               {spec.writes && onDocumentChange && document?.kind !== 'av' && <Button label="Insert into script" size="sm" variant="primary" icon={<TextCursorInput size={14} aria-hidden="true" />} onClick={insert} />}
-              <Button label="Try again" size="sm" variant="ghost" onClick={() => void run()} />
+              <Button label="Try again" size="sm" variant="ghost" isDisabled={!selectedModel} onClick={() => reviewRequest()} />
             </div>}
-            {!busy && output && <form className="ai-ask ai-follow" onSubmit={event => { event.preventDefault(); const ask = new FormData(event.currentTarget).get('follow'); if (ask) void run(String(ask)); event.currentTarget.reset(); }}>
-              <input name="follow" aria-label="Follow-up" placeholder="Follow up — “make option 3 funnier”, “what if she already knows?”" />
-              <Button label="Send" size="sm" variant="secondary" type="submit" icon={<Send size={14} aria-hidden="true" />} />
+            {!busy && output && <form className="ai-ask ai-follow" onSubmit={event => { event.preventDefault(); reviewRequest(followUp); }}>
+              <input aria-label="Follow-up" value={followUp} onChange={event => setFollowUp(event.target.value)} placeholder="Follow up — “make option 3 funnier”, “what if she already knows?”" />
+              <Button label="Review follow-up" size="sm" variant="secondary" type="submit" isDisabled={!selectedModel || !followUp.trim()} />
             </form>}
           </section>}
           <details className="ai-accounts" open={accounts} onToggle={event => setAccounts(event.currentTarget.open)}>
             <summary><KeyRound size={14} aria-hidden="true" /> Your AI accounts{Object.keys(keys).length ? ` (${Object.keys(keys).length} connected)` : ''}</summary>
-            <p>Use your own provider account, so requests are billed to you, not the workspace. Keys stay in this browser and are only sent with your AI requests; SWDR never stores them. Consumer plans such as Claude Pro or ChatGPT Plus cannot be used by other apps, so these need an API key.</p>
+            <p>Your provider applies its API rates and limits to requests made with your key. This browser stores the key and passes it to SWDR for model discovery and requests on that account. ChatGPT plan usage requires OpenAI approval for hosted applications.</p>
             <Button label={keys.openrouter ? 'OpenRouter connected' : 'Connect OpenRouter'} size="sm" variant={keys.openrouter ? 'secondary' : 'primary'} icon={<Link2 size={14} aria-hidden="true" />}
               isDisabled={!!keys.openrouter} onClick={() => void startOpenRouter()} />
             <ul>{KEY_PROVIDERS.map(item => <li key={item.id}>
@@ -236,12 +293,12 @@ function AiDialog({ project, document, onDocumentChange, onStatus, initial, care
             </li>)}</ul>
           </details>
           <footer className="ai-foot">
-            <span>The AI partner reads this project to help; nothing is saved on the AI provider by SWDR. Suggestions are yours to keep, change or ignore.</span>
+            <span>Review which project material goes to the selected provider before you send a request. That provider's data policy applies.</span>
             <button type="button" className="ai-dataset" disabled={!examples} onClick={() => { download(`${project.title || 'swdr'} - training data.jsonl`, trainingJsonl([project])); onStatus(`${examples} training examples exported.`); }}
               title="Your scenes as fine-tuning examples, for training an open model on your voice">
               <Database size={14} aria-hidden="true" /> Export training data ({examples})</button>
           </footer>
-        </div>
+        </div>}
       </LayoutContent>}
     />
   </Dialog>;
