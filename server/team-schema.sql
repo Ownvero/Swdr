@@ -152,6 +152,13 @@ ALTER TABLE swdr_team_users ADD COLUMN IF NOT EXISTS plan text NOT NULL DEFAULT 
 ALTER TABLE swdr_team_users ADD COLUMN IF NOT EXISTS pro_since timestamptz;
 ALTER TABLE swdr_team_users ADD COLUMN IF NOT EXISTS stripe_session text;
 
+CREATE TABLE IF NOT EXISTS swdr_stripe_checkouts (
+  session_id text PRIMARY KEY,
+  email text NOT NULL REFERENCES swdr_team_users (email) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  fulfilled_at timestamptz
+);
+
 -- Password reset links (digest only), single use, one hour.
 CREATE TABLE IF NOT EXISTS swdr_team_resets (
   digest text PRIMARY KEY,

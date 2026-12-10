@@ -103,7 +103,7 @@ export default async function handler(req: TeamRequest, res: ServerResponse): Pr
     if (request.action === 'checkout' || request.action === 'connector' || request.action === 'connector-create' || request.action === 'connector-revoke') {
       const account = await requireAccount(database, accounts, cookie);
       let data: unknown;
-      if (request.action === 'checkout') data = await createCheckout(account.email, origin);
+      if (request.action === 'checkout') data = await createCheckout(database, account, origin);
       else if (request.action === 'connector') data = { ...await connectorStatus(database, account.email, accounts), allowed: account.plan === 'pro' };
       else if (request.action === 'connector-create') {
         requirePro(account.plan ?? 'free', 'The Claude and ChatGPT connector');

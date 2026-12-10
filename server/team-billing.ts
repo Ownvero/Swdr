@@ -9,6 +9,8 @@ import { TeamFault } from './team-model.js';
 
 export type Plan = 'free' | 'pro';
 type Env = Record<string, string | undefined>;
+const STRIPE_PRODUCT = 'lifetime-pro';
+const CHECKOUT_ID = /^cs_[A-Za-z0-9_]{1,252}$/;
 
 export const billingEnabled = (env: Env = process.env) => Boolean(env.STRIPE_SECRET_KEY?.trim());
 export const proPrice = (env: Env = process.env) => Number(env.SWDR_PRO_PRICE_PENCE) || 9900;
@@ -37,8 +39,12 @@ export function requirePro(plan: Plan, feature: string): void {
 }
 
 /** A Stripe Checkout page for the lifetime upgrade. The webhook, not this redirect, grants Pro. */
-export async function createCheckout(email: string, origin: string, env: Env = process.env): Promise<{ url: string }> {
+export async function createCheckout(db: Pool, account: { email: string; name: string; plan?: Plan }, origin: string, env: Env = process.env): Promise<{ url: string }> {
   if (!billingEnabled(env)) throw new TeamFault(503, 'Upgrades are not open yet.');
+  if (account.plan === 'pro') throw new TeamFault(409, 'You already own SWDR Pro.');
+  const { email } = account;
+  // Access-key accounts can exist before a user row has been recorded.
+  await db.query('INSERT INTO swdr_team_users (email, name) VALUES ($1, $2) ON CONFLICT DO NOTHING', [email, account.name]);
   const form = new URLSearchParams({
     mode: 'payment',
     customer_email: email,
@@ -47,6 +53,7 @@ export async function createCheckout(email: string, origin: string, env: Env = p
     cancel_url: `${origin}/#team`,
     'line_items[0][quantity]': '1',
     'metadata[plan]': 'pro',
+    'metadata[swdr_product]': STRIPE_PRODUCT,
     'payment_intent_data[metadata][plan]': 'pro',
     allow_promotion_codes: 'true'
   });
@@ -60,8 +67,11 @@ export async function createCheckout(email: string, origin: string, env: Env = p
   const response = await fetch(`${env.SWDR_STRIPE_API ?? 'https://api.stripe.com'}/v1/checkout/sessions`, {
     method: 'POST', headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form
   });
-  const session = await response.json() as { url?: string; error?: { message?: string } };
-  if (!response.ok || !session.url) throw new TeamFault(502, 'Checkout could not start. Try again shortly.');
+  const session = await response.json() as { id?: string; url?: string };
+  if (!response.ok || typeof session.id !== 'string' || !CHECKOUT_ID.test(session.id) || typeof session.url !== 'string' || !session.url) {
+    throw new TeamFault(502, 'Checkout could not start. Try again shortly.');
+  }
+  await db.query('INSERT INTO swdr_stripe_checkouts (session_id, email) VALUES ($1, $2)', [session.id, email]);
   return { url: session.url };
 }
 
@@ -78,16 +88,33 @@ export function verifyStripeSignature(payload: string, header: string | undefine
   });
 }
 
-/** Grants Pro for a completed, paid Checkout. Safe to receive more than once. */
+/** Claims one recorded Checkout and grants the entitlement in the same database statement. */
 export async function handleStripeEvent(db: Pool, event: { type?: string; data?: { object?: Record<string, unknown> } }): Promise<string> {
-  const session = event.data?.object ?? {};
-  const paid = session.payment_status === 'paid' || session.payment_status === 'no_payment_required';
-  if ((event.type !== 'checkout.session.completed' && event.type !== 'checkout.session.async_payment_succeeded') || !paid) return 'ignored';
-  const email = String(session.client_reference_id ?? '').toLowerCase();
-  if (!email.includes('@')) return 'ignored';
+  if (event.type !== 'checkout.session.completed' && event.type !== 'checkout.session.async_payment_succeeded') return 'ignored';
+  const session = event.data?.object;
+  if (!session || session.mode !== 'payment' || typeof session.id !== 'string' || !CHECKOUT_ID.test(session.id)) return 'ignored';
+  const metadata = session.metadata as { plan?: unknown; swdr_product?: unknown } | undefined;
+  if (metadata?.plan !== 'pro' || metadata.swdr_product !== STRIPE_PRODUCT) return 'ignored';
+  const paid = session.payment_status === 'paid';
+  const promotion = session.payment_status === 'no_payment_required' && session.amount_total === 0;
+  if (!paid && !promotion) return 'ignored';
+
+  const email = typeof session.client_reference_id === 'string' ? session.client_reference_id.toLowerCase() : '';
+  const customer = session.customer_details as { email?: unknown } | undefined;
+  // Stripe exposes the prefilled customer_email and, for completed Checkout, the entered details.
+  const checkoutEmail = session.customer_email ?? customer?.email;
+  if (!email || typeof checkoutEmail !== 'string' || checkoutEmail.toLowerCase() !== email) return 'ignored';
+
   const result = await db.query(
-    `UPDATE swdr_team_users SET plan = 'pro', pro_since = COALESCE(pro_since, now()), stripe_session = $2 WHERE email = $1`,
-    [email, String(session.id ?? '')]
+    `WITH purchase AS (
+       UPDATE swdr_stripe_checkouts SET fulfilled_at = now()
+       WHERE session_id = $1 AND email = $2 AND fulfilled_at IS NULL
+       RETURNING email
+     )
+     UPDATE swdr_team_users AS account
+     SET plan = 'pro', pro_since = COALESCE(account.pro_since, now()), stripe_session = $1
+     FROM purchase WHERE account.email = purchase.email AND account.plan <> 'pro'`,
+    [session.id, email]
   );
-  return result.rowCount ? 'upgraded' : 'unknown account';
+  return result.rowCount ? 'upgraded' : 'ignored';
 }

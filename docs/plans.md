@@ -19,7 +19,9 @@ While Stripe is not configured, every account has Pro limits. Change the limits 
 3. In Vercel → Settings → Environment Variables add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (sensitive), then redeploy.
 4. Test with card `4242 4242 4242 4242` in test mode: the account menu shows **Pro for life** within a minute.
 
-Pro is granted only by the signed webhook, never by the browser returning from Checkout. Webhooks are verified against the raw body with a five-minute window, and repeats are harmless.
+The signed webhook grants Pro after SWDR matches the original Checkout Session ID and account. It verifies the product and one-time payment mode, then records fulfillment once. Owner-configured promotion codes still apply to the £99 checkout, including a 100% discount. [Stripe Checkout Sessions](https://docs.stripe.com/api/checkout/sessions/object) · [Stripe no-cost orders](https://docs.stripe.com/payments/checkout/no-cost-orders)
+
+Existing Pro entitlements carry over. Ask customers with unpaid links created before this migration to start a new checkout. For a completed older checkout that did not grant Pro, use the signed Stripe records and reconcile the account through support. Refunds and chargebacks currently require manual entitlement reconciliation.
 
 ## Resend (password reset)
 
