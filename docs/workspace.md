@@ -31,7 +31,7 @@ A team workspace is a hosted, private copy of a project that several people edit
 | Reviewer | `reviewer` | Read, comment and suggest line changes |
 | Viewer | `viewer` | Read only |
 
-Episode scope applies to Writer, Reviewer and Viewer. A scoped member sees only the documents, drafts and storyboard images of their episodes; whole-project story and production data is withheld. The account menu (top right) shows who is signed in and has **Sign out**; someone using a legacy access key can **Add a password** there.
+Episode scope applies to Writer, Reviewer and Viewer. A scoped member sees the documents, drafts and storyboard images of their episodes. Owners need whole-project access to manage members, invitations and review links. Legacy owners with an episode scope retain access to those episodes. The account menu shows who is signed in and has **Sign out**. Someone using a legacy access key can **Add a password** there.
 
 ### Live co-writing
 

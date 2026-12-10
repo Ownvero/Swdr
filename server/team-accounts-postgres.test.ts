@@ -162,6 +162,34 @@ test('accounts, invitations and membership against PostgreSQL over HTTP', { skip
     assert.equal((await call<TeamProject>('writer', 'open', { projectId })).data?.project.documents.length, 2);
   });
 
+  await t.test('ownership requires whole-project access for grants, invitations and owner actions', async () => {
+    await call('owner', 'grant', { projectId, email: email('writer'), role: 'owner', episodeIds: [pilot.id] }, 400);
+    await call('owner', 'invite', { projectId, email: email('coowner'), role: 'owner', episodeIds: [pilot.id] }, 400);
+
+    // An old invitation can still be present when the schema and API are upgraded.
+    const legacyInvite = (await call<TeamInviteIssued>('owner', 'invite', { projectId, email: email('coowner'), role: 'editor', episodeIds: [pilot.id] })).data!;
+    await database.query("UPDATE swdr_team_invitations SET role = 'owner' WHERE id = $1", [legacyInvite.invitation.id]);
+    await signUp('coowner', legacyInvite.token, 400);
+    await call('owner', 'revoke-invite', { projectId, invitationId: legacyInvite.invitation.id });
+
+    const fullInvite = (await call<TeamInviteIssued>('owner', 'invite', { projectId, email: email('coowner'), role: 'owner', episodeIds: null })).data!;
+    assert.equal((await signUp('coowner', fullInvite.token)).data?.projectId, projectId);
+    await call('coowner', 'grants', { projectId });
+    await call('coowner', 'grant', { projectId, email: email('writer'), role: 'owner', episodeIds: null });
+    await call('writer', 'grants', { projectId });
+
+    // An existing scoped owner keeps the allowed episode after upgrade without project-wide administration.
+    await database.query('UPDATE swdr_team_grants SET episode_ids = $3 WHERE project_id = $1 AND email = $2',
+      [projectId, email('writer'), [pilot.id]]);
+    const scoped = (await call<TeamProject>('writer', 'open', { projectId })).data!;
+    assert.deepEqual(scoped.project.documents.map(document => document.episodeId), [pilot.id]);
+    await call('writer', 'grants', { projectId }, 403);
+    await call('writer', 'invite', { projectId, email: email('other'), role: 'viewer', episodeIds: null }, 403);
+    await call('writer', 'create-review', { projectId }, 403);
+    await call('owner', 'grant', { projectId, email: email('writer'), role: 'viewer', episodeIds: null });
+    await call('owner', 'grant', { projectId, email: email('coowner'), role: null });
+  });
+
   await t.test('pending invitations can be listed, re-issued (old link dies) and revoked', async () => {
     const issued = (await call<TeamInviteIssued>('owner', 'invite', { projectId, email: email('reviewer'), role: 'reviewer', episodeIds: null, days: 3 })).data!;
     let pending = (await call<TeamInvitation[]>('owner', 'invitations', { projectId })).data!;

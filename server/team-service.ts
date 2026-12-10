@@ -11,7 +11,7 @@ import {
 } from './team-auth.js';
 import {
   acceptInvitation, createInvitation, episodeScope, listInvitations, listMembers, lockInvitation, previewInvitation,
-  reissueInvitation, revokeInvitation, roleField
+  reissueInvitation, revokeInvitation, roleField, validateOwnerScope
 } from './team-invitations.js';
 import { billingEnabled, effectivePlan, LIMITS, requirePro } from './team-billing.js';
 import { recoveryEnabled, resetEnabled } from './team-reset.js';
@@ -293,7 +293,7 @@ async function requireProject(db: PoolClient, id: string, email: string): Promis
 }
 
 function ownerOnly(grant: TeamGrant): void {
-  if (grant.role !== 'owner') throw new TeamFault(403, 'Project owner access is required.');
+  if (grant.role !== 'owner' || grant.episodeIds !== null) throw new TeamFault(403, 'Project owner access is required.');
 }
 
 function reviewerOnly(grant: TeamGrant): void {
@@ -470,6 +470,7 @@ async function setGrant(db: PoolClient, accounts: TeamAccounts, stored: StoredPr
   const role = roleField(body.role);
   if (body.episodeIds === undefined) throw new TeamFault(400, 'Select one or more episodes.');
   const episodes = episodeScope(stored.body, body.episodeIds);
+  validateOwnerScope(role, episodes);
   const member = await db.query('SELECT 1 FROM swdr_team_grants WHERE project_id = $1 AND email = $2', [stored.body.id, email]);
   if (!member.rows.length && !accounts.has(email)) {
     throw new TeamFault(400, 'This email has no private workspace account. Invite them with a link from Team & sharing.');
@@ -477,7 +478,7 @@ async function setGrant(db: PoolClient, accounts: TeamAccounts, stored: StoredPr
   await db.query(
     `INSERT INTO swdr_team_grants (project_id, email, role, episode_ids) VALUES ($1, $2, $3, $4)
      ON CONFLICT (project_id, email) DO UPDATE SET role = EXCLUDED.role, episode_ids = EXCLUDED.episode_ids`,
-    [stored.body.id, email, role, role === 'owner' ? null : episodes]
+    [stored.body.id, email, role, episodes]
   );
 }
 

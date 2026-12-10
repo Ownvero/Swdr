@@ -288,6 +288,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
   }, [panel, refreshNotes]);
 
   const editor = grant?.role === 'owner' || grant?.role === 'editor';
+  const administer = grant?.role === 'owner' && grant.episodeIds === null;
   const canEditDocument = editor && !state?.conflict && document?.revisionId === current?.revisionId;
   const connected = draft.serverStatus === 'synced';
   const showPanel = (next: Panel) => setPanel(panel === next ? undefined : next);
@@ -338,7 +339,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
           </select></label>
           <button onClick={() => showPanel('feedback')} aria-expanded={panel === 'feedback'}><MessageCircle size={15}/> Feedback</button>
           <button onClick={() => showPanel('history')} aria-expanded={panel === 'history'}><Clock3 size={15}/> Line history</button>
-          {grant.role === 'owner' && <button onClick={() => showPanel('people')} aria-expanded={panel === 'people'}><Users size={15}/> Team &amp; sharing</button>}
+          {administer && <button onClick={() => showPanel('people')} aria-expanded={panel === 'people'}><Users size={15}/> Team &amp; sharing</button>}
           {editor && <button onClick={() => showPanel('review')} aria-expanded={panel === 'review'}><Link size={15}/> Issue &amp; review</button>}
         </div>
         {state?.conflict && <section className="team-panel" aria-label="Edit conflict">
@@ -349,7 +350,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
             <button onClick={() => draft.resolve('server')}>Discard local edit and use team draft</button>
           </div>
         </section>}
-        {panel === 'people' && <TeamSharingPanel key={`sharing-${project.id}`} project={state?.head.project ?? project} ownEmail={grant.email} disabled={!connected} />}
+        {administer && panel === 'people' && <TeamSharingPanel key={`sharing-${project.id}`} project={state?.head.project ?? project} ownEmail={grant.email} disabled={!connected} />}
         {panel === 'feedback' && document && <section className="team-panel" aria-label="Script feedback">
           <h3>Feedback</h3>
           <LinePicker document={document} value={blockId} onChange={setBlockId} />
@@ -397,7 +398,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
             </li>)}
           </ul>
         </section>}
-        {panel === 'review' && current && editor && <IssuedLinkPanel project={project} canShare={grant.role === 'owner'} disabled={busy || !connected}
+        {panel === 'review' && current && editor && <IssuedLinkPanel project={project} canShare={administer} disabled={busy || !connected}
           onIssue={label => draft.edit(value => issueDocument(value, current.id, label).project)}
           onShare={(snapshotId, hours) => handle(async () => (await teamRequest<{ key: string }>('create-review', { projectId, snapshotId, hours })).key)}
           onRevoke={async key => { await handle(async () => { await teamRequest('revoke-review', { projectId, key }); }); }}

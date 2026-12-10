@@ -28,6 +28,12 @@ export function episodeScope(project: Project, value: unknown): string[] | null 
   return episodes;
 }
 
+export function validateOwnerScope(role: TeamRole, episodeIds: string[] | null): void {
+  if (role === 'owner' && episodeIds !== null) {
+    throw new TeamFault(400, 'Owners require access to the whole project. Choose another role to limit episode access.');
+  }
+}
+
 export interface InvitationRow {
   id: string;
   project_id: string | null;
@@ -97,6 +103,7 @@ export async function createInvitation(db: PoolClient, project: Project, grant: 
   if (email === grant.email) throw new TeamFault(400, 'You already have access to this project.');
   const role = roleField(body.role);
   const episodeIds = episodeScope(project, body.episodeIds);
+  validateOwnerScope(role, episodeIds);
   const existing = await db.query('SELECT 1 FROM swdr_team_grants WHERE project_id = $1 AND email = $2', [project.id, email]);
   if (existing.rows.length) {
     throw new TeamFault(409, `${email} already has access. Change their role in the members list.`);
@@ -191,6 +198,7 @@ export async function acceptInvitation(db: PoolClient, row: InvitationRow, email
   }
   let projectId: string | undefined;
   if (row.project_id && row.role) {
+    validateOwnerScope(row.role, row.episode_ids);
     const project = await db.query<{ body: Project }>('SELECT body FROM swdr_team_projects WHERE id = $1 FOR UPDATE', [row.project_id]);
     const body = project.rows[0]?.body;
     if (!body) throw new TeamFault(404, 'This project is no longer available.');
