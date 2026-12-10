@@ -178,7 +178,7 @@ test('a retired or out-of-credit model never falls through to another model', as
       const model = JSON.parse(body).model as string;
       seen.push(model);
       if (model === 'out-of-credit:free') { response.statusCode = 429; response.end(JSON.stringify([{ error: { message: 'Your prepayment credits are depleted. Please go to AI Studio.' } }])); return; }
-      if (model === 'retired:free') { response.statusCode = 404; response.end(JSON.stringify({ error: { message: 'models/retired-model is not found' } })); return; }
+      if (model === 'retired:free') { response.statusCode = 404; response.end(JSON.stringify({ error: { message: 'Provider echoed test-only confidential context' } })); return; }
       response.setHeader('Content-Type', 'text/event-stream');
       response.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Plan ready.' } }] })}\n\ndata: [DONE]\n\n`);
     });
@@ -187,7 +187,12 @@ test('a retired or out-of-credit model never falls through to another model', as
   t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
   const env = { SWDR_AI_CUSTOM_BASE_URL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`, SWDR_AI_CUSTOM_MODELS: 'retired:free,out-of-credit:free,working-paid-model' };
   const unexpectedOutput = () => assert.fail('An unapproved model wrote output');
-  await assert.rejects(streamAi(readAiRequest({ mode: 'outline', model: 'custom:retired:free' }), unexpectedOutput, undefined, env), /could not run retired:free/);
+  await assert.rejects(streamAi(readAiRequest({ mode: 'outline', model: 'custom:retired:free' }), unexpectedOutput, undefined, env), error => {
+    assert.ok(error instanceof Error);
+    assert.match(error.message, /could not run retired:free/);
+    assert.doesNotMatch(error.message, /test-only confidential context/);
+    return true;
+  });
   await assert.rejects(streamAi(readAiRequest({ mode: 'outline', model: 'custom:out-of-credit:free' }), unexpectedOutput, undefined, env), /no credit or free quota left/);
   assert.deepEqual(seen, ['retired:free', 'out-of-credit:free']);
 });

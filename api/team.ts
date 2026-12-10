@@ -130,7 +130,7 @@ export default async function handler(req: TeamRequest, res: ServerResponse): Pr
       // Requests on the user's own key cost the workspace nothing; a higher ceiling still stops misuse.
       await chargeAi(database, account.email, ask.model?.startsWith('mine-') ? 500 : aiAllowance(account.plan ?? 'free'));
       const abort = new AbortController();
-      req.on('close', () => abort.abort());
+      res.once('close', () => { if (!res.writableFinished) abort.abort(); });
       let started = false;
       try {
         await streamAi(ask, text => {
@@ -144,6 +144,7 @@ export default async function handler(req: TeamRequest, res: ServerResponse): Pr
         }, abort.signal);
         if (!started) res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       } catch (error) {
+        if (abort.signal.aborted) return;
         if (!started) throw error;
         console.error('SWDR AI stream stopped');
         res.write('\n\n(The AI partner was interrupted. Try again.)');

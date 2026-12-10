@@ -300,11 +300,11 @@ async function streamCompatible(request: AiRequest, provider: Provider, model: s
     signal: stop
   });
   if (!response.ok || !response.body) {
-    // Pass on the provider's own reason, trimmed; it never contains the key.
+    // Provider responses can echo confidential request data. Use the text only to classify the failure.
     const detail = await response.text().then(text => {
       try { const parsed = JSON.parse(text) as { error?: { message?: string } } | Array<{ error?: { message?: string } }>; return (Array.isArray(parsed) ? parsed[0]?.error?.message : parsed.error?.message) ?? text; } catch { return text; }
     }).catch(() => '');
-    console.error('SWDR AI provider refused', provider.id, model, response.status);
+    console.error('SWDR AI provider refused', provider.id, response.status);
     const reason = detail.replace(/\s+/g, ' ').trim().slice(0, 240);
     // Some models do not take a thinking setting; ask the same model again without it.
     if (lowEffort && response.status === 400 && /reason|thinking/i.test(reason)) {
@@ -318,9 +318,9 @@ async function streamCompatible(request: AiRequest, provider: Provider, model: s
         : 'Add credit to that account, or use a different key'}, then update the key in the hosting settings.`);
     }
     const status = response.status === 429 ? 429 : response.status === 401 || response.status === 403 ? 503 : 502;
-    throw new TeamFault(status, status === 429 ? `${provider.label} is busy or your free quota is used up for now${reason ? ` (${reason})` : ''}. Try again shortly or pick another model.`
-      : status === 503 ? `${provider.label} rejected the key. Check the key in the hosting settings${reason ? ` (${reason})` : ''}.`
-      : `${provider.label} could not run ${pretty(model)}${reason ? `: ${reason}` : ''}.`);
+    throw new TeamFault(status, status === 429 ? `${provider.label} is busy or your free quota is used up for now. Try again shortly or pick another model.`
+      : status === 503 ? `${provider.label} rejected the key. Check the key for the selected account.`
+      : `${provider.label} could not run ${pretty(model)}.`);
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
