@@ -6,7 +6,8 @@
  * - WriterDuet backups (.wdz) and other bundles: read whichever of the above they contain.
  * Each is translated to Final Draft paragraphs and read by the tested FDX importer.
  */
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
+import { MAX_FILE_BYTES, unpack } from './container';
 import { decodeFdx, decodeFountain } from './screenplay';
 import type { ScriptConversion } from './screenplay';
 import { attr, escapeXml, localName, parseXml, xmlHeader, xmlText } from './xml';
@@ -78,11 +79,9 @@ const SCRIPT_CLASSES = /class\s*=\s*["']?(sceneheading|action|character|dialog)\
 
 /** Opens a screenwriting app bundle and reads the script inside it. */
 export function decodeBundle(bytes: Uint8Array, extension: string, title: string): ScriptConversion {
+  if (bytes.length > MAX_FILE_BYTES) throw new Error('This file exceeds the 24 MB import limit.');
   if (extension === 'osf') return decodeOsf(new TextDecoder().decode(bytes), title);
-  let files: Record<string, Uint8Array>;
-  try {
-    files = unzipSync(bytes);
-  } catch {
+  if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
     // Some exports are the bare XML or HTML rather than a zip.
     const text = new TextDecoder().decode(bytes);
     if (/<para\b/i.test(text)) return decodeOsf(text, title);
@@ -90,6 +89,7 @@ export function decodeBundle(bytes: Uint8Array, extension: string, title: string
     if (/<FinalDraft\b/.test(text)) return decodeFdx(text, title);
     throw new Error(unreadable(extension));
   }
+  const files = unpack(bytes);
   const entries = Object.entries(files).filter(([name]) => !name.endsWith('/') && !name.startsWith('__MACOSX'));
   const named = (pattern: RegExp) => entries.filter(([name]) => pattern.test(name.toLowerCase())).sort((a, b) => b[1].length - a[1].length)[0];
   const text = (entry: [string, Uint8Array]) => strFromU8(entry[1]);

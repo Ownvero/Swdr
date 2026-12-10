@@ -26,6 +26,12 @@ test('Fade In: bare Open Screenplay Format and the zipped .fadein both import', 
   assert.deepEqual(kinds(decodeBundle(zipSync({ 'document.xml': strToU8(osf) }), 'fadein', 'Lamp')), expected);
 });
 
+test('third-party script bundles use the shared archive entry limit', () => {
+  const entries = Object.fromEntries(Array.from({ length: 2049 }, (_, index) => [`unused/${index}.txt`, new Uint8Array()]));
+  const bundle = zipSync({ ...entries, 'document.xml': strToU8(osf) });
+  assert.throws(() => decodeBundle(bundle, 'fadein', 'Lamp'), /invalid or duplicate archive path/);
+});
+
 test('Celtx: the script HTML inside a .celtx project imports by paragraph class', () => {
   const html = `<html><body><p class="sceneheading">INT. LIGHTHOUSE - NIGHT</p><p class="action">Rain lashes the glass &amp; the lamp turns.</p>
     <p class="character">MARA</p><p class="parenthetical">(quietly)</p><p class="dialog">Keep it&nbsp;lit.</p><p class="transition">CUT TO:</p></body></html>`;
