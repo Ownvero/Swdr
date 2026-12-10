@@ -155,10 +155,10 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     });
     await writerPage.keyboard.type(' Wes was here.');
     await expect(lastLine).toHaveText(expectedLine);
-    const projectId = listed.body.data?.[0].id;
+    const sharedProjectId = listed.body.data?.[0].id;
     await expect.poll(async () => {
       const head = await api<{ project: { documents: Array<{ title: string; blocks: Array<{ text: string }> }> } }>(
-        ownerPage, 'open', { projectId }
+        ownerPage, 'open', { projectId: sharedProjectId }
       );
       return head.body.data?.project.documents.find(document => document.title === 'Doubt')?.blocks.at(-1)?.text;
     }, { timeout: 15_000 }).toBe(expectedLine);
