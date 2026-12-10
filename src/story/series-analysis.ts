@@ -1,8 +1,8 @@
-import { sceneList } from '../model';
+import { sceneList, sourceFor } from '../model';
 import type { Episode, Project, SourceRef } from '../model';
 import { characterName } from '../writing/script-insights';
 import { episodeCode, exactSource, orderedEpisodes, sourceDocument } from './source';
-import { knowledgeStates, revealTime, sortStory } from './series-model';
+import { knowledgeStates, revealTime, sortStory, storySourceInScope } from './series-model';
 import type { Character, RelationshipState, StoryPoint, StoryState, StoryStore } from './series-model';
 import { primaryStoryDocument, storyBillings, storyStructure } from './story-profile';
 import type { StoryUnit } from './story-profile';
@@ -841,21 +841,27 @@ function titleCaseName(cue: string): string {
 }
 
 /** Lightweight summary of what exists in the script(s) right now, used for empty-state onboarding on films, stage plays and series. */
-export function scriptDiscoveryPreview(project: Project, documentId?: string): ScriptDiscoveryPreview {
+export function scriptDiscoveryPreview(project: Project, documentId?: string, asOfId?: string): ScriptDiscoveryPreview {
   const structure = storyStructure(project, documentId);
+  const inScope = storySourceInScope(project, { documentId, asOfId });
   const docs = structure.mode === 'episodic'
     ? project.documents.filter(doc => doc.kind !== 'av')
     : [primaryStoryDocument(project, documentId)].filter((item): item is NonNullable<typeof item> => Boolean(item && item.kind !== 'av'));
 
   const speechesByChar = new Map<string, number>();
   const pairs = new Set<string>();
+  const groups = new Set<number>();
   let totalScenes = 0;
 
   for (const doc of docs) {
     const scenes = sceneList(doc);
-    totalScenes += scenes.length;
     for (let s = 0; s < scenes.length; s += 1) {
       const scene = scenes[s];
+      const source = sourceFor(project, doc, { sceneId: scene.id });
+      if (!inScope(source)) continue;
+      totalScenes += 1;
+      const unit = structure.unitOfSource(source);
+      if (unit) groups.add(unit.groupNumber);
       const nextIndex = scenes[s + 1]?.index ?? doc.blocks.length;
       const speakersInScene = new Set<string>();
       for (const block of doc.blocks.slice(scene.index, nextIndex)) {
@@ -883,7 +889,7 @@ export function scriptDiscoveryPreview(project: Project, documentId?: string): S
   return {
     speakingRoles: speechesByChar.size,
     scenes: totalScenes,
-    groups: structure.groups.length,
+    groups: groups.size,
     groupLabel: structure.terms.groupLabel.toLowerCase(),
     sharedPairs: pairs.size,
     topNames
@@ -895,8 +901,9 @@ export function scriptDiscoveryPreview(project: Project, documentId?: string): S
  * recurring shared-scene character pairs not yet recorded in the working draft. Nothing is written
  * until the writer explicitly confirms what to import.
  */
-export function scanProjectScripts(project: Project, existing: StoryState, documentId?: string): ScriptScanResult {
+export function scanProjectScripts(project: Project, existing: StoryState, documentId?: string, asOfId?: string): ScriptScanResult {
   const structure = storyStructure(project, documentId);
+  const inScope = storySourceInScope(project, { documentId, asOfId });
   const episodes = orderedEpisodes(project);
   const episodeById = new Map(episodes.map(item => [item.id, item]));
   const positionById = episodePositions(project);
@@ -937,6 +944,8 @@ export function scanProjectScripts(project: Project, existing: StoryState, docum
 
     for (let s = 0; s < scenes.length; s += 1) {
       const scene = scenes[s];
+      const source = sourceFor(project, doc, { sceneId: scene.id });
+      if (!inScope(source)) continue;
       const nextIndex = scenes[s + 1]?.index ?? doc.blocks.length;
       const slice = doc.blocks.slice(scene.index, nextIndex);
       const sceneSpeakers = new Map<string, { name: string; ref: SourceRef; existingId?: string }>();
@@ -947,7 +956,7 @@ export function scanProjectScripts(project: Project, existing: StoryState, docum
         if (!cue || cue.length < 2) continue;
         const key = cue.toLocaleLowerCase('en-GB');
         const matched = knownLookup.get(key);
-        const ref = exactSource(project, doc, block.id);
+        const ref = { ...source, blockId: block.id };
         const unitLabel = structure.mode === 'episodic' ? docLabel : structure.unitCodeOfSource(ref);
 
         if (!sceneSpeakers.has(key)) {

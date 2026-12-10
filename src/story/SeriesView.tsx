@@ -427,14 +427,15 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
   </StoryDialog>;
 }
 
-function ScriptScanDialog({ project, structure, draft, onImport, close }: {
+function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }: {
   project: Project;
   structure: StoryStructure;
   draft: StoryState;
+  asOfId?: string;
   onImport: (characters: Character[], points: StoryPoint[]) => void;
   close: () => void;
 }) {
-  const scan = useMemo(() => scanProjectScripts(project, draft, structure.document?.id), [draft, project, structure.document?.id]);
+  const scan = useMemo(() => scanProjectScripts(project, draft, structure.document?.id, asOfId), [asOfId, draft, project, structure.document?.id]);
   const coreCastCues = useMemo(() => {
     if (scan.newCharacters.length <= 16) return scan.newCharacters.map(item => item.cueName);
     const recurring = scan.newCharacters.filter(item => item.speeches >= 2).slice(0, 18);
@@ -497,7 +498,7 @@ function ScriptScanDialog({ project, structure, draft, onImport, close }: {
 
     // Also map scene appearances for newly imported characters in the same pass so Story Map & Scene Matrix populate immediately.
     if (mapNewCharScenes && newCharacters.length > 0) {
-      const followUp = scanProjectScripts(project, { ...draft, characters: [...draft.characters, ...newCharacters] }, structure.document?.id);
+      const followUp = scanProjectScripts(project, { ...draft, characters: [...draft.characters, ...newCharacters] }, structure.document?.id, asOfId);
       const newIds = new Set(newCharacters.map(item => item.id));
       for (const app of followUp.newAppearances.filter(item => newIds.has(item.characterId)).slice(0, 260)) {
         newPoints.push({
@@ -538,7 +539,7 @@ function ScriptScanDialog({ project, structure, draft, onImport, close }: {
 
   return <StoryDialog
     title="Scan scripts for characters & appearances"
-    subtitle={`Reads speaking cues across your ${structure.mode === 'episodic' ? 'episode scripts' : 'script scenes'} and anchors every imported record to its exact line in your working draft.`}
+    subtitle="Reads speaking cues within the current reveal scope and links imported records to exact lines in your working draft."
     width={720}
     onClose={close}
     onSubmit={!isEmpty && totalSelected > 0 ? apply : undefined}
@@ -923,8 +924,8 @@ export function SeriesView({
     [data, project, structure.document?.id]
   );
   const discovery = useMemo(
-    () => (store.draft.characters.length === 0 ? scriptDiscoveryPreview(project, structure.document?.id) : undefined),
-    [project, store.draft.characters.length, structure.document?.id]
+    () => (store.draft.characters.length === 0 ? scriptDiscoveryPreview(project, structure.document?.id, scope.asOfId) : undefined),
+    [project, scope.asOfId, store.draft.characters.length, structure.document?.id]
   );
 
   function change(action: (p: Project) => Project, message: string): boolean {
@@ -1224,7 +1225,8 @@ export function SeriesView({
       <ScriptScanDialog
         project={project}
         structure={structure}
-        draft={store.draft}
+        draft={data}
+        asOfId={scope.asOfId}
         close={() => setForm(undefined)}
         onImport={(newChars, newPoints) => {
           change(currentProject => {

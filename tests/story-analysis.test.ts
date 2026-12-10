@@ -227,6 +227,12 @@ test('film projects use 3-act sequence bucketing for 91-scene features, film bil
 
   // Save Lead (Scene 1) and Act III antagonist (Scene 76) and verify scene-level spoiler safety & Act balance check.
   const scenes = sceneList(doc);
+  const openingPreview = scriptDiscoveryPreview(film, doc.id, scenes[4].id);
+  assert.equal(openingPreview.scenes, 5);
+  assert(!openingPreview.topNames.includes('Director Vance'));
+  const openingScan = scanProjectScripts(film, getStory(film).draft, doc.id, scenes[4].id);
+  assert(!openingScan.newCharacters.some(character => character.name === 'Director Vance'));
+  assert(openingScan.newCharacters.length > 0);
   const sc1Block = doc.blocks[scenes[0].index + 2].id;
   const sc76Block = doc.blocks[scenes[75].index + 4].id;
   const arisId = newId();
