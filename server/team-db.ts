@@ -1,9 +1,25 @@
 import { Pool } from 'pg';
+import type { PoolClient } from 'pg';
 import { teamDatabaseUrl } from './team-migrate.js';
 import { TeamFault } from './team-model.js';
 
 let pool: Pool | undefined;
 let poolUrl: string | undefined;
+
+export async function transaction<T>(pool: Pool, run: (db: PoolClient) => Promise<T>): Promise<T> {
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    const result = await run(db);
+    await db.query('COMMIT');
+    return result;
+  } catch (error) {
+    await db.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    db.release();
+  }
+}
 
 /** One pool per process, following the current connection string. */
 export function getPool(): Pool {

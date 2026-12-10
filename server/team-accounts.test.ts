@@ -141,6 +141,21 @@ test('a failed password counts against the email and address; success issues a h
   assert.equal(insert.args[2], 7 * 24 * 3600);
 });
 
+test('a password session requires the verified credential to still be current', async () => {
+  const stored = await hashPassword('rain on the tin roof');
+  const { pool, calls } = fakePool(sql => {
+    if (sql.includes('FROM swdr_team_credentials') && !sql.includes('FOR SHARE')) return [{ name: 'Rae', ...stored }];
+    return [];
+  });
+  await assert.rejects(
+    runTeamAction(pool, noAccounts, { action: 'sign-in', email: 'rae@example.test', password: 'rain on the tin roof' }, undefined, invite),
+    (error: unknown) => error instanceof TeamFault && error.status === 401
+  );
+  assert.ok(calls.some(call => call.sql.includes('FOR SHARE')));
+  assert.ok(calls.some(call => call.sql === 'ROLLBACK'));
+  assert.ok(calls.every(call => !call.sql.includes('INSERT INTO swdr_team_sessions')));
+});
+
 test('sessions: expired or unknown digests, removed keys and deleted accounts are signed out', async () => {
   let row: Row | undefined;
   const { pool, calls } = fakePool(sql => sql.includes('FROM swdr_team_sessions s') ? (row ? [row] : []) : []);

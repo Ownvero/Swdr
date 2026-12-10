@@ -14,6 +14,7 @@ import {
   reissueInvitation, revokeInvitation, roleField, validateOwnerScope
 } from './team-invitations.js';
 import { billingEnabled, effectivePlan, LIMITS, requirePro } from './team-billing.js';
+import { transaction } from './team-db.js';
 import { recoveryEnabled, resetEnabled } from './team-reset.js';
 import {
   applyProjection, asObject, canReadEpisode, canWrite, currentBlock, emailField, idField,
@@ -142,12 +143,20 @@ async function signInWithPassword(db: Pool, request: Body, context: TeamContext)
     [email]
   );
   const credential = stored.rows[0];
-  if (!await verifyPassword(password, credential)) {
+  if (!await verifyPassword(password, credential) || !credential) {
     await recordAttempt(db, rules);
     throw new TeamFault(401, 'Email or password was not accepted.');
   }
-  await clearAttempts(db, rules.slice(0, 1));
-  const sessionHeader = await startPasswordSession(db, email);
+  const sessionHeader = await transaction(db, async client => {
+    // Password derivation stays outside the lock. A reset cannot complete between this check and session creation.
+    const current = await client.query(
+      'SELECT 1 FROM swdr_team_credentials WHERE email = $1 AND scheme = $2 AND salt = $3 AND hash = $4 FOR SHARE',
+      [email, credential.scheme, credential.salt, credential.hash]
+    );
+    if (!current.rowCount) throw new TeamFault(401, 'Email or password was not accepted.');
+    await clearAttempts(client, rules.slice(0, 1));
+    return startPasswordSession(client, email);
+  });
   await db.query('UPDATE swdr_team_users SET last_active_at = now() WHERE email = $1', [email]);
   const account: TeamAccount = { email, name: credential.name, method: 'password', hasPassword: true };
   return { data: { account } satisfies TeamSignedIn, cookie: sessionHeader };
@@ -254,21 +263,6 @@ async function setPassword(pool: Pool, account: TeamAccount, request: Body): Pro
     if (inserted.rowCount !== 1) throw new TeamFault(409, 'This account already has a password.');
   });
   return { ...account, name, hasPassword: true };
-}
-
-async function transaction<T>(pool: Pool, run: (db: PoolClient) => Promise<T>): Promise<T> {
-  const db = await pool.connect();
-  try {
-    await db.query('BEGIN');
-    const result = await run(db);
-    await db.query('COMMIT');
-    return result;
-  } catch (error) {
-    await db.query('ROLLBACK').catch(() => undefined);
-    throw error;
-  } finally {
-    db.release();
-  }
 }
 
 function access(stored: StoredProject, email: string): TeamGrant {
