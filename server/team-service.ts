@@ -457,6 +457,10 @@ async function setGrant(db: PoolClient, accounts: TeamAccounts, stored: StoredPr
   if (body.role === null) {
     await db.query('DELETE FROM swdr_team_grants WHERE project_id = $1 AND email = $2', [stored.body.id, email]);
     await db.query(
+      'UPDATE swdr_mcp_tokens SET revoked_at = now() WHERE project_id = $1 AND email = $2 AND revoked_at IS NULL',
+      [stored.body.id, email]
+    );
+    await db.query(
       `UPDATE swdr_team_invitations SET revoked_at = now()
        WHERE project_id = $1 AND email = $2 AND accepted_at IS NULL AND revoked_at IS NULL`,
       [stored.body.id, email]
@@ -765,18 +769,16 @@ export async function runTeamAction(
 
 /* ---------- Claude/ChatGPT connector (MCP) tools, run with the same access rules as the app ---------- */
 
-export interface ConnectorTool { name: string; description: string; inputSchema: Record<string, unknown>; readOnly: boolean }
+interface ConnectorTool { name: string; description: string; inputSchema: Record<string, unknown> }
 
-const projectArg = { projectId: { type: 'string', description: 'Project ID from list_projects' } };
+const projectArg = { projectId: { type: 'string', description: 'The linked project ID from list_projects' } };
 const documentArg = { documentId: { type: 'string', description: 'Script ID from read_project' } };
 
 export const CONNECTOR_TOOLS: ConnectorTool[] = [
-  { name: 'list_projects', readOnly: true, description: 'List the SWDR projects shared to this account (cloud team projects), with your role in each.', inputSchema: { type: 'object', properties: {} } },
-  { name: 'read_project', readOnly: true, description: 'A project overview: title, format, synopsis, episodes and its scripts with scene counts.', inputSchema: { type: 'object', properties: projectArg, required: ['projectId'] } },
-  { name: 'read_script', readOnly: true, description: 'Read a script as Fountain screenplay text: the whole script, or one scene by its number.', inputSchema: { type: 'object', properties: { ...projectArg, ...documentArg, scene: { type: 'string', description: 'Optional scene number' } }, required: ['projectId', 'documentId'] } },
-  { name: 'read_outline', readOnly: true, description: 'Read a script\'s outline beats by act.', inputSchema: { type: 'object', properties: { ...projectArg, ...documentArg }, required: ['projectId', 'documentId'] } },
-  { name: 'add_beat', readOnly: false, description: 'Add a beat to a script\'s outline.', inputSchema: { type: 'object', properties: { ...projectArg, ...documentArg, act: { type: 'integer', enum: [1, 2, 3] }, title: { type: 'string' }, notes: { type: 'string' } }, required: ['projectId', 'documentId', 'act', 'title'] } },
-  { name: 'add_to_script', readOnly: false, description: 'Insert Fountain screenplay text into a script, after a given scene or at the end. The writer sees it in SWDR and can undo it from line history.', inputSchema: { type: 'object', properties: { ...projectArg, ...documentArg, fountain: { type: 'string', description: 'Screenplay text in Fountain format' }, afterScene: { type: 'string', description: 'Optional scene number to insert after; default is the end' } }, required: ['projectId', 'documentId', 'fountain'] } }
+  { name: 'list_projects', description: 'Identify the single SWDR cloud team project accessible to this link.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'read_project', description: 'A project overview: title, format, synopsis, episodes and its scripts with scene counts.', inputSchema: { type: 'object', properties: projectArg, required: ['projectId'] } },
+  { name: 'read_script', description: 'Read a script as Fountain screenplay text: the whole script, or one scene by its number.', inputSchema: { type: 'object', properties: { ...projectArg, ...documentArg, scene: { type: 'string', description: 'Optional scene number' } }, required: ['projectId', 'documentId'] } },
+  { name: 'read_outline', description: 'Read a script\'s outline beats by act.', inputSchema: { type: 'object', properties: { ...projectArg, ...documentArg }, required: ['projectId', 'documentId'] } }
 ];
 
 function fountainOf(blocks: DocumentModel['blocks']): string {
@@ -789,19 +791,19 @@ function fountainOf(blocks: DocumentModel['blocks']): string {
   }).join('\n').trim();
 }
 
-/** Runs one connector tool for the account. Text in, text out; writes go through the normal save path. */
-export async function runConnectorTool(pool: Pool, email: string, name: string, args: Record<string, unknown>,
-  decode: (fountain: string) => DocumentModel['blocks']): Promise<string> {
-  if (name === 'list_projects') {
-    const projects = await listProjects(pool, email);
-    return projects.length ? projects.map(item => `${item.title} (${item.kind}) — id ${item.id}, you are ${item.role === 'editor' ? 'a writer' : `the ${item.role}`}`).join('\n')
-      : 'No projects are shared to this account yet. In SWDR, open Private team and choose Create private copy for a project.';
+/** Connector reads use the same fresh grants and episode projection as the team workspace. */
+export async function runConnectorTool(pool: Pool, link: { email: string; projectId: string; episodeIds: string[] | null },
+  name: string, args: Record<string, unknown>): Promise<string> {
+  const { email, projectId, episodeIds } = link;
+  if (name !== 'list_projects' && idField(args.projectId, 'project ID') !== projectId) {
+    throw new TeamFault(404, 'Project unavailable.');
   }
-  const id = idField(args.projectId, 'project ID');
   return transaction(pool, async db => {
-    const stored = await requireProject(db, id, email);
+    const stored = await requireProject(db, projectId, email);
     const grant = access(stored, email);
+    if (episodeIds) grant.episodeIds = episodeIds.filter(id => canReadEpisode(grant, id));
     const project = toVisibleProject(stored.body, grant);
+    if (name === 'list_projects') return `${project.title} (${project.kind}) — id ${project.id}, read-only link`;
     if (name === 'read_project') {
       return [`${project.title} (${project.kind})`, project.synopsis && `Synopsis: ${project.synopsis}`,
         project.episodes.length && `Episodes: ${project.episodes.map(item => `S${item.season}E${item.number} ${item.title}`).join('; ')}`,
@@ -822,30 +824,6 @@ export async function runConnectorTool(pool: Pool, email: string, name: string, 
         return beats.length ? `Act ${['I', 'II', 'III'][act - 1]}\n${beats.map(beat => `- ${beat.title}${beat.notes ? `: ${beat.notes}` : ''}`).join('\n')}` : '';
       }).filter(Boolean).join('\n\n') || '(No outline beats yet.)';
     }
-    let next: DocumentModel;
-    if (name === 'add_beat') {
-      const act = integerField(args.act, 'act', 1, 3) as 1 | 2 | 3;
-      const title = textField(args.title, 'beat title', 200);
-      const notes = args.notes === undefined ? '' : textField(args.notes, 'notes', 4000, true);
-      next = { ...document, beats: [...document.beats, { id: randomBytes(16).toString('hex'), title, notes, act }] };
-    } else if (name === 'add_to_script') {
-      const blocks = decode(textField(args.fountain, 'screenplay text', 60_000)).filter(block => block.text.trim()).map(block => ({ ...block, sceneNumber: undefined }));
-      if (!blocks.length) throw new TeamFault(400, 'There was no screenplay text to add.');
-      let index = document.blocks.length;
-      if (args.afterScene !== undefined && args.afterScene !== '') {
-        const starts = document.blocks.map((block, at) => block.kind === 'scene' ? at : -1).filter(at => at >= 0);
-        const order = starts.findIndex((start, position) => (document.blocks[start].sceneNumber ?? String(position + 1)) === String(args.afterScene));
-        if (order < 0) throw new TeamFault(404, `There is no scene ${String(args.afterScene)}.`);
-        index = starts[order + 1] ?? document.blocks.length;
-      }
-      next = { ...document, blocks: [...document.blocks.slice(0, index), ...blocks, ...document.blocks.slice(index)] };
-    } else {
-      throw new TeamFault(404, `Unknown tool ${name}.`);
-    }
-    const changed = { ...project, documents: project.documents.map(item => item.id === document.id ? next : item), updatedAt: new Date().toISOString() };
-    await saveProject(db, stored, grant, {
-      project: changed, version: stored.version, operationId: randomBytes(16).toString('hex'), expectedRole: grant.role, expectedEpisodeIds: grant.episodeIds
-    });
-    return name === 'add_beat' ? `Added the beat to ${document.title}.` : `Added ${next.blocks.length - document.blocks.length} lines to ${document.title}. The writer can review them in SWDR's line history.`;
+    throw new TeamFault(404, 'Unknown connector tool.');
   });
 }

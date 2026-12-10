@@ -33,9 +33,13 @@ Resend's free tier (3,000 emails a month, 100 a day at the time of writing) is p
 
 ## Claude and ChatGPT connector
 
-Pro accounts open the account menu → **Claude & ChatGPT connector** → **Create connector link**. The link (`https://<your-domain>/mcp/…`) is a Model Context Protocol server:
+Open the account menu → **Claude & ChatGPT connector**, choose one cloud team project and select **Create connector link**. A Pro account can have one active link.
 
-- **Claude**: Settings → Connectors → Add custom connector → paste the link.
-- **ChatGPT**: Settings → Apps & Connectors → Advanced settings → Developer mode → Create → paste the link, authentication **No authentication**.
+- In Claude, open Settings → Connectors → Add custom connector and paste the link.
+- In ChatGPT developer mode, create a custom connector, paste the link and choose **No authentication**. The link itself carries the credential.
 
-The assistant can list cloud team projects, read projects, scripts (whole or by scene) and outlines, add outline beats and add scenes, with the account's own role and episode access. Writes go through the normal save path and appear in line history. The link is shown once, stored only as a digest, and can be revoked or replaced at any time; anyone holding it can act as the account, so keep it private.
+The connector gives read-only access to the named project, including its scripts and outlines within the episode permissions you had when you created the link. Later permission reductions take effect on the existing link. New episode permissions require a new link. Apply suggestions in SWDR after reviewing them.
+
+Anyone who has the link can read within that scope until the link expires after 30 days. The dialog shows the link when created, then displays the project, expiry and most recent use when reopened. Use **Revoke connector link** to end access immediately or **Replace connector link** to issue a new one. Removing project membership revokes the existing link. A password reset or an operator changing the access key invalidates links issued with that sign-in method.
+
+This release revokes legacy account-wide links during migration and retains their creation, last-use and revocation timestamps. Create a new project link in SWDR and replace the old link in Claude or ChatGPT. The database stores only a digest of each link.

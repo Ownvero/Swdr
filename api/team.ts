@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readSignupMode } from '../server/team-auth.js';
 import { ensureSchema } from '../server/team-migrate.js';
 import { getPool } from '../server/team-db.js';
-import { asObject, TeamFault } from '../server/team-model.js';
+import { asObject, idField, TeamFault } from '../server/team-model.js';
 import { aiAllowance, createCheckout, requirePro } from '../server/team-billing.js';
 import { connectorStatus, createConnectorLink, revokeConnectorLinks } from '../server/team-mcp.js';
 import { completeReset, recoverWithKey, requestReset } from '../server/team-reset.js';
@@ -104,8 +104,11 @@ export default async function handler(req: TeamRequest, res: ServerResponse): Pr
       const account = await requireAccount(database, accounts, cookie);
       let data: unknown;
       if (request.action === 'checkout') data = await createCheckout(account.email, origin);
-      else if (request.action === 'connector') data = { ...await connectorStatus(database, account.email), allowed: account.plan === 'pro' };
-      else if (request.action === 'connector-create') { requirePro(account.plan ?? 'free', 'The Claude and ChatGPT connector'); data = await createConnectorLink(database, account.email, origin); }
+      else if (request.action === 'connector') data = { ...await connectorStatus(database, account.email, accounts), allowed: account.plan === 'pro' };
+      else if (request.action === 'connector-create') {
+        requirePro(account.plan ?? 'free', 'The Claude and ChatGPT connector');
+        data = await createConnectorLink(database, account, accounts, idField(request.projectId, 'project ID'), origin);
+      }
       else { await revokeConnectorLinks(database, account.email); data = { active: false }; }
       res.end(JSON.stringify({ data }));
       return;

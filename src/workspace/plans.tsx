@@ -1,11 +1,15 @@
-import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
-import { Check, Copy, Crown, Link2, Minus, Plug, Trash2 } from 'lucide-react';
+import { useClipboard } from '@astryxdesign/core/hooks';
+import { HStack, Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Check, Copy, Crown, Link2, Minus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { errorMessage, teamRequest } from './team-client';
-import type { TeamAccount } from './team-contract';
+import type { TeamAccount, TeamConnectorLink, TeamConnectorStatus, TeamListing } from './team-contract';
 import './plans.css';
 
 export const PRO_PRICE = '£99';
@@ -63,46 +67,100 @@ export function PlansDialog({ account, onClose }: { account?: TeamAccount; onClo
   </Dialog>;
 }
 
-interface Connector { active: boolean; lastUsed?: string; allowed: boolean }
+type ConnectorStatus = TeamConnectorStatus & { allowed: boolean };
 
 export function ConnectorDialog({ account, onClose }: { account: TeamAccount; onClose: () => void }) {
-  const [status, setStatus] = useState<Connector>();
-  const [link, setLink] = useState<string>();
+  const [status, setStatus] = useState<ConnectorStatus>();
+  const [projects, setProjects] = useState<TeamListing[]>([]);
+  const [projectId, setProjectId] = useState<string>();
+  const [link, setLink] = useState<TeamConnectorLink>();
   const [error, setError] = useState<string>();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => { void teamRequest<Connector>('connector').then(setStatus, cause => setError(errorMessage(cause))); }, []);
-  const create = () => void teamRequest<{ url: string }>('connector-create').then(result => { setLink(result.url); setStatus(current => current && { ...current, active: true }); setError(undefined); },
-    cause => setError(errorMessage(cause)));
-  const revoke = () => void teamRequest<Connector>('connector-revoke').then(() => { setLink(undefined); setStatus(current => current && { ...current, active: false }); }, cause => setError(errorMessage(cause)));
+  const [busy, setBusy] = useState<'create' | 'revoke'>();
+  const [loadingProjects, setLoadingProjects] = useState(true);
+  const { copy, isCopied } = useClipboard({ announce: 'Connector link copied' });
+
+  useEffect(() => {
+    let current = true;
+    void teamRequest<ConnectorStatus>('connector').then(async result => {
+      if (current) {
+        setStatus(result);
+        if (result.active) setProjectId(result.projectId);
+      }
+      if (result.allowed && current) {
+        const available = await teamRequest<TeamListing[]>('list');
+        if (current) setProjects(available);
+      }
+    }).catch(cause => { if (current) setError(errorMessage(cause)); })
+      .finally(() => { if (current) setLoadingProjects(false); });
+    return () => { current = false; };
+  }, []);
+
+  const create = async () => {
+    if (!projectId) return;
+    setBusy('create');
+    setError(undefined);
+    try {
+      const result = await teamRequest<TeamConnectorLink>('connector-create', { projectId });
+      setLink(result);
+      setStatus({ active: true, allowed: true, projectId: result.projectId, expiresAt: result.expiresAt });
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  const revoke = async () => {
+    setBusy('revoke');
+    setError(undefined);
+    try {
+      await teamRequest<TeamConnectorStatus>('connector-revoke');
+      setLink(undefined);
+      setStatus(current => current && { active: false, allowed: current.allowed });
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  const date = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const activeProject = status?.active && projects.find(project => project.id === status.projectId);
   return <Dialog isOpen onOpenChange={open => { if (!open) onClose(); }} width={640}>
-    <Layout header={<DialogHeader title="Claude and ChatGPT connector" subtitle="Work on your SWDR projects from inside Claude or ChatGPT, using your own subscription there." onOpenChange={open => { if (!open) onClose(); }} />}
+    <Layout header={<DialogHeader title="Claude and ChatGPT connector" subtitle={`Signed in as ${account.email}`} onOpenChange={open => { if (!open) onClose(); }} />}
       content={<LayoutContent>
-        <div className="connector">
-          <p>The assistant can list your cloud team projects, read scripts and outlines, add outline beats and add scenes — with your role's permissions, and every change shows in line history. Projects on this device only are not visible; share one with <b>Create private copy</b> first.</p>
-          {status && !status.allowed ? <div className="plans-cta"><Badge variant="neutral" label="Pro" />
-            <span>The connector is part of SWDR Pro ({PRO_PRICE} once, for life).</span>
-            <Button label="Get Pro" variant="primary" size="sm" icon={<Crown size={14} aria-hidden="true" />} onClick={() => void upgrade(setError)} /></div>
+        <VStack gap={4}>
+          <Text>The connector shares read-only access to one cloud team project for 30 days. It includes scripts and outlines within the episode permissions you have when you create it.</Text>
+          {status && !status.allowed ? <VStack gap={2} hAlign="start">
+            <Text>The connector is part of SWDR Pro ({PRO_PRICE} once, for life).</Text>
+            <Button label="Get Pro" variant="primary" size="sm" icon={<Crown size={14} aria-hidden="true" />} onClick={() => void upgrade(setError)} />
+          </VStack>
             : link ? <>
-              <label className="connector-link">Your private connector link
-                <span><input readOnly value={link} onFocus={event => event.currentTarget.select()} />
-                  <Button label={copied ? 'Copied' : 'Copy'} size="sm" variant="secondary" icon={<Copy size={14} aria-hidden="true" />}
-                    onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); }} /></span>
-                <small>Anyone with this link can act on your projects as you. Keep it private; you can revoke it here at any time.</small>
-              </label>
+              <HStack gap={2} align="end">
+                <TextInput label="Private connector link" value={link.url} isReadOnly width="100%" />
+                <Button label={isCopied ? 'Copied' : 'Copy link'} variant="secondary" icon={<Copy size={14} aria-hidden="true" />}
+                  onClick={() => { void copy(link.url).then(copied => { if (!copied) setError('Select the link and copy it manually.'); }); }} />
+              </HStack>
+              <Text type="supporting">Anyone with the link can read the selected project within your access. It expires {date(link.expiresAt)} and can be revoked here.</Text>
               <ol className="connector-steps">
-                <li><b>Claude:</b> Settings → Connectors → Add custom connector. Name it SWDR, paste the link, and add.</li>
-                <li><b>ChatGPT:</b> Settings → Apps &amp; Connectors → Advanced settings → turn on Developer mode, then Create. Name it SWDR, paste the link, choose No authentication, and create.</li>
-                <li>In a chat, ask something like “List my SWDR projects” or “Read scene 4 of my pilot and give me notes”.</li>
+                <li>In Claude, open Settings → Connectors → Add custom connector. Name it SWDR and paste the link.</li>
+                <li>In ChatGPT developer mode, create a custom connector, paste the link and choose No authentication.</li>
+                <li>Ask the assistant to read a scene and give you notes.</li>
               </ol>
             </>
-            : <div className="plans-cta">
-              <Button label={status?.active ? 'Create a new link' : 'Create connector link'} variant="primary" icon={<Link2 size={14} aria-hidden="true" />} onClick={create} isDisabled={!status} />
-              {status?.active && <small>A link is active{status.lastUsed ? `, last used ${new Date(status.lastUsed).toLocaleString('en-GB')}` : ''}. Links are shown once; creating a new one replaces it.</small>}
-            </div>}
-          {status?.active && <Button label="Revoke connector link" variant="ghost" size="sm" icon={<Trash2 size={14} aria-hidden="true" />} onClick={revoke} />}
-          {error && <p className="plans-error" role="alert">{error}</p>}
-          <p className="plans-note"><Plug size={14} aria-hidden="true" /> Signed in as {account.email}.</p>
-        </div>
+            : <VStack gap={2} hAlign="start">
+              <Selector label="Team project" placeholder="Choose a team project" value={projectId} onChange={setProjectId} hasSearch
+                isLoading={loadingProjects} isDisabled={!!busy} options={projects.map(project => ({ label: project.title, value: project.id }))} />
+              <Button label={status?.active ? 'Replace connector link' : 'Create connector link'} variant="primary" icon={<Link2 size={14} aria-hidden="true" />}
+                onClick={() => void create()} isDisabled={!status || !projectId || !!busy} isLoading={busy === 'create'} />
+              {!loadingProjects && status?.allowed && projects.length === 0 && <Text type="supporting">Use <strong>Create private copy</strong> to add a project to the team workspace.</Text>}
+              {status?.active && <Text type="supporting">Active{activeProject ? ` for ${activeProject.title}` : ''} until {date(status.expiresAt)}.
+                {status.lastUsed ? ` Last used ${date(status.lastUsed)}.` : ''} Creating a link revokes the previous one.</Text>}
+            </VStack>}
+          {status?.active && <HStack><Button label="Revoke connector link" variant="ghost" size="sm" icon={<Trash2 size={14} aria-hidden="true" />}
+            onClick={() => void revoke()} isDisabled={!!busy} isLoading={busy === 'revoke'} /></HStack>}
+          {error && <Banner status="error" title={error} collapsible={false} />}
+        </VStack>
       </LayoutContent>} />
   </Dialog>;
 }

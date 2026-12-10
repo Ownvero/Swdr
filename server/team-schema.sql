@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS swdr_team_resets (
 );
 CREATE INDEX IF NOT EXISTS swdr_team_resets_email ON swdr_team_resets (email);
 
--- Personal links for the Claude/ChatGPT connector (digest only); one active link per account.
+-- Personal connector links (digest only). Previous releases issued account-wide links.
 CREATE TABLE IF NOT EXISTS swdr_mcp_tokens (
   digest text PRIMARY KEY,
   email text NOT NULL,
@@ -170,5 +170,12 @@ CREATE TABLE IF NOT EXISTS swdr_mcp_tokens (
   revoked_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS swdr_mcp_tokens_email ON swdr_mcp_tokens (email);
+ALTER TABLE swdr_mcp_tokens ADD COLUMN IF NOT EXISTS project_id text REFERENCES swdr_team_projects (id);
+ALTER TABLE swdr_mcp_tokens ADD COLUMN IF NOT EXISTS episode_ids text[];
+ALTER TABLE swdr_mcp_tokens ADD COLUMN IF NOT EXISTS expires_at timestamptz;
+ALTER TABLE swdr_mcp_tokens ADD COLUMN IF NOT EXISTS auth_method text CHECK (auth_method IN ('password', 'access-key'));
+ALTER TABLE swdr_mcp_tokens ADD COLUMN IF NOT EXISTS auth_version text;
+UPDATE swdr_mcp_tokens SET revoked_at = now() WHERE project_id IS NULL AND revoked_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS swdr_mcp_tokens_active_email ON swdr_mcp_tokens (email) WHERE revoked_at IS NULL;
 
 COMMIT;

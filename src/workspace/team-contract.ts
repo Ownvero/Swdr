@@ -34,6 +34,19 @@ export interface TeamListing {
   role: TeamRole;
 }
 
+export interface TeamConnectorLink {
+  url: string;
+  projectId: string;
+  expiresAt: string;
+}
+
+export type TeamConnectorStatus = { active: false } | {
+  active: true;
+  projectId: string;
+  expiresAt: string;
+  lastUsed?: string;
+};
+
 export interface TeamNote {
   id: string;
   kind: 'comment' | 'suggestion';

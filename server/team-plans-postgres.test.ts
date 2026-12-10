@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
-import { createServer } from 'node:http';
+import { createServer, request as sendHttp } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import test from 'node:test';
 import { Pool } from 'pg';
@@ -9,7 +9,10 @@ import webhook from '../api/stripe-webhook';
 import team from '../api/team';
 import { newDocument, newBlock } from '../src/model';
 import { createProject } from '../src/workspace/project';
+import type { TeamConnectorLink, TeamConnectorStatus, TeamInviteIssued, TeamProject } from '../src/workspace/team-contract';
+import { tokenDigest } from './team-auth';
 import { verifyStripeSignature } from './team-billing';
+import { schemaStatements } from './team-migrate';
 
 const databaseUrl = process.env.SWDR_TEST_DATABASE_URL;
 
@@ -21,6 +24,32 @@ test('Stripe signatures are checked over the raw body with a time window', () =>
   assert.ok(!verifyStripeSignature(body, `t=${t},v1=${v1}`, 'whsec_other'));
   assert.ok(!verifyStripeSignature(`${body} `, `t=${t},v1=${v1}`, 'whsec_test'));
   assert.ok(!verifyStripeSignature(body, `t=${t - 400},v1=${createHmac('sha256', 'whsec_test').update(`${t - 400}.${body}`).digest('hex')}`, 'whsec_test'));
+});
+
+test('connector migration revokes broad links and preserves their history on reapply', { skip: !databaseUrl }, async () => {
+  const schema = `swdr_mcp_${randomBytes(6).toString('hex')}`;
+  const owner = new Pool({ connectionString: databaseUrl, allowExitOnIdle: true });
+  const isolated = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}`, allowExitOnIdle: true });
+  try {
+    await owner.query(`CREATE SCHEMA ${schema}`);
+    await isolated.query(`CREATE TABLE swdr_mcp_tokens (
+      digest text PRIMARY KEY, email text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+      last_used_at timestamptz, revoked_at timestamptz
+    )`);
+    await isolated.query(`INSERT INTO swdr_mcp_tokens (digest, email, last_used_at)
+      VALUES ('old-one', 'writer@plans.test', now()), ('old-two', 'writer@plans.test', NULL)`);
+    await isolated.query(schemaStatements());
+    const cached = await isolated.query('SELECT * FROM swdr_mcp_tokens ORDER BY digest');
+    assert.equal(cached.rowCount, 2);
+    assert.ok(cached.rows.every(row => row.revoked_at instanceof Date && row.project_id === null));
+    assert.ok(cached.rows[0].last_used_at instanceof Date);
+    await isolated.query(schemaStatements());
+    assert.deepEqual((await isolated.query('SELECT * FROM swdr_mcp_tokens ORDER BY digest')).rows, cached.rows);
+  } finally {
+    await isolated.end();
+    await owner.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    await owner.end();
+  }
 });
 
 test('plans, Stripe checkout and webhook, password reset by email and the MCP connector', { skip: !databaseUrl }, async t => {
@@ -78,8 +107,17 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
     return made;
   };
   const first = project('First');
+  first.kind = 'series';
+  first.episodes = [
+    { id: 'connector-pilot', title: 'Pilot', synopsis: '', season: 1, number: 1 },
+    { id: 'connector-finale', title: 'Finale', synopsis: '', season: 1, number: 2 }
+  ];
+  first.documents[0].episodeId = first.episodes[0].id;
+  const finale = newDocument('Finale', 'screenplay', first.episodes[1].id);
+  first.documents.push(finale);
   assert.equal((await call('create', { project: first })).status, 200);
-  const second = await call('create', { project: project('Second') });
+  const secondProject = project('Second');
+  const second = await call('create', { project: secondProject });
   assert.equal(second.status, 402);
   assert.match(second.error!, /SWDR Pro — a one-time £99 lifetime upgrade/);
   assert.equal((await call('connector-create')).status, 402);
@@ -98,28 +136,88 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
   const delivered = await fetch(`${origin}/api/stripe-webhook`, { method: 'POST', headers: { 'stripe-signature': signature }, body: event });
   assert.deepEqual(await delivered.json(), { received: true, outcome: 'upgraded' });
   assert.equal((await call<{ plan: string }>('session')).data?.plan, 'pro');
-  assert.equal((await call('create', { project: project('Second') })).status, 200);
+  assert.equal((await call('create', { project: secondProject })).status, 200);
 
-  // Connector: initialise, list tools, read and write a script, then revoke.
-  const link = await call<{ url: string }>('connector-create');
-  const url = link.data!.url.replace(/^https?:\/\/[^/]+/, origin);
-  const rpc = async (method: string, params: Record<string, unknown> = {}, id: number | undefined = 1) => {
-    const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) });
-    return { status: response.status, body: response.status === 202 ? undefined : await response.json() as { result?: { tools?: Array<{ name: string }>; content?: Array<{ text: string }>; protocolVersion?: string; isError?: boolean } } };
+  // A link gives read-only access to the selected project, even for a writer with access to both projects.
+  assert.equal((await call('connector-create')).status, 400);
+  assert.equal((await call('connector-create', { projectId: 'unavailable-project' })).status, 404);
+  const link = await call<TeamConnectorLink>('connector-create', { projectId: first.id });
+  assert.equal(link.status, 200, link.error);
+  assert.equal(link.data?.projectId, first.id);
+  assert.ok(Date.parse(link.data!.expiresAt) - Date.now() > 29 * 86400_000);
+  const url = link.data!.url;
+  const rpc = async (method: string, params: Record<string, unknown> = {}, id: number | undefined = 1, endpoint = url) => {
+    const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) });
+    return { status: response.status, body: response.status === 202 ? undefined : await response.json() as {
+      result?: { tools?: Array<{ name: string; annotations: { readOnlyHint: boolean } }>; content?: Array<{ text: string }>; protocolVersion?: string; isError?: boolean };
+      error?: { code: number };
+    } };
   };
   assert.equal((await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude', version: '1' } })).body?.result?.protocolVersion, '2025-06-18');
   assert.equal((await rpc('notifications/initialized', {}, undefined)).status, 202);
-  assert.deepEqual((await rpc('tools/list')).body?.result?.tools?.map(tool => tool.name), ['list_projects', 'read_project', 'read_script', 'read_outline', 'add_beat', 'add_to_script']);
-  assert.match((await rpc('tools/call', { name: 'list_projects', arguments: {} })).body!.result!.content![0].text, new RegExp(`First \\(film\\) — id ${first.id}`));
-  const documentId = first.documents[0].id;
-  const added = await rpc('tools/call', { name: 'add_to_script', arguments: { projectId: first.id, documentId, fountain: 'NORA\nKeep the lamp lit.' } });
-  assert.match(added.body!.result!.content![0].text, /Added 2 lines to Pilot/);
-  assert.match((await rpc('tools/call', { name: 'read_script', arguments: { projectId: first.id, documentId, scene: '1' } })).body!.result!.content![0].text, /INT\. FERRY OFFICE - NIGHT[\s\S]*NORA\nKeep the lamp lit\./);
-  assert.equal((await rpc('tools/call', { name: 'read_script', arguments: { projectId: 'someone-elses', documentId } })).body?.result?.isError, true);
-  await call('connector-revoke');
+  const tools = (await rpc('tools/list')).body?.result?.tools;
+  assert.deepEqual(tools?.map(tool => tool.name), ['list_projects', 'read_project', 'read_script', 'read_outline']);
+  assert.ok(tools?.every(tool => tool.annotations.readOnlyHint));
+  assert.match((await rpc('tools/call', { name: 'list_projects', arguments: {} })).body!.result!.content![0].text, new RegExp(`^First \\(series\\) — id ${first.id}, read-only link$`));
+  const status = (await call<TeamConnectorStatus>('connector')).data;
+  assert.ok(status?.active && status.lastUsed && status.projectId === first.id);
+  await db.query("UPDATE swdr_team_users SET plan = 'free' WHERE email = $1", [email]);
   assert.equal((await rpc('tools/list')).status, 404);
+  await db.query("UPDATE swdr_team_users SET plan = 'pro' WHERE email = $1", [email]);
+  const documentId = first.documents[0].id;
+  assert.equal((await rpc('tools/call', { name: 'add_to_script' })).body?.error?.code, -32602);
+  assert.equal((await call<TeamProject>('open', { projectId: first.id })).data?.version, 1);
+  assert.match((await rpc('tools/call', { name: 'read_script', arguments: { projectId: first.id, documentId, scene: '1' } })).body!.result!.content![0].text, /INT\. FERRY OFFICE - NIGHT[\s\S]*Rain\./);
+  assert.equal((await rpc('tools/call', { name: 'read_project', arguments: { projectId: secondProject.id } })).body?.result?.isError, true);
+
+  const tooLarge = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ method: 'ping', id: 1, padding: 'x'.repeat(64_000) }) });
+  assert.equal(tooLarge.status, 413);
+  const chunkedStatus = await new Promise<number | undefined>((resolve, reject) => {
+    const request = sendHttp(url, { method: 'POST', headers: { 'content-type': 'application/json' } }, response => {
+      response.resume();
+      resolve(response.statusCode);
+    });
+    request.on('error', reject);
+    request.write('{"jsonrpc":"2.0","method":"ping","id":1,"padding":"');
+    request.write('x'.repeat(64_000));
+    request.end('"}');
+  });
+  assert.equal(chunkedStatus, 413);
+  await db.query("UPDATE swdr_mcp_tokens SET expires_at = now() - interval '1 second' WHERE digest = $1", [tokenDigest(url.split('/').pop()!)]);
+  assert.equal((await rpc('tools/list')).status, 404);
+  assert.equal((await call<TeamConnectorStatus>('connector')).data?.active, false);
+
+  const generated = await Promise.all([first.id, secondProject.id].map(projectId => call<TeamConnectorLink>('connector-create', { projectId })));
+  assert.deepEqual(generated.map(result => result.status), [200, 200]);
+  const afterReplaceUrls = generated.map(result => result.data!.url);
+  const callStatuses = await Promise.all(afterReplaceUrls.map(endpoint => rpc('tools/list', {}, 1, endpoint)));
+  assert.deepEqual(callStatuses.map(result => result.status).sort(), [200, 404]);
+  await call('connector-revoke');
+  assert.deepEqual((await Promise.all(afterReplaceUrls.map(endpoint => rpc('tools/list', {}, 1, endpoint)))).map(result => result.status), [404, 404]);
+
+  const reviewerEmail = `reviewer-${randomBytes(3).toString('hex')}@plans.test`;
+  const invite = await call<TeamInviteIssued>('invite', { projectId: first.id, email: reviewerEmail, role: 'reviewer', episodeIds: [first.episodes[0].id] });
+  const reviewer = await call('sign-up', { name: 'Reviewer', email: reviewerEmail, password: 'another ferry at midday', invite: invite.data!.token }, '');
+  assert.equal(reviewer.status, 200, reviewer.error);
+  await db.query("UPDATE swdr_team_users SET plan = 'pro' WHERE email = $1", [reviewerEmail]);
+  const reviewerLink = await call<TeamConnectorLink>('connector-create', { projectId: first.id }, reviewer.cookie);
+  assert.equal(reviewerLink.status, 200, reviewerLink.error);
+  const overview = await rpc('tools/call', { name: 'read_project', arguments: { projectId: first.id } }, 1, reviewerLink.data!.url);
+  assert.doesNotMatch(overview.body!.result!.content![0].text, /Finale/);
+  const hidden = await rpc('tools/call', { name: 'read_script', arguments: { projectId: first.id, documentId: finale.id } }, 1, reviewerLink.data!.url);
+  assert.equal(hidden.body?.result?.isError, true);
+  await call('grant', { projectId: first.id, email: reviewerEmail, role: 'reviewer', episodeIds: null });
+  const originalScope = await rpc('tools/call', { name: 'read_project', arguments: { projectId: first.id } }, 1, reviewerLink.data!.url);
+  assert.doesNotMatch(originalScope.body!.result!.content![0].text, /Finale/);
+  await call('grant', { projectId: first.id, email: reviewerEmail, role: null });
+  assert.equal((await rpc('tools/list', {}, 1, reviewerLink.data!.url)).status, 404);
+  const reinvite = await call<TeamInviteIssued>('invite', { projectId: first.id, email: reviewerEmail, role: 'reviewer', episodeIds: null });
+  assert.equal((await call('accept-invite', { token: reinvite.data!.token }, reviewer.cookie)).status, 200);
+  assert.equal((await rpc('tools/list', {}, 1, reviewerLink.data!.url)).status, 404);
 
   // Password reset: an email with a single-use link; no clue for unknown addresses; old sessions end.
+  const linkBeforeReset = await call<TeamConnectorLink>('connector-create', { projectId: first.id });
+  assert.equal(linkBeforeReset.status, 200, linkBeforeReset.error);
   assert.deepEqual((await call('request-reset', { email: 'nobody@plans.test' }, '')).data, { sent: true });
   assert.equal(sent.emails.length, 0);
   assert.deepEqual((await call('request-reset', { email }, '')).data, { sent: true });
@@ -131,6 +229,7 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
   assert.deepEqual(reset.data, { email }, reset.error);
   assert.equal((await call('reset-password', { token, password: 'a new lamp for the pier' }, '')).status, 410);
   assert.equal((await call('session')).status, 401);
+  assert.equal((await rpc('tools/list', {}, 1, linkBeforeReset.data!.url)).status, 404);
   assert.equal((await call('sign-in', { email, password: 'a new lamp for the pier' }, '')).status, 200);
 
   // Without email, the workspace owner's recovery key resets a password.

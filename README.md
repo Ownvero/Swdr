@@ -22,7 +22,7 @@ It works offline in the browser, keeps your projects on your device by default, 
 - **SWDR Pro — £99 once, for life**: unlimited team projects, 150 AI requests a day and the Claude and ChatGPT connector. Payments by Stripe. See [docs/plans.md](docs/plans.md).
 
 ### Claude and ChatGPT connector
-- Add SWDR to Claude or ChatGPT as a connector and work on your scripts from there with your own subscription: list projects, read scenes and outlines, add beats and scenes.
+- Create a read-only link for one cloud team project. Use the connector in supported Claude and ChatGPT workspaces to read permitted scenes and outlines. Links expire after 30 days.
 
 ### Smart, on your device
 - **Project pulse**: the Overview shows words written, today's goal, script health, how much of the shoot is scheduled, the next shoot day, budget spent, videos live and the next publish date. A **Next up** list ranks what needs attention — formatting problems, schedule conflicts, unscheduled scenes, budget overruns, videos publishing soon with problems — with one click to each.
