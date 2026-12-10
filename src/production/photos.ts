@@ -1,5 +1,6 @@
 import { newId } from '../model';
 import type { Asset, Project } from '../model';
+import { issuedCallSheetPhotoIds } from './model';
 
 /** Longest edge of a stored photo, in pixels: enough for avatars and recce thumbnails, small in IndexedDB. */
 export const PHOTO_EDGE = 512;
@@ -47,5 +48,7 @@ export function addAssets(project: Project, assets: Asset[]): Project {
 
 export function removeAssets(project: Project, ids: ReadonlyArray<string | undefined>): Project {
   const gone = new Set(ids.filter(Boolean));
-  return gone.size ? { ...project, assets: project.assets.filter(asset => !gone.has(asset.id)) } : project;
+  if (!gone.size) return project;
+  const retained = issuedCallSheetPhotoIds(project);
+  return { ...project, assets: project.assets.filter(asset => !gone.has(asset.id) || retained.has(asset.id)) };
 }

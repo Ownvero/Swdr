@@ -36,7 +36,7 @@ async function shot(page: Page, name: string, top = true) {
   if (SCREENSHOTS) await page.screenshot({ path: `${SCREENSHOTS}/production-v2-${name}.png`, animations: 'disabled' });
 }
 
-test('builds cast, locations and page counts from an imported film script, then carries cast photos to the call sheet', async ({ page, pageFaults }) => {
+test('builds production from an imported film script and preserves issued call-sheet portraits', async ({ page, pageFaults }) => {
   test.setTimeout(150_000);
   await openHome(page);
   await page.getByRole('button', { name: 'Import script', exact: true }).click();
@@ -117,7 +117,30 @@ test('builds cast, locations and page counts from an imported film script, then 
   const maya = sheet.getByRole('row', { name: /^1 Maya Ana Reyes/ });
   await expect(maya).toBeVisible();
   await expect(maya.locator('img')).toHaveAttribute('src', /^data:image\/jpeg/);
-  await sheet.getByRole('button', { name: 'Close preview', exact: true }).click();
+  const originalPhoto = await maya.locator('img').getAttribute('src');
+  await sheet.getByRole('button', { name: 'Issue call sheet', exact: true }).click();
+  const issued = page.getByRole('dialog', { name: 'Issued call sheet V1' });
+  await expect(issued.getByRole('row', { name: /^1 Maya Ana Reyes/ }).locator('img')).toHaveAttribute('src', originalPhoto!);
+  await issued.getByRole('button', { name: 'Close preview', exact: true }).click();
+
+  await sections.getByRole('link', { name: 'Breakdown', exact: true }).click();
+  await page.getByRole('radio', { name: /^Cast & crew/ }).click();
+  await directory.getByRole('button', { name: 'Open Maya', exact: true }).click();
+  await person.locator('input[type="file"]').setInputFiles({ name: 'maya-new.png', mimeType: 'image/png', buffer: await portrait(page, 300) });
+  const livePhoto = person.getByRole('img', { name: 'Maya' }).locator('img');
+  await expect(livePhoto).not.toHaveAttribute('src', originalPhoto!);
+  const replacementPhoto = await livePhoto.getAttribute('src');
+  await expect(livePhoto).toHaveAttribute('src', /^data:image\/jpeg/);
+  await person.getByRole('button', { name: 'Close preview', exact: true }).click();
+
+  await sections.getByRole('link', { name: 'Call sheets', exact: true }).click();
+  await page.getByRole('button', { name: 'Preview call sheet', exact: true }).click();
+  const nextSheet = page.getByRole('dialog', { name: 'Preview call sheet V2' });
+  await expect(nextSheet.getByRole('row', { name: /^1 Maya Ana Reyes/ }).locator('img')).toHaveAttribute('src', replacementPhoto!);
+  await nextSheet.getByRole('button', { name: 'Close preview', exact: true }).click();
+  await page.getByRole('button', { name: 'Open V1', exact: true }).click();
+  await expect(issued.getByRole('row', { name: /^1 Maya Ana Reyes/ }).locator('img')).toHaveAttribute('src', originalPhoto!);
+  await issued.getByRole('button', { name: 'Close preview', exact: true }).click();
 
   await sections.getByRole('link', { name: 'Budget', exact: true }).click();
   const top = page.getByRole('region', { name: 'Budget top sheet' });

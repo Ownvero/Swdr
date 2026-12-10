@@ -1,3 +1,4 @@
+import { Avatar } from '@astryxdesign/core/Avatar';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
@@ -16,9 +17,9 @@ import { newId } from '../model';
 import { Choice, Dialog, Empty, Glyph, Pane, Paper, SourceButton, displayDate, downloadText } from './components';
 import type { PaneProps } from './components';
 import { acknowledgeTestDelivery, callSheetCsv, dayStrips, eighthsLabel, issueCallSheet, orderedDays, previewCallSheet, recordTestDelivery, scheduleConflicts } from './model';
-import type { CallSheet, ProductionPlan } from './model';
+import type { CallSheet } from './model';
 import type { Project } from '../model';
-import { PersonAvatar } from './media';
+import { assetUrl } from './photos';
 
 export function CallSheets({ project, plan, readOnly, update, onOpenSource }: PaneProps) {
   const days = orderedDays(plan);
@@ -75,7 +76,7 @@ export function CallSheets({ project, plan, readOnly, update, onOpenSource }: Pa
         </Pane>
       </Grid>}
     {show && visible && <Dialog title={currentSheet ? `Issued call sheet V${visible.version}` : `Preview call sheet V${visible.version}`} width={920} onClose={() => setShow(false)} print>
-      <CallSheetDocument sheet={visible} superseded={Boolean(superseded)} issued={Boolean(currentSheet)} project={project} plan={plan} />
+      <CallSheetDocument sheet={visible} superseded={Boolean(superseded)} issued={Boolean(currentSheet)} project={project} />
       <HStack gap={2} align="center" wrap="wrap">
         <SourceButton source={visible.source} onOpenSource={onOpenSource}>Open issued script</SourceButton>
         <Button label="Print call sheet" icon={<Glyph icon={Printer} />} onClick={() => window.print()} />
@@ -109,11 +110,7 @@ type Sheet = CallSheet;
 interface SceneRow extends Record<string, unknown> { id: string; scene: Sheet['scenes'][number] }
 interface PersonRow extends Record<string, unknown> { id: string; person: Sheet['recipients'][number] }
 
-function CallSheetDocument({ sheet, superseded, issued, project, plan }: { sheet: CallSheet; superseded: boolean; issued: boolean; project: Project; plan: ProductionPlan }) {
-  const face = (id: string, name: string) => {
-    const person = plan.people.find(item => item.id === id);
-    return <PersonAvatar project={project} person={{ name, photoAssetId: person?.photoAssetId }} size={32} decorative />;
-  };
+function CallSheetDocument({ sheet, superseded, issued, project }: { sheet: CallSheet; superseded: boolean; issued: boolean; project: Project }) {
   // Sheets issued before cast and crew were recorded separately keep one combined personnel list.
   const legacy = sheet.recipients.every(person => !person.type);
   const cast = legacy ? [] : sheet.recipients.filter(person => person.type === 'Cast');
@@ -125,7 +122,10 @@ function CallSheetDocument({ sheet, superseded, issued, project, plan }: { sheet
     { icon: Hospital, label: 'Nearest hospital', value: sheet.hospital },
     { icon: MapPin, label: 'Parking and basecamp', value: sheet.parking }
   ].filter(detail => detail.value);
-  const named = (id: string, name: string) => <HStack gap={2} align="center">{face(id, name)}<Text>{name}</Text></HStack>;
+  const named = (person: Sheet['recipients'][number]) => <HStack gap={2} align="center">
+    <HStack as="span" align="center" aria-hidden><Avatar src={assetUrl(project, person.photoAssetId)} name={person.name} size={32} tooltip={false} /></HStack>
+    <Text>{person.name}</Text>
+  </HStack>;
   return <Paper>
     <VStack gap={5}>
       <HStack gap={4} justify="between" align="start" wrap="wrap">
@@ -172,7 +172,7 @@ function CallSheetDocument({ sheet, superseded, issued, project, plan }: { sheet
         <Heading level={3}>Cast</Heading>
         <Table<PersonRow> density="compact" idKey="id" data={cast.map(person => ({ id: person.id, person }))} columns={[
           { key: 'castId', header: 'ID', width: pixel(56), renderCell: ({ person }) => person.castId ?? '—' },
-          { key: 'character', header: 'Character', width: proportional(2), renderCell: ({ person }) => named(person.id, person.name) },
+          { key: 'character', header: 'Character', width: proportional(2), renderCell: ({ person }) => named(person) },
           { key: 'artist', header: 'Artist', width: proportional(2), renderCell: ({ person }) => person.role },
           { key: 'call', header: 'Call', width: pixel(80), renderCell: ({ person }) => <Text weight="semibold" hasTabularNumbers>{person.callTime}</Text> }
         ]} />
@@ -180,7 +180,7 @@ function CallSheetDocument({ sheet, superseded, issued, project, plan }: { sheet
       {crew.length > 0 && <VStack gap={2}>
         <Heading level={3}>{legacy ? 'Personnel calls' : 'Crew'}</Heading>
         <Table<PersonRow> density="compact" idKey="id" data={crew.map(person => ({ id: person.id, person }))} columns={[
-          { key: 'name', header: 'Name', width: proportional(2), renderCell: ({ person }) => named(person.id, person.name) },
+          { key: 'name', header: 'Name', width: proportional(2), renderCell: ({ person }) => named(person) },
           { key: 'role', header: 'Role', width: proportional(2), renderCell: ({ person }) => person.role },
           { key: 'call', header: 'Call', width: pixel(80), renderCell: ({ person }) => <Text hasTabularNumbers>{person.callTime}</Text> }
         ]} />

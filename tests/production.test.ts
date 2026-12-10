@@ -1,11 +1,15 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { newBlock, sceneList } from '../src/model';
+import { newBlock, newId, sceneList } from '../src/model';
+import { exportArchive, importArchive } from '../src/interchange/archive';
 import { createProject, resolveSource } from '../src/workspace/project';
+import { assetUsage } from '../src/workspace/media';
 import { seedProduction } from '../src/production/seed';
 import {
-  applyRevision, getProductionPlan, issueScriptSnapshot, previewRevision, scheduleConflicts, sidesFor
+  applyRevision, getProductionPlan, issueCallSheet, issueScriptSnapshot, previewRevision, scheduleConflicts, setProductionPlan, sidesFor
 } from '../src/production/model';
+import { removeAssets } from '../src/production/photos';
+import { onePixelPng } from './support/fixtures';
 
 test('a released production revision preserves reviewed shot and breakdown links and retains omitted sources', () => {
   const original = createProject('The Ferry Record', 'series');
@@ -58,4 +62,37 @@ test('a released production revision preserves reviewed shot and breakdown links
   const sides = sidesFor(updated, planAfter, [harbour.id, terminal.id]);
   assert.equal(sides.length, 1);
   assert(sides[0].blocks.some(block => block.text === 'Jonah brings the updated ferry log.'));
+});
+
+test('a superseded call sheet keeps its portrait asset through replacement and archive restore', () => {
+  const original = createProject('The Ferry Record', 'series');
+  const document = original.documents[0];
+  document.blocks = [
+    newBlock('scene', 'INT. FERRY OFFICE - NIGHT'),
+    newBlock('scene', 'EXT. FERRY TERMINAL - NIGHT'),
+    newBlock('scene', 'EXT. HARBOUR WALL - DAWN')
+  ];
+  const project = seedProduction(original, document.id);
+  const plan = getProductionPlan(project, document.id);
+  assert(plan);
+  const crew = plan.people.find(person => person.type === 'Crew');
+  assert(crew);
+  const originalPhoto = {
+    id: newId(), name: 'old.png', mime: 'image/png', dataUrl: `data:image/png;base64,${onePixelPng}`, addedAt: '2027-01-11T00:00:00Z'
+  };
+  const replacementPhoto = { ...originalPhoto, id: newId(), name: 'new.png' };
+  const photos = (photoAssetId: string) => plan.people.map(person => person.id === crew.id ? { ...person, photoAssetId } : person);
+  const assets = { ...project, assets: [originalPhoto, replacementPhoto] };
+  const dayId = plan.days[1].id;
+  const first = issueCallSheet(assets, { ...plan, people: photos(originalPhoto.id) }, dayId);
+  const current = { ...plan, people: photos(replacementPhoto.id), callSheets: [first] };
+  const second = issueCallSheet(assets, current, dayId);
+  const updated = removeAssets(setProductionPlan(assets, { ...current, callSheets: [first, second] }), [originalPhoto.id]);
+  assert.deepEqual(assetUsage(updated).get(originalPhoto.id), ['Production']);
+
+  const restored = importArchive(exportArchive(updated));
+  assert.deepEqual(restored.assets, [originalPhoto, replacementPhoto]);
+  const sheets = getProductionPlan(restored, document.id)?.callSheets;
+  assert.deepEqual(sheets?.map(sheet => sheet.recipients.find(person => person.id === crew.id)?.photoAssetId), [originalPhoto.id, replacementPhoto.id]);
+  assert.equal(sheets?.[1].supersedesId, sheets?.[0].id);
 });

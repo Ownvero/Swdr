@@ -162,7 +162,16 @@ export interface CallSheet extends SourcedRecord {
   dayNumber?: number;
   dayCount?: number;
   scenes: CallSheetScene[];
-  recipients: Array<{ id: string; name: string; role: string; callTime: string; type?: Person['type']; castId?: number }>;
+  recipients: Array<{
+    id: string;
+    name: string;
+    role: string;
+    callTime: string;
+    type?: Person['type'];
+    castId?: number;
+    /** Immutable project asset selected when the sheet was issued. */
+    photoAssetId?: string;
+  }>;
 }
 
 export interface CallSheetDelivery {
@@ -250,6 +259,18 @@ function productionModule(project: Project): ProductionModule {
 export function getProductionPlan(project: Project, documentId: string): ProductionPlan | undefined {
   const { documents } = productionModule(project);
   return Object.hasOwn(documents, documentId) ? documents[documentId] : undefined;
+}
+
+export function issuedCallSheetPhotoIds(project: Project): Set<string> {
+  const ids = new Set<string>();
+  for (const plan of Object.values(productionModule(project).documents)) {
+    for (const sheet of plan.callSheets ?? []) {
+      for (const recipient of sheet.recipients ?? []) {
+        if (recipient.photoAssetId) ids.add(recipient.photoAssetId);
+      }
+    }
+  }
+  return ids;
 }
 
 export function setProductionPlan(project: Project, plan: ProductionPlan): Project {
@@ -611,6 +632,7 @@ function buildCallSheet(project: Project, plan: ProductionPlan, dayId: string, i
   const previous = plan.callSheets.filter(sheet => sheet.dayId === dayId).sort((a, b) => b.version - a.version)[0];
   const firstByCast = new Map<string, string>();
   const castIds = castNumbers(plan);
+  const photos = new Set(project.assets.filter(asset => asset.mime.startsWith('image/')).map(asset => asset.id));
   const ordered = orderedDays(plan);
   const scenes = strips.map((strip): CallSheetScene => {
     const scene = plan.scenes.find(item => item.id === strip.sceneId)!;
@@ -634,6 +656,7 @@ function buildCallSheet(project: Project, plan: ProductionPlan, dayId: string, i
     dayNumber: ordered.findIndex(item => item.id === day.id) + 1, dayCount: ordered.length, scenes,
     recipients: plan.people.filter(person => person.type === 'Crew' || firstByCast.has(person.id)).map(person => ({
       id: person.id, name: person.name, role: person.role || person.type, type: person.type, castId: castIds.get(person.id),
+      photoAssetId: person.photoAssetId && photos.has(person.photoAssetId) ? person.photoAssetId : undefined,
       callTime: person.type === 'Crew' ? day.callTime : firstByCast.get(person.id)!
     }))
   };

@@ -1,6 +1,19 @@
+import { readFile } from 'node:fs/promises';
+import type { Locator } from '@playwright/test';
 import { choose, expect, loadDemo, test } from './support/browser';
 
+async function downloadCallSheet(sheet: Locator, version: number): Promise<string> {
+  const downloading = sheet.page().waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Download CSV', exact: true }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(new RegExp(`-v${version}\\.csv$`));
+  const file = await download.path();
+  if (!file) throw new Error('The call-sheet download has no local file.');
+  return readFile(file, 'utf8');
+}
+
 test('resolves a cast clash, verifies costs and issues an acknowledged and reissued call sheet', async ({ page, pageFaults }, testInfo) => {
+  test.setTimeout(120_000);
   await loadDemo(page);
   await page.getByRole('button', { name: 'Open project The North Shore' }).click();
   await page.getByRole('button', { name: /^Production From released script/ }).click();
@@ -31,16 +44,29 @@ test('resolves a cast clash, verifies costs and issues an acknowledged and reiss
   await page.getByRole('button', { name: 'Issue call sheet', exact: true }).click();
   const issued = page.getByRole('dialog', { name: 'Issued call sheet V1' });
   await expect(issued).toBeVisible();
+  const firstCsv = await downloadCallSheet(issued, 1);
+  expect(firstCsv).toMatch(/^"09:30","1",/m);
   await issued.getByRole('button', { name: 'Send test', exact: true }).first().click();
   await issued.getByRole('button', { name: 'Acknowledge test', exact: true }).click();
   await expect(issued.getByText('Acknowledged', { exact: true })).toBeVisible();
   await issued.getByRole('button', { name: 'Close preview', exact: true }).click();
+
+  const sections = page.getByRole('navigation', { name: 'Project sections' });
+  await sections.getByRole('link', { name: 'Schedule', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit scheduled scene 1', exact: true }).click();
+  await page.getByLabel(/^Start time/).fill('10:15');
+  await page.getByRole('button', { name: 'Save scheduled scene', exact: true }).click();
+  await sections.getByRole('link', { name: 'Call sheets', exact: true }).click();
+  await choose(page, /^Shoot day/, { index: 1 });
   await page.getByRole('button', { name: 'Preview call sheet', exact: true }).click();
   await page.getByRole('button', { name: 'Reissue call sheet', exact: true }).click();
   const reissue = page.getByRole('dialog', { name: 'Issued call sheet V2' });
   await expect(reissue).toBeVisible();
+  expect(await downloadCallSheet(reissue, 2)).toMatch(/^"10:15","1",/m);
   await reissue.getByRole('button', { name: 'Close preview', exact: true }).click();
   await expect(page.getByText(/Superseded · 1\/1 acknowledged/)).toBeVisible();
+  await page.getByRole('button', { name: 'Open V1', exact: true }).click();
+  expect(await downloadCallSheet(issued, 1)).toBe(firstCsv);
   expect(pageFaults).toEqual([]);
 });
 
