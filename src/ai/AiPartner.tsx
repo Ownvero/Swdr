@@ -139,7 +139,7 @@ function AiDialog({ project, document, onDocumentChange, onStatus, initial, care
     setPending({
       model: selectedModel, mode: requestMode, prompt: ask,
       context: aiContext(project, document, { ...caret, extra: extraContext }),
-      history: question === undefined ? [] : [...history, { role: 'assistant', content: output }].slice(-8)
+      history: question === undefined ? [] : [...history, { role: 'assistant' as const, content: output }].slice(-8)
     });
   }
 
