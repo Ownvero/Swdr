@@ -12,7 +12,7 @@ export async function routeBuiltApp(context: BrowserContext, baseURL?: string): 
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
-    const resource = url.pathname === '/' ? '/index.html' : url.pathname;
+    const resource = url.pathname === '/' ? '/index.html' : url.pathname === '/about' ? '/about.html' : url.pathname;
     const file = resolve(root, `.${resource}`);
     if (!file.startsWith(root + sep)) return route.abort();
     try {

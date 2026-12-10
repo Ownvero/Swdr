@@ -1,0 +1,13 @@
+@layer reset, astryx-base, astryx-theme, swdr;
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
+@import '../themes/swdr/swdr.css';
+
+@layer swdr {
+  body {
+    color-scheme: light dark;
+    background: var(--color-background-body);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-body);
+  }
+}

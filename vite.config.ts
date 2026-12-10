@@ -1,13 +1,32 @@
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
+import { AboutPage } from './src/about/page';
+
+const aboutHtml = fileURLToPath(new URL('./about.html', import.meta.url));
+
+function productOverview(): Plugin {
+  return {
+    name: 'swdr-product-overview',
+    transformIndexHtml(html, { filename }) {
+      return filename === aboutHtml
+        ? html.replace('<!-- swdr-about -->', () => renderToStaticMarkup(createElement(AboutPage)))
+        : html;
+    }
+  };
+}
 
 function offlineShell(): Plugin {
   return {
     name: 'swdr-offline-shell',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const assets = Object.keys(bundle).filter(name => /\.(?:css|js|woff2)$/.test(name)).sort();
+      const assets = Object.keys(bundle)
+        .filter(name => /\.(?:css|js|woff2)$/.test(name) && !name.startsWith('assets/about-'))
+        .sort();
       const version = createHash('sha256').update(assets.join('\n')).digest('hex').slice(0, 16);
       this.emitFile({
         type: 'asset',
@@ -46,10 +65,11 @@ self.addEventListener('fetch', event => {
 }
 
 export default defineConfig({
-  plugins: [offlineShell()],
+  plugins: [productOverview(), offlineShell()],
   build: {
     target: 'es2022',
     rollupOptions: {
+      input: [fileURLToPath(new URL('./index.html', import.meta.url)), aboutHtml],
       // Astryx ships Next.js "use client" directives; Vite has no server components, so they are inert.
       onwarn(warning, warn) {
         if (warning.code === 'MODULE_LEVEL_DIRECTIVE' && /use client/.test(warning.message)) return;
