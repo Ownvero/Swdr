@@ -52,5 +52,10 @@ export function ensureSchema(pool: Pool): Promise<void> {
 
 /** The team database: the dedicated variable first, then the connection a Vercel Postgres integration provides. */
 export function teamDatabaseUrl(env: Record<string, string | undefined> = process.env): string | undefined {
-  return [env.SWDR_TEAM_DATABASE_URL, env.DATABASE_URL, env.POSTGRES_URL].find(value => value?.trim())?.trim();
+  const shared = [env.SWDR_TEAM_DATABASE_URL, env.DATABASE_URL, env.POSTGRES_URL].map(value => value?.trim());
+  if (env.VERCEL_ENV === 'preview') {
+    const isolated = env.SWDR_PREVIEW_DATABASE_URL?.trim();
+    return isolated && !shared.includes(isolated) ? isolated : undefined;
+  }
+  return shared.find(Boolean);
 }

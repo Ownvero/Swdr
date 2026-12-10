@@ -33,8 +33,8 @@ async function freePort(): Promise<number> {
   });
 }
 
-export async function startTestDatabase(): Promise<TestDatabase> {
-  const existing = process.env.SWDR_TEST_DATABASE_URL;
+export async function startTestDatabase({ isolated = false } = {}): Promise<TestDatabase> {
+  const existing = isolated ? undefined : process.env.SWDR_TEST_DATABASE_URL;
   if (existing) return { url: existing, stop: async () => undefined };
   const { default: EmbeddedPostgres } = await import('embedded-postgres');
   const directory = await mkdtemp(join(tmpdir(), 'swdr-pg-'));

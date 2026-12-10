@@ -4,6 +4,8 @@ import test from 'node:test';
 import { Pool } from 'pg';
 import handler from '../api/team';
 import type { TeamResponse, TeamSignedIn } from '../src/workspace/team-contract';
+import { startTestDatabase } from '../tests/support/team-postgres';
+import { getPool } from './team-db';
 import { ensureSchema, schemaStatements, teamDatabaseUrl } from './team-migrate';
 
 const databaseUrl = process.env.SWDR_TEST_DATABASE_URL;
@@ -16,16 +18,25 @@ test('the team database falls back to the Vercel Postgres variables', () => {
   assert.doesNotMatch(schemaStatements(), /^\s*(BEGIN|COMMIT);\s*$/m);
 });
 
-test('a fresh database is migrated on first use, so open sign-up works with only DATABASE_URL set', { skip: !databaseUrl }, async t => {
-  const connection = new URL(databaseUrl!);
-  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(connection.hostname) && /^\/swdr_test_[a-z0-9_]+$/.test(connection.pathname));
-  const database = new Pool({ connectionString: databaseUrl, allowExitOnIdle: true });
-  t.after(async () => { await database.end(); });
-  await database.query('DROP TABLE IF EXISTS swdr_team_login_attempts, swdr_team_invitations, swdr_team_credentials, swdr_team_users, swdr_team_sessions CASCADE');
+test('Vercel previews only receive explicitly isolated database credentials', () => {
+  const inherited = { SWDR_TEAM_DATABASE_URL: 'postgres://primary', DATABASE_URL: 'postgres://other', POSTGRES_URL: 'postgres://fallback' };
+  const preview = { ...inherited, VERCEL_ENV: 'preview' };
+  assert.equal(teamDatabaseUrl(preview), undefined);
+  assert.equal(teamDatabaseUrl({ ...preview, SWDR_PREVIEW_DATABASE_URL: ' postgres://isolated ' }), 'postgres://isolated');
+  assert.equal(teamDatabaseUrl({ ...preview, SWDR_PREVIEW_DATABASE_URL: 'postgres://primary' }), undefined);
+  assert.equal(teamDatabaseUrl({ ...inherited, VERCEL_ENV: 'production', SWDR_PREVIEW_DATABASE_URL: 'postgres://isolated' }), 'postgres://primary');
+});
 
+test('a fresh database is migrated on first use, so open sign-up works with only DATABASE_URL set', { skip: !databaseUrl }, async t => {
   // Concurrent cold starts serialise on the advisory lock instead of racing on CREATE TABLE.
-  const other = new Pool({ connectionString: databaseUrl, allowExitOnIdle: true });
-  t.after(async () => { await other.end(); });
+  const isolated = await startTestDatabase({ isolated: true });
+  const database = new Pool({ connectionString: isolated.url, allowExitOnIdle: true });
+  const other = new Pool({ connectionString: isolated.url, allowExitOnIdle: true });
+  let apiPool: Pool | undefined;
+  t.after(async () => {
+    await Promise.all([database.end(), other.end(), apiPool?.end()]);
+    await isolated.stop();
+  });
   await Promise.all([ensureSchema(database), (async () => {
     const client = await other.connect();
     try {
@@ -38,9 +49,10 @@ test('a fresh database is migrated on first use, so open sign-up works with only
   const tables = await database.query<{ name: string }>("SELECT table_name AS name FROM information_schema.tables WHERE table_name LIKE 'swdr_team_%'");
   assert.ok(tables.rows.map(row => row.name).includes('swdr_team_users'));
 
-  process.env.DATABASE_URL = databaseUrl;
+  process.env.DATABASE_URL = isolated.url;
   process.env.SWDR_TEAM_SIGNUP = 'open';
   delete process.env.SWDR_TEAM_DATABASE_URL;
+  apiPool = getPool();
   t.after(() => { delete process.env.DATABASE_URL; delete process.env.SWDR_TEAM_SIGNUP; });
 
   const server = createServer((request, response) => { void handler(request, response); });

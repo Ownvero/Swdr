@@ -2,6 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "outputDirectory": "dist",
+  "git": {
+    "deploymentEnabled": { "release/swdr-v1.0.0": false }
+  },
   "functions": {
     "api/team.ts": {
       "includeFiles": "server/team-schema.sql",

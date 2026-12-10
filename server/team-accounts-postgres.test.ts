@@ -99,7 +99,7 @@ test('accounts, invitations and membership against PostgreSQL over HTTP', { skip
   let writerInvite: TeamInviteIssued;
 
   await t.test('invite-only bootstrap: the first owner joins through a workspace invitation', async () => {
-    assert.deepEqual((await call<TeamConfig>(undefined, 'config')).data, { signup: 'invite', accessKeys: true });
+    assert.deepEqual((await call<TeamConfig>(undefined, 'config')).data, { signup: 'invite', accessKeys: true, reset: 'none' });
     await signUp('owner', undefined, 403);
     const bootstrap = await createWorkspaceInvitation(database, email('owner'), 'workspace operator');
     const preview = (await call<TeamInvitePreview>(undefined, 'invitation', { token: bootstrap.token })).data;
