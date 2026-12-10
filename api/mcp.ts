@@ -57,11 +57,12 @@ export default async function handler(req: ConnectorRequest, res: ServerResponse
     if (!messages.length || messages.length > MAX_BATCH_MESSAGES) throw new TeamFault(400, 'Invalid connector batch size.');
     const requests = messages.map(message => {
       const { id, method, jsonrpc, params } = asObject(message, 'connector message');
-      if (jsonrpc !== '2.0' || typeof method !== 'string'
-          || (id != null && typeof id !== 'string' && typeof id !== 'number')) {
+      const scalarId = typeof id === 'string' || typeof id === 'number';
+      if (jsonrpc !== '2.0' || typeof method !== 'string' || (id != null && !scalarId)) {
         throw new TeamFault(400, 'Invalid connector message.');
       }
-      return { id, method, params: params === undefined ? undefined : asObject(params, 'connector parameters') };
+      return { id: scalarId ? id : id === null ? null : undefined, method,
+        params: params === undefined ? undefined : asObject(params, 'connector parameters') };
     });
     const pool = getPool();
     await ensureSchema(pool);
