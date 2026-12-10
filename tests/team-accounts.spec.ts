@@ -142,14 +142,27 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     await expect(writerPage.getByRole('button', { name: 'Team & sharing' })).toHaveCount(0);
     const editor = manuscript(writerPage);
     await expect(editor).toHaveAttribute('contenteditable', 'true');
-    await editor.locator('.swdr-el').last().click();
-    await writerPage.keyboard.press('End');
-    await writerPage.keyboard.type(' Wes was here.');
-    await expect(writerPage.getByText('Team synced')).toBeVisible({ timeout: 15_000 });
-    const head = await api<{ project: { documents: Array<{ blocks: Array<{ text: string }> }> } }>(ownerPage, 'open', {
-      projectId: (await api<Array<{ id: string }>>(writerPage, 'list')).body.data?.[0].id
+    const lastLine = editor.locator('.swdr-el').last();
+    const expectedLine = `${await lastLine.textContent()} Wes was here.`;
+    await lastLine.click();
+    await lastLine.evaluate(node => {
+      const range = node.ownerDocument.createRange();
+      range.selectNodeContents(node);
+      range.collapse(false);
+      const selection = node.ownerDocument.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
     });
-    expect(JSON.stringify(head.body.data?.project.documents)).toContain('Wes was here.');
+    await writerPage.keyboard.type(' Wes was here.');
+    await expect(lastLine).toHaveText(expectedLine);
+    const projectId = listed.body.data?.[0].id;
+    await expect.poll(async () => {
+      const head = await api<{ project: { documents: Array<{ title: string; blocks: Array<{ text: string }> }> } }>(
+        ownerPage, 'open', { projectId }
+      );
+      return head.body.data?.project.documents.find(document => document.title === 'Doubt')?.blocks.at(-1)?.text;
+    }, { timeout: 15_000 }).toBe(expectedLine);
+    await expect(writerPage.getByText('Team synced')).toBeVisible({ timeout: 15_000 });
 
     // The owner makes the writer a viewer: the writer's copy turns read-only and the server refuses edits.
     const writerRow = sharing.getByRole('table').first().getByRole('row', { name: new RegExp(writer.email) });

@@ -119,7 +119,7 @@ test('switching episode in a factual series updates the editorial outline', asyn
   expect(pageFaults).toEqual([]);
 });
 
-test('the command palette jumps to sections, episodes and scenes', async ({ page, pageFaults }) => {
+test('the command palette jumps to sections, visible episodes and scenes without revealing future episodes', async ({ page, pageFaults }) => {
   await openNorthShore(page);
   await page.keyboard.press('Control+k');
   const palette = page.getByRole('dialog', { name: 'Command palette' });
@@ -130,14 +130,20 @@ test('the command palette jumps to sections, episodes and scenes', async ({ page
   await expect(page.getByRole('heading', { name: 'Call sheets', level: 1 })).toBeVisible();
 
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.keyboard.type('S1E09');
+  const search = palette.getByRole('combobox', { name: 'Search commands' });
+  await search.fill('S1E09');
+  await expect(palette.getByText('No results', { exact: true })).toBeVisible();
+  await expect(palette.getByRole('option', { name: /Rising Tide/ })).toHaveCount(0);
+  await search.fill('S1E03');
+  await expect(palette.getByRole('option', { name: /S1E03 · The Original/ })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(currentEpisode(page)).toHaveText(/S1E09 · Rising Tide/);
+  await expect(currentEpisode(page)).toHaveText(/S1E03 · The Original/);
   await expect(page.getByRole('heading', { name: 'Release a script for production' })).toBeVisible();
+  await expect(page).toHaveURL(/\/production\/.*tab=call-sheets/);
 
-  await page.keyboard.press('Control+k');
-  await page.keyboard.type('S1E04');
-  await page.keyboard.press('Enter');
+  await currentEpisode(page).click();
+  await page.getByRole('menuitem', { name: /S1E04 · Doubt/ }).click();
+  await expect(currentEpisode(page)).toHaveText(/S1E04 · Doubt/);
   await page.keyboard.press('Control+k');
   await page.keyboard.type('HARBOUR WALL');
   await page.keyboard.press('Enter');

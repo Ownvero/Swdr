@@ -45,7 +45,7 @@ test('follows a relationship through its turns from the web and the dossier to t
   const web = page.getByRole('group', { name: 'Relationship web for the whole cast' });
   await expect(web.locator('[data-story-node]')).toHaveCount(7);
   await expect(web.getByRole('button', { name: /Ines Calder.*Inquiry chair · 2 links/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Nora Vale and Elias Crowe: Trust. Show relationship history' }).click();
+  await web.getByRole('button', { name: /^(?:Nora Vale and Elias Crowe|Elias Crowe and Nora Vale): Trust\. Show relationship history$/ }).click();
   const history = page.getByRole('complementary', { name: 'Relationship history' });
   await expect(history.getByText('Elias withdraws the notebook', { exact: true })).toBeVisible();
   await expect(history.getByText('S1E05 · from Trust', { exact: true })).toBeVisible();

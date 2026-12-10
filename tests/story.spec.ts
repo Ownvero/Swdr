@@ -31,15 +31,16 @@ test('filters a 24-episode series, exports spoiler-safe data and traces a dossie
   expect(spoilerSafe).not.toContain('The last departure');
 
   await page.keyboard.press('Control+k');
-  const search = page.getByRole('combobox', { name: 'Search commands' });
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  const search = palette.getByRole('combobox', { name: 'Search commands' });
   await search.fill('The timetable they sent you is for tomorrow');
-  await expect(page.getByText('No results', { exact: true })).toBeVisible();
+  await expect(palette.getByText('No results', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(page).toHaveURL(/asOf=/);
   await page.keyboard.press('Control+k');
   await search.fill('Elias Crowe');
-  await expect(page.getByText('No results', { exact: true })).toBeVisible();
+  await expect(palette.getByText('No results', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 
   await choose(page, 'As of episode', 'As of S1E04');
