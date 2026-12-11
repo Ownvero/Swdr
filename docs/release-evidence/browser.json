@@ -1,0 +1,70 @@
+{
+  "commit": "670cdfced0a364c83de4786b156dc3e58de77775",
+  "chromium": {
+    "counts": {
+      "chromium": {
+        "expected": 55
+      }
+    },
+    "failures": []
+  },
+  "cross": {
+    "counts": {
+      "firefox": {
+        "expected": 13,
+        "unexpected": 2
+      },
+      "webkit": {
+        "unexpected": 5,
+        "expected": 10
+      }
+    },
+    "failures": [
+      {
+        "case": "the AI partner streams a scene continuation from the chosen model and inserts it into the script",
+        "project": "webkit",
+        "result": "unexpected"
+      },
+      {
+        "case": "reopens a saved screenplay from the production service worker offline",
+        "project": "firefox",
+        "result": "unexpected"
+      },
+      {
+        "case": "reopens a saved screenplay from the production service worker offline",
+        "project": "webkit",
+        "result": "unexpected"
+      },
+      {
+        "case": "keeps the explicit reveal cutoff when searching the same manuscript from another section",
+        "project": "firefox",
+        "result": "unexpected"
+      },
+      {
+        "case": "an owner signs up, shares a series, invites a scoped writer, changes the role and removes access",
+        "project": "webkit",
+        "result": "unexpected"
+      },
+      {
+        "case": "two writers see each other live and both keep their words in the same line",
+        "project": "webkit",
+        "result": "unexpected"
+      },
+      {
+        "case": "team sign-out preserves a pending shared cache and waits for server confirmation",
+        "project": "webkit",
+        "result": "unexpected"
+      }
+    ]
+  },
+  "diagnostics": {
+    "firefoxNativeOffline": "Passed. Uncached network access was rejected and the same scene reopened offline.",
+    "webkitNativeOffline": "Failed. Native offline reload reported an internal navigation error.",
+    "webkitHttpsWithPostgreSQL": {
+      "ai": "Passed",
+      "scopedAccounts": "Passed",
+      "liveCowriting": "Intermittent. Both edits survived on two runs. First run produced one access-control page error. Unchanged rerun passed."
+    },
+    "webkitMockSignout": "Passed when service workers were blocked for the mock-only fixture."
+  }
+}

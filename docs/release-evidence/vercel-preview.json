@@ -1,0 +1,40 @@
+{
+  "deployment": {
+    "id": "dpl_wy3wz42FMCat4UsWiHHC7Se6oVTw",
+    "url": "swdr-v1-rc-preview-jexxtaxmi-kierantrestain-9646s-projects.vercel.app",
+    "target": null,
+    "state": "READY",
+    "sha": "670cdfced0a364c83de4786b156dc3e58de77775",
+    "branch": "release/swdr-v1.0.0",
+    "regions": [
+      "iad1"
+    ],
+    "createdAt": 1796946532173,
+    "readyAt": 1796946568433
+  },
+  "assertions": {
+    "authentication required": true,
+    "app shell returns HTML": true,
+    "team shell protected from indexing": true,
+    "team handler method gate": true,
+    "unconfigured preview database fails closed": true,
+    "team configured response is not cached": true,
+    "connector method gate": true,
+    "Stripe webhook method gate": true,
+    "third-party notices are served": true,
+    "Astryx licence is served": true,
+    "marketing page is served": true,
+    "marketing page has scoped robots header": true
+  },
+  "credentialRevoked": true,
+  "noticeSizes": {
+    "/THIRD_PARTY_NOTICES.md": {
+      "status": 200,
+      "bytes": 9114
+    },
+    "/LICENSES/astryxdesign-core@0.7.16/LICENSE": {
+      "status": 200,
+      "bytes": 1077
+    }
+  }
+}

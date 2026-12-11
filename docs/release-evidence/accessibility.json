@@ -1,0 +1,137 @@
+{
+  "commit": "670cdfced0a364c83de4786b156dc3e58de77775",
+  "engine": "Chromium 156.0.8078.79",
+  "axe": "4.11.1",
+  "standardTags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa"
+  ],
+  "manuscriptRegionProgrammaticFocus": {
+    "light": true,
+    "dark": true
+  },
+  "samples": [
+    {
+      "mode": "light",
+      "view": "writer",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflow": 0,
+      "manualReview": [
+        {
+          "id": "aria-valid-attr-value",
+          "count": 3
+        },
+        {
+          "id": "color-contrast",
+          "count": 4
+        }
+      ],
+      "violations": []
+    },
+    {
+      "mode": "light",
+      "view": "creator",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflow": 0,
+      "manualReview": [
+        {
+          "id": "aria-prohibited-attr",
+          "count": 1
+        },
+        {
+          "id": "color-contrast",
+          "count": 7
+        }
+      ],
+      "violations": []
+    },
+    {
+      "mode": "light",
+      "view": "creator",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "overflow": 0,
+      "manualReview": [
+        {
+          "id": "aria-prohibited-attr",
+          "count": 1
+        },
+        {
+          "id": "color-contrast",
+          "count": 7
+        }
+      ],
+      "violations": []
+    },
+    {
+      "mode": "dark",
+      "view": "writer",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflow": 0,
+      "manualReview": [
+        {
+          "id": "aria-valid-attr-value",
+          "count": 3
+        },
+        {
+          "id": "color-contrast",
+          "count": 4
+        }
+      ],
+      "violations": []
+    },
+    {
+      "mode": "dark",
+      "view": "creator",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflow": 0,
+      "manualReview": [
+        {
+          "id": "aria-prohibited-attr",
+          "count": 1
+        },
+        {
+          "id": "color-contrast",
+          "count": 7
+        }
+      ],
+      "violations": []
+    },
+    {
+      "mode": "dark",
+      "view": "creator",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "overflow": 0,
+      "manualReview": [
+        {
+          "id": "aria-prohibited-attr",
+          "count": 1
+        },
+        {
+          "id": "color-contrast",
+          "count": 5
+        }
+      ],
+      "violations": []
+    }
+  ]
+}
