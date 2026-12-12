@@ -329,7 +329,7 @@
   border: 1px solid var(--swdr-w-line);
   border-radius: 10px;
   overflow: hidden;
-  background: var(--swdr-w-paper);
+  background: var(--swdr-w-chrome);
 }
 .swdr-av-table.swdr-av-with-images { --swdr-av-columns: minmax(138px, 15%) repeat(2, minmax(0, 1fr)) minmax(115px, 15%); }
 .swdr-av-tablehead, .swdr-av-row { display: grid; grid-template-columns: var(--swdr-av-columns); }

@@ -21,7 +21,7 @@ test('night shift fixture separates four speakers, three shared pairs and a late
     ['SIV/TARA=2','SIV/VIN=1','TARA/VIN=1']);
   assert.ok([...scan.newCharacters, ...scan.suggestedLinks].every(item => validSource(project,item.source,true)));
   assert.equal(scan.suggestedLinks.some(item => 'relationship' in item), false);
-  const points: StoryPoint[] = doc.blocks.flatMap((block, index) => {
+  const points: StoryPoint[] = doc.blocks.flatMap(block => {
     if (block.kind !== 'scene') return [];
     const i = headings.findIndex(heading => block.text.includes(heading));
     return [{id:'event-'+i, title:headings[i], source:exactSource(project, doc, block.id), participants:[],

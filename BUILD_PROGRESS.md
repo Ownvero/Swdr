@@ -57,3 +57,9 @@ A role-only downgrade failed in Chromium and Firefox when the manuscript content
 On an independent five-scene film, the scanner recovered four speakers, all three shared pairs and the five correct reveal prefixes. No relationship labels were assigned. A separate fixture checks possession, dates, age, setup links and premature knowledge. A message that somebody suspects a fact does not establish that they know it. The long-draft editing path skips unrelated presentation work on inline transactions, with a fresh-layout equivalence test.
 
 Compared light and dark views and added narrower captures. Fixed the interactive chart semantics and dark project row contrast reported by axe. All 26 repeat scans returned zero violations on the sampled WCAG A and AA rules. Portability checks include separate web and loopback PWA bundles, SHA-256 verification and an isolated installation trial.
+
+## AV review
+
+Manual comparison of the supplemental timed-script screenshots caught white cue text against a fixed white table in dark mode. The new Chromium contrast assertion failed at 1.016 to 1 before the change. The cue table now uses the same theme surface as its time column. Check both themes in all engines and regenerate the packages after this visual fix.
+
+The AV regression test and the existing retiming workflow passed in Chromium, Firefox and WebKit, nine passes in total. Rechecked the screenshot and both appearances with axe. Updated the 188-image comparison archive and verified each image against the originals. The 28 automated accessibility samples and 48 viewport width checks were clear. Removed an unused fixture argument identified by lint.
