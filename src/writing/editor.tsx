@@ -34,6 +34,7 @@ import {
 import { suggest } from './pm/smarttype';
 import { indexProject } from './pm/project-index';
 import { schema } from './pm/schema';
+import { remoteTextUpdate } from './pm/remote';
 
 export interface WritingProps extends WorkspaceViewProps {
   target?: SourceRef;
@@ -421,6 +422,11 @@ export function WritingView(props: WritingProps) {
     emitted.current = document.blocks;
     const anchor = editor.state.selection.from;
     const doc = blocksToDoc(document.blocks);
+    const remote = onPendingDraft && remoteTextUpdate(editor.state, doc);
+    if (remote) {
+      if (remote.docChanged) editor.dispatch(remote);
+      return;
+    }
     let state = EditorState.create({ doc, plugins });
     const selection = Selection.near(state.doc.resolve(Math.min(anchor, state.doc.content.size - 1)));
     state = state.apply(state.tr.setSelection(selection).setMeta('swdr-external', true));
@@ -428,7 +434,7 @@ export function WritingView(props: WritingProps) {
     editor.dispatch(editor.state.tr.setMeta(pagesKey, display.continuous ? DecorationSet.empty : pageDecorations(editor.state.doc, layout.pages))
       .setMeta(commentsKey, commentDecorations(editor.state.doc, document.comments ?? [], activeComment)).setMeta('swdr-external', true).setMeta('addToHistory', false));
     refreshUi(editor.state, editor);
-  }, [document.blocks, plugins, refreshUi, layout.pages]);
+  }, [document.blocks, plugins, refreshUi, layout.pages, onPendingDraft]);
 
   // Comments added, edited, resolved or deleted outside the text (the Comments panel).
   useEffect(() => {

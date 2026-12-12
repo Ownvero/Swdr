@@ -69,3 +69,17 @@ test('only approved, in-scope canon is available to the partner when a draft cha
   assert.doesNotMatch(material.context, /Unapproved/);
   assert.ok(material.evidence.some(item => item.source.blockId === doc.blocks[1].id));
 });
+
+test('current scene excludes a selection extending into an earlier scene even without a scope filter', () => {
+  const project = createProject('Tide', 'film', '');
+  const doc = project.documents[0];
+  doc.blocks = [newBlock('scene', 'EXT. HARBOUR - NIGHT'), newBlock('action', 'A private goodbye.'),
+    newBlock('scene', 'INT. HALL - DAY'), newBlock('action', 'The door opens.')];
+  const selection = 'A private goodbye. INT. HALL - DAY The door opens.';
+  const caret = { blockId: doc.blocks[3].id, selectionAnchorId: doc.blocks[1].id, selection };
+  assert.match(reviewMaterial(project, doc, { ...caret, boundary: 'selection' }).context, /private goodbye/);
+  const current = reviewMaterial(project, doc, { ...caret, boundary: 'scene' });
+  assert.match(current.context, /The door opens/);
+  assert.doesNotMatch(current.context, /private goodbye/);
+  assert.deepEqual(current.evidence.map(item => item.source.blockId), doc.blocks.slice(2).map(block => block.id));
+});

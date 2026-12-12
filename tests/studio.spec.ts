@@ -32,3 +32,33 @@ test('story overview scopes its sources, search and legacy links to the selected
   await expect(page.getByRole('region', {name:'Scene matrix'})).toBeVisible();
   expect(pageFaults).toEqual([]);
 });
+
+test('story threads link marked events to source lines and surface unanswered setups only in draft', async ({ page, pageFaults }) => {
+  await loadDemo(page);
+  await page.getByRole('button', { name: 'Open project The North Shore' }).click();
+  await page.getByRole('link', { name: 'Series Intelligence' }).click();
+  await choose(page, 'Canon or draft', 'Working draft');
+  const tabs = page.locator('[aria-label="Series workspaces"]');
+  await tabs.getByRole('button', {name:'Timeline'}).click();
+  const threads = page.getByRole('region', {name:'Storyline lanes'});
+  await threads.getByRole('button', {name:/Main plot ·/}).first().click();
+  await threads.getByRole('button', {name:'Edit record'}).first().click();
+  const dialog = page.getByRole('dialog', {name:'Edit story record'});
+  await dialog.getByText('Storyline, timing and continuity').click();
+  await dialog.getByRole('textbox', {name:'Storyline'}).fill('The duplicate manifest');
+  await choose(dialog, 'Story beat', 'Setup');
+  await choose(dialog, 'Chronology', 'Flashback');
+  await dialog.getByRole('button', {name:'Save record'}).click();
+  await expect(dialog).toBeHidden();
+  await tabs.getByRole('button', {name:'Storylines'}).click();
+  await choose(threads, 'Timeline scale', 'Scene');
+  await threads.getByRole('button', {name:/The duplicate manifest ·/}).first().click();
+  await expect(threads).toContainText('Setup · Flashback');
+  await expect(threads.getByRole('button', {name:/Line \d+/}).first()).toBeVisible();
+  await tabs.getByRole('button', {name:/^Continuity/}).click();
+  await expect(page.getByText(/No linked payoff in this view/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name:'Arc timeline' })).toBeVisible();
+  await expect(page.getByText(/No linked payoff in this view/)).toHaveCount(0);
+  expect(pageFaults).toEqual([]);
+});

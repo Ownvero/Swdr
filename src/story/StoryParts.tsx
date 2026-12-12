@@ -91,7 +91,7 @@ export const relationshipStyle: Record<RelationshipState, {
 export const knowledgeTokenColor: Record<KnowledgeState, TokenColor> = {
   Confirmed: 'green',
   Unresolved: 'yellow',
-  Believes: 'purple',
+  Believes: 'purple', Suspects: 'yellow', Unaware: 'blue',
   Refuted: 'red'
 };
 
@@ -129,7 +129,7 @@ export interface PointPrefill {
 export const knowledgeDotColor: Record<KnowledgeState, string> = {
   Confirmed: 'var(--color-success)',
   Unresolved: 'var(--color-warning)',
-  Believes: 'var(--color-accent)',
+  Believes: 'var(--color-accent)', Suspects: 'var(--color-warning)', Unaware: 'var(--color-info)',
   Refuted: 'var(--color-error)'
 };
 
@@ -215,7 +215,8 @@ export function PointRows({ rows, project, onOpen, onEdit, empty, showKind = fal
         ? point.participants.map(id => people.find(person => person.id === id)).filter((item): item is Character => Boolean(item))
         : [];
       const names = matched.map(person => person.name);
-      const summary = [names.join(' · '), point.detail].filter(Boolean).join(' — ');
+      const summary = [names.join(' · '), point.detail, [point.storyline, point.marker, point.timing, point.storyDate].filter(Boolean).join(' · '),
+        point.factType && `${point.factType} · ${point.subject} — ${point.value}`].filter(Boolean).join(' — ');
       const tag = stateTag(point, showKind);
       const flag = flags?.get(point.id);
       const hasCanonBadge = Boolean(states?.get(point.id) && states.get(point.id) !== 'approved');

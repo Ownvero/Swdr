@@ -84,13 +84,18 @@ export function useTeamDraft() {
   const [message, setMessage] = useState<string>();
   const cache = useRef<TeamCache | undefined>(undefined);
   const writes = useRef(Promise.resolve());
-  // The editor coalesces a typing burst. Mark it immediately, and drain it
-  // before applying a response that could otherwise replace the live text.
+  // The editor coalesces a burst of typing. Replacing the live document
+  // mid-word can move the caret, even when the server merged both edits.
   const pendingDraft = useRef<(() => void) | undefined>(undefined);
+  const afterTyping = useRef<(() => void) | undefined>(undefined);
   const [typing, setTyping] = useState(false);
   const onPendingDraft = useCallback((flush?: () => void) => {
     pendingDraft.current = flush;
     setTyping(Boolean(flush));
+    if (!flush) {
+      afterTyping.current?.();
+      afterTyping.current = undefined;
+    }
   }, []);
   const busy = useRef(false);
   const signingOut = useRef(false);
@@ -119,9 +124,9 @@ export function useTeamDraft() {
   }, []);
 
   const flush = useCallback(async () => {
-    pendingDraft.current?.();
     const opening = cache.current;
     if (!opening || busy.current || signingOut.current) return;
+    if (pendingDraft.current && opening.draft) return;
     if (!navigator.onLine) {
       setServerStatus('offline');
       return;
@@ -132,7 +137,6 @@ export function useTeamDraft() {
       if (opening.conflict || (!opening.pending && !opening.draft)) {
         const remote = await teamRequest<TeamProject>('open', { projectId: opening.head.project.id });
         if (!mount.current || generation.current !== stamp) return;
-        pendingDraft.current?.();
         const current = cache.current;
         if (!current) return;
         if (!sameAccess(current.head, remote)) {
@@ -148,7 +152,7 @@ export function useTeamDraft() {
           setServerStatus('conflict');
           return;
         }
-        if (current.draft || current.pending) return;
+        if (current.draft || current.pending || pendingDraft.current) return;
         if (current.head.version !== remote.version) void persist({ head: remote, verifiedAt: Date.now() });
         setServerStatus('synced');
         setMessage(undefined);
@@ -169,8 +173,12 @@ export function useTeamDraft() {
         projectId: opening.head.project.id, ...pending,
         expectedRole: opening.head.grant.role, expectedEpisodeIds: opening.head.grant.episodeIds
       });
+      // Only one request can be in flight. If typing resumed during a save,
+      // let the editor submit those words before reconciling its acknowledgement.
+      if (pendingDraft.current && sameAccess(opening.head, updated)) {
+        await new Promise<void>(resolve => { afterTyping.current = resolve; });
+      }
       if (!mount.current || generation.current !== stamp) return;
-      pendingDraft.current?.();
       const current = cache.current;
       if (!current) return;
       const outstanding = current.draft && current.draft !== pending.project;
@@ -192,7 +200,7 @@ export function useTeamDraft() {
       }
     } catch (error) {
       if (!mount.current || generation.current !== stamp) return;
-      pendingDraft.current?.();
+      if (error instanceof TeamRequestError && error.status === 409) pendingDraft.current?.();
       const current = cache.current;
       setMessage(errorMessage(error));
       if (error instanceof TeamRequestError) {

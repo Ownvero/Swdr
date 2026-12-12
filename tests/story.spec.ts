@@ -69,6 +69,9 @@ test('keeps the explicit reveal cutoff when searching the same manuscript from a
   await sections.getByRole('link', { name: 'Write', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
   await expect(page).toHaveURL(/\/write\/.*[?&]asOf=/);
+  await expect(page.getByRole('region', { name: 'Manuscript editor' })).not.toContainText('The timetable they sent you');
+  await expect(page.getByRole('button', { name: 'Show full script' })).toBeVisible();
+  await expect(page.locator('details.export-actions')).toHaveCount(0);
   // Firefox's automation reload can append a new history entry without the app state.
   // Exercise the browser's native reload and verify the actual history was restored.
   const historyBefore = await page.evaluate(() => ({ length: history.length, depth: history.state.swdrDepth }));

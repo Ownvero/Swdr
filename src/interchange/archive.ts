@@ -1,3 +1,4 @@
+import { validateDetails } from '../story/record-review';
 import { validateCharacterAdditions } from '../story/casting';
 import type { Character } from '../story/series-model';
 import { BLOCK_KINDS, DOCUMENT_KINDS, PROJECT_KINDS } from '../model';
@@ -82,6 +83,8 @@ function validateDocument(
   uniqueIds(list(item.beats), beat => {
     string(beat.title, 'beat title');
     string(beat.notes, 'beat notes');
+    if (beat.storyline !== undefined && string(beat.storyline, 'storyline').length > 120) throw new Error('A storyline name exceeds 120 characters.');
+    if (beat.setupBeatId !== undefined) opaqueId(beat.setupBeatId);
     if (beat.sceneId !== undefined) opaqueId(beat.sceneId);
   });
   uniqueIds(list(item.avRows), row => {
@@ -163,6 +166,7 @@ export function importArchive(data: Uint8Array): Project {
     const story = record(modules.story);
     for (const data of [story.draft, ...list(story.canon ?? []).map(entry => record(entry).data)]) {
       if (!data) continue;
+      for (const point of list(record(data).points ?? [])) validateDetails(record(point));
       for (const character of list(record(data).characters ?? [])) {
         validateCharacterAdditions(record(character) as unknown as Character, assets);
       }

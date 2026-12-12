@@ -119,6 +119,8 @@ function verifyDocument(document: JsonRecord, episodeIds: Set<string>): void {
   records(document.beats, 'beats', 24000).forEach(row => {
     textField(row.title, 'beat title', 250, true);
     textField(row.notes, 'beat notes', 40000, true);
+    if (row.storyline !== undefined) textField(row.storyline, 'storyline', 120, true);
+    if (row.setupBeatId !== undefined) idField(row.setupBeatId, 'setup beat ID');
   });
 }
 

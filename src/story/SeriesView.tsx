@@ -38,6 +38,8 @@ import { MajorEventsTimeline } from './MajorEventsTimeline';
 import { RelationshipWeb } from './RelationshipWeb';
 import { StoryOverview } from './StoryOverview';
 import { STORY_TABS } from '../shell/navigation';
+import { StoryLanes, ReviewPrompts } from './StoryLanes';
+import { TIMINGS, MARKERS, FACTS, validateDetails, type RecordDetails } from './record-review';
 import { StoryMap } from './StoryMap';
 import { downloadText, fileStem, sourceDocument, sourceText } from './source';
 import {
@@ -104,6 +106,10 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
   const [relationship, setRelationship] = useState<RelationshipState>(point?.relationship ?? prefill?.relationship ?? 'Trust');
   const [direction, setDirection] = useState<RelationshipDirection>(point?.direction ?? prefill?.direction ?? 'mutual');
   const [bond, setBond] = useState<string>(point?.bond ?? prefill?.bond ?? '');
+  const [details, setDetails] = useState<RecordDetails>({
+    storyline: point?.storyline, timing: point?.timing, marker: point?.marker, storyDate: point?.storyDate,
+    factType: point?.factType, subject: point?.subject, value: point?.value
+  });
   const [factKey, setFactKey] = useState(point?.factKey ?? '');
   const [knowledge, setKnowledge] = useState<KnowledgeState>(point?.knowledge ?? 'Confirmed');
   const [causeId, setCauseId] = useState(point?.causeId ?? '');
@@ -130,7 +136,20 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
       return;
     }
 
+    const fields: RecordDetails = {
+      ...details, storyline: details.storyline?.trim() || undefined, storyDate: details.storyDate?.trim() || undefined,
+      subject: details.factType ? details.subject?.trim() : undefined,
+      value: details.factType ? details.value?.trim() : undefined
+    };
+    try { validateDetails(fields); } catch (error) {
+      setError(error instanceof Error ? error.message : 'Review the story fields.');
+      return;
+    }
+    // A projected record can omit a cause outside the current reveal. Preserve that link on edits.
+    const priorCause = point && !point.causeId ? getStory(project).draft.points.find(item => item.id === point.id)?.causeId : undefined;
     const ok = save({
+      ...point,
+      ...fields,
       id: point?.id ?? newId(),
       kind,
       title: title.trim(),
@@ -143,7 +162,7 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
       bond: kind === 'relationship' ? (bond.trim() || undefined) : undefined,
       knowledge: kind === 'knowledge' ? knowledge : undefined,
       factKey: kind === 'knowledge' ? factKey.trim() : undefined,
-      causeId: kind === 'event' || kind === 'arc' ? causeId || undefined : undefined
+      causeId: kind === 'event' || kind === 'arc' ? causeId || priorCause : undefined
     });
     if (ok) close();
   }
@@ -257,6 +276,30 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
 
       <TextInput label={kind === 'knowledge' ? 'Fact or open question' : 'Title'} value={title} onChange={setTitle} placeholder={kind === 'relationship' ? 'e.g. Nora trusts Elias with the timetable' : undefined} isRequired />
       <TextArea label="Detail" value={detail} onChange={setDetail} rows={2} />
+      <details className="thread-fields">
+        <summary>Storyline, timing and continuity</summary>
+        <Grid columns={{ minWidth: 185, repeat: 'fit' }} gap={3}>
+          <TextInput label="Storyline" value={details.storyline ?? ''} placeholder="e.g. The disappearance"
+            onChange={storyline => setDetails({ ...details, storyline })} />
+          <TextInput label="Story date" placeholder="YYYY-MM-DD or approximate" value={details.storyDate ?? ''}
+            onChange={storyDate => setDetails({ ...details, storyDate })} />
+          <Choice label="Chronology" value={details.timing ?? ''}
+            options={[{ value: '', label: 'In sequence' }, ...TIMINGS.map(label => ({value:label, label}))]}
+            onChange={timing => setDetails({ ...details, timing: (timing || undefined) as RecordDetails['timing'] })} />
+          {(kind === 'event' || kind === 'arc') && <Choice label="Story beat" value={details.marker ?? ''}
+            options={[{ value: '', label: 'Unmarked' }, ...MARKERS.map(label => ({value:label, label}))]}
+            onChange={marker => setDetails({ ...details, marker: (marker || undefined) as RecordDetails['marker'] })} />}
+          <Choice label="Continuity fact" value={details.factType ?? ''}
+            options={[{ value: '', label: 'None' }, ...FACTS.map(label => ({value:label, label}))]}
+            onChange={factType => setDetails({ ...details, factType: (factType || undefined) as RecordDetails['factType'] })} />
+          {details.factType && <>
+            <TextInput label="Subject" placeholder="e.g. Nora" value={details.subject ?? ''}
+              onChange={subject => setDetails({ ...details, subject })} />
+            <TextInput label="Recorded value" value={details.value ?? ''}
+              onChange={value => setDetails({ ...details, value })} />
+          </>}
+        </Grid>
+      </details>
       <SourceFields project={project} scope={data.scope} value={source} onChange={setSource} />
 
       {!isPairKind && characterOptions.length > 0 && <CheckboxList
@@ -1063,7 +1106,8 @@ export function SeriesView({
         />
       </VStack>}
 
-      {view === 'Story map' && (
+      {view === 'Story map' && <VStack gap={5}>
+        <StoryLanes project={project} structure={structure} data={data} order="reveal" draftBeats={!canon} onOpen={onOpenSource} onEdit={setEditPoint} />
         <StoryMap
           project={project}
           structure={structure}
@@ -1075,7 +1119,7 @@ export function SeriesView({
           states={canonLookup}
           onDossier={id => { selectPerson(id); openDossier(id); }}
         />
-      )}
+      </VStack>}
 
       {view === 'Event ledger' && <Pane
         title="Event ledger"
@@ -1086,6 +1130,7 @@ export function SeriesView({
         actions={orderToggle}
         padding={5}
       >
+        <StoryLanes key={order} project={project} structure={structure} data={data} order={order} onOpen={onOpenSource} onEdit={setEditPoint} />
         <Chronology
           project={project}
           structure={structure}
@@ -1233,6 +1278,7 @@ export function SeriesView({
       </Pane>}
 
       {view === 'Arcs and continuity' && <VStack gap={5}>
+        <ReviewPrompts project={project} structure={structure} data={data} onOpen={onOpenSource} onEdit={setEditPoint} />
         <ArcTimeline
           project={project}
           structure={structure}
@@ -1375,10 +1421,12 @@ export function SeriesView({
                           </HStack>
                           {exception && <QuietDotTag dotColor="var(--color-success)" label="Reviewed exception" />}
                         </HStack>
+                        {!exception && <Text color="secondary" type="supporting">Compare the sources and story times. Edit a record or mark an intentional exception.</Text>}
                         <VStack gap={1.5}>
                           {problem.records.map(point => (
                             <HStack key={point.id} gap={2} align="center" justify="between" wrap="wrap">
-                              <Text type="supporting">{sourceText(project, point.source) || point.title}</Text>
+                              <Text type="supporting">{point.value && <strong>{point.value} · </strong>}{sourceText(project, point.source) || point.title}</Text>
+                              {setEditPoint && <Button size="sm" variant="ghost" label="Edit record" onClick={() => setEditPoint(point)} />}
                               <SourceButton project={project} source={point.source} onOpen={onOpenSource} />
                             </HStack>
                           ))}

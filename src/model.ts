@@ -39,6 +39,10 @@ export interface Beat {
   title: string;
   notes: string;
   act?: 1 | 2 | 3;
+  /** A writer-named thread shared across acts. */
+  storyline?: string;
+  /** The beat introducing this payoff or prerequisite in the same document. */
+  setupBeatId?: string;
   sceneId?: string;
   source?: SourceRef;
 }

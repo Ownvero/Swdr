@@ -1,4 +1,7 @@
 import { Button } from '@astryxdesign/core/Button';
+import { VStack } from '@astryxdesign/core/VStack';
+import { Text } from '@astryxdesign/core/Text';
+import { scriptForTools } from './writing/script-insights';
 import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 import { Theme } from '@astryxdesign/core/theme';
 import { LoaderCircle } from 'lucide-react';
@@ -154,7 +157,7 @@ export function App() {
     const opening = project?.documents.find(item => item.id === next.documentId);
     if (project) remember(project, next.view, opening);
     const sameDocument = project?.id === route.projectId && opening?.id === head?.id;
-    go({ ...next, storyScope: next.storyScope ?? (sameDocument ? route.storyScope : undefined), storyAsOf: next.storyAsOf ?? (sameDocument ? route.storyAsOf : undefined) });
+    go({ ...next, storyScope: next.storyScope ?? (sameDocument ? route.storyScope : undefined), storyAsOf: next.storyAsOf ?? (project?.id === route.projectId ? route.storyAsOf : undefined) });
   }, [go, head?.id, projects, remember, route.projectId, route.storyAsOf, route.storyScope]);
 
   function openProject(project: Project, view: Destination = 'project', selected?: DocumentModel) {
@@ -241,7 +244,7 @@ export function App() {
 
   const selectDocument = useCallback((documentId: string) => {
     if (!active || documentId === route.documentId) return;
-    go({ ...route, documentId, revisionId: undefined, sceneId: undefined, blockId: undefined, shotId: undefined, storyScope: undefined, storyAsOf: undefined }, { replace: true });
+    go({ ...route, documentId, revisionId: undefined, sceneId: undefined, blockId: undefined, shotId: undefined, storyScope: undefined }, { replace: true });
   }, [active, go, route]);
 
   const collapsed = writing ? sidebar.writing : sidebar.other;
@@ -402,6 +405,20 @@ export function App() {
   ], [active, collapsed, go, head?.id, mode, setCollapsed]);
 
   const isProjectView = route.view !== 'home' && route.view !== 'team' && route.view !== 'review';
+  const constrained = Boolean(route.storyAsOf || route.storyScope?.season || route.storyScope?.episodeId || route.storyScope?.sceneId);
+  const clearScope = () => go({ ...route, storyAsOf: '', storyScope: undefined }, { replace: true });
+  // Never pass a partial manuscript back to persistence. Keep the source IDs and block IDs intact.
+  const excerpt = useMemo(() => {
+    if (!constrained || !document || !active || route.view !== 'write') return;
+    const selected = scriptForTools(active, document, route.storyAsOf, route.storyScope);
+    return { ...selected, title: 'Selected scenes', revisionLabel: undefined,
+      blocks: selected.blocks.map(block => block.alternate ? { ...block, alternate: undefined } : block) };
+  }, [active, constrained, document, route.storyAsOf, route.storyScope, route.view]);
+  const writer = shared && excerpt ? { ...shared, document: excerpt, readOnly: true,
+    onDocumentChange: () => {}, onProjectChange: () => {} } : shared;
+  const exportTools = shared && (constrained
+    ? <Button label="Show full script" size="sm" onClick={clearScope} />
+    : <ExportActions {...shared} />);
   let page: React.ReactNode;
   if (route.view === 'review') page = <ReviewWorkspace reviewKey={route.reviewKey ?? ''} onHome={goHome} />;
   else if (route.view === 'team') page = <TeamWorkspace localProjects={projects.filter(project => !project.archivedAt)} onHome={goHome}
@@ -416,6 +433,13 @@ export function App() {
     restoreArchived={id => { updateProject(id, project => ({ ...project, archivedAt: undefined })); setMessage('Project restored.'); }}
     openTeam={() => go({ view: 'team' })}
     openRecovery={recovered.length || stranded.length ? () => setShowRecovery(true) : undefined} />;
+  else if (active && constrained && ['project', 'media', 'av', 'creator', 'editorial'].includes(route.view)) {
+    page = <VStack className="swdr-page" id="main-content" hAlign="start" gap={3}>
+      <Text weight="semibold">This workspace includes material outside your story selection.</Text>
+      <Button label="Clear scope and continue" onClick={clearScope} />
+      <Button label="Return to story" variant="ghost" onClick={() => navigate({ ...route, view: 'story', tab: 'overview' })} />
+    </VStack>;
+  }
   else if (route.view === 'project' && active) page = <ProjectView key={active.id} project={active} current={head}
     open={(view, doc, tab) => {
       const opening = doc ?? head ?? active.documents[0];
@@ -427,19 +451,28 @@ export function App() {
   else if (route.view === 'import') page = <ImportView project={active} projects={projects.filter(item => !item.archivedAt)} document={head}
     initialTab={route.tab} onImportDocument={commitIntake} onImportBatch={commitBatchIntake} onRestoreProject={restoreArchive}
     onStatus={setMessage} onCancel={() => active ? openProject(active, 'project', head) : goHome()} />;
-  else if (route.view === 'write' && shared && hasRequestedRevision) page = <div className="script-stage" id="main-content">
-    <WritingView key={shared.document.id} storyScope={route.storyScope} storyAsOf={route.storyAsOf} {...shared} saveLabel={deviceLabels[activeSaveStatus]} target={target} onFocusChange={setFocus}
+  else if (route.view === 'write' && excerpt && !excerpt.blocks.length && hasRequestedRevision) {
+    page = <VStack className="swdr-page" as="section" aria-label="Manuscript editor" id="main-content" hAlign="start" gap={3}>
+      <Text weight="semibold">This script has no lines in the current story selection.</Text>
+      <Button label="Show full script" onClick={clearScope} />
+      <Button label="Return to story" variant="ghost" onClick={() => navigate({ ...route, view: 'story', tab: 'overview' })} />
+    </VStack>;
+  }
+  else if (route.view === 'write' && shared && writer && hasRequestedRevision) page = <div className="script-stage" id="main-content">
+    <WritingView key={shared.document.id + (excerpt ? '-excerpt' : '')} storyScope={route.storyScope} storyAsOf={route.storyAsOf} {...writer} saveLabel={excerpt ? 'Story selection' : deviceLabels[activeSaveStatus]} target={target} onFocusChange={setFocus}
       onOpenOutline={() => navigate({view: 'outline', projectId: shared.project.id, documentId: shared.document.id})}
       onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => navigate({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
-      toolbarEnd={<><AiPartner {...shared} mode="continue" storyAsOf={route.storyAsOf} storyScope={route.storyScope} /><ScriptTools {...shared} storyScope={route.storyScope} storyAsOf={route.storyAsOf} /><ExportActions {...shared} /></>} />
+      toolbarEnd={<><AiPartner {...writer} mode="continue" storyAsOf={route.storyAsOf} storyScope={route.storyScope} /><ScriptTools {...writer} storyScope={route.storyScope} storyAsOf={route.storyAsOf} />{exportTools}</>} />
   </div>;
-  else if (route.view === 'outline' && shared) page = <OutlineView storyAsOf={route.storyAsOf} storyScope={route.storyScope} key={shared.project.id} {...shared} onSelectDocument={selectDocument}
+  else if (route.view === 'outline' && shared) page = <OutlineView
+    onClearStoryScope={() => go({ ...route, storyAsOf: '', storyScope: undefined }, { replace: true })}
+    storyAsOf={route.storyAsOf} storyScope={route.storyScope} key={shared.project.id} {...shared} onSelectDocument={selectDocument}
     onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => navigate({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
     toolbarEnd={<AiPartner {...shared} mode="outline" storyAsOf={route.storyAsOf} storyScope={route.storyScope} />} />;
   else if (route.view === 'av' && shared && hasRequestedRevision) page = <AVView storyAsOf={route.storyAsOf} storyScope={route.storyScope} key={shared.document.id} {...shared} saveLabel={deviceLabels[activeSaveStatus]} target={target}
     onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => navigate({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
-    toolbarEnd={<><AiPartner {...shared} storyAsOf={route.storyAsOf} storyScope={route.storyScope} /><ExportActions {...shared} /></>} />;
-  else if (route.view === 'production' && shared) page = <ProductionView storyAsOf={route.storyAsOf} storyScope={route.storyScope} key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab}
+    toolbarEnd={<><AiPartner {...shared} storyAsOf={route.storyAsOf} storyScope={route.storyScope} />{exportTools}</>} />;
+  else if (route.view === 'production' && shared) page = <ProductionView onClearStoryScope={constrained ? clearScope : undefined} storyAsOf={route.storyAsOf} storyScope={route.storyScope} key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab}
     onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => navigate({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined} />;
   else if (route.view === 'story' && shared) page = <SeriesView key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab} characterId={route.character} onCharacterChange={setCharacter}
     storyScope={route.storyScope} onScopeChange={setStoryScope} storyAsOf={route.storyAsOf} onAsOfChange={setStoryAsOf} />;

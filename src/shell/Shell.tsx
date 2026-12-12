@@ -70,14 +70,14 @@ function sectionLabel(route: Route, project?: Project): string {
   return SECTION_LABELS[route.view];
 }
 
-function episodeMenu(project: Project, document: DocumentModel | undefined, switchEpisode: (id: string) => void): DropdownMenuOption[] {
+function episodeMenu(project: Project, document: DocumentModel | undefined, switchEpisode: (id: string) => void, hideNames: boolean): DropdownMenuOption[] {
   const episodes = orderedEpisodes(project);
   const seasons = [...new Set(episodes.map(item => item.season))];
   return seasons.map(season => ({
     // Titled "S1 episodes" rather than "Season 1": page filters own the "Season" label.
     type: 'section' as const, title: `S${season} episodes`, id: `season-${season}`,
     items: episodes.filter(item => item.season === season).map(item => ({
-      id: item.id, label: `${episodeCode(item)} · ${item.title}`,
+      id: item.id, label: hideNames ? episodeCode(item) : `${episodeCode(item)} · ${item.title}`,
       isDisabled: !documentForEpisode(project, item.id),
       endContent: item.id === document?.episodeId ? 'Current' : undefined,
       onClick: () => switchEpisode(item.id)
@@ -94,7 +94,8 @@ export function Shell(props: ShellProps) {
   const index = episode ? episodes.findIndex(item => item.id === episode.id) : -1;
   const showEpisodes = Boolean(project && episodes.length && route.view !== 'import');
   // Projects without episodes switch between their documents from the same place.
-  const showDocuments = Boolean(project && !episodes.length && project.documents.length > 1 && route.view !== 'import' && route.view !== 'project');
+  const limited = Boolean(route.storyAsOf || route.storyScope?.season || route.storyScope?.episodeId || route.storyScope?.sceneId);
+  const showDocuments = Boolean(!limited && project && !episodes.length && project.documents.length > 1 && route.view !== 'import' && route.view !== 'project');
   const writing = route.view === 'write' || route.view === 'av';
 
   const heading = <span className="shell-brand">
@@ -115,8 +116,8 @@ export function Shell(props: ShellProps) {
         onClick: () => navigate({ view: route.view === 'write' || route.view === 'av' ? (item.kind === 'av' ? 'av' : 'write') : route.view,
           projectId: project.id, documentId: item.id, tab: route.tab })
       }))}>{document?.title ?? 'Choose document'}</BreadcrumbItem>}
-      {showEpisodes && project && <BreadcrumbItem isCurrent menu={episodeMenu(project, document, switchEpisode)}>
-        {episode ? `${episodeCode(episode)} · ${episode.title}` : 'Choose episode'}
+      {showEpisodes && project && <BreadcrumbItem isCurrent menu={episodeMenu(project, document, switchEpisode, limited)}>
+        {episode ? limited ? episodeCode(episode) : `${episodeCode(episode)} · ${episode.title}` : 'Choose episode'}
       </BreadcrumbItem>}
     </Breadcrumbs>
     {showEpisodes && <span className="shell-episode-steps">

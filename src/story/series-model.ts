@@ -1,3 +1,4 @@
+import { validateDetails, type RecordDetails } from './record-review';
 import type { Biography, Casting } from './casting';
 import { audienceCharacter, validateCharacterAdditions } from './casting';
 import { newId } from '../model';
@@ -15,7 +16,7 @@ export const RELATIONSHIP_BONDS = [
 ] as const;
 export type RelationshipBond = (typeof RELATIONSHIP_BONDS)[number];
 export type RelationshipDirection = 'mutual' | 'directed';
-export const KNOWLEDGE = ['Confirmed', 'Unresolved', 'Believes', 'Refuted'] as const;
+export const KNOWLEDGE = ['Confirmed', 'Unresolved', 'Believes', 'Refuted', 'Suspects', 'Unaware'] as const;
 export type KnowledgeState = (typeof KNOWLEDGE)[number];
 export const CHARACTER_STATUSES = ['Active', 'Supporting', 'Departed', 'Archived'] as const;
 export type CharacterStatus = (typeof CHARACTER_STATUSES)[number];
@@ -42,7 +43,7 @@ export interface Character {
   assetIds?: string[];
 }
 
-export interface StoryPoint {
+export interface StoryPoint extends RecordDetails {
   id: string;
   kind: StoryKind;
   title: string;
@@ -139,6 +140,7 @@ export function saveCharacter(project: Project, character: Character): Project {
 }
 
 export function saveStoryPoint(project: Project, point: StoryPoint): Project {
+  validateDetails(point);
   if (!point.title.trim() || !Number.isFinite(point.storyOrder) || !validSource(project, point.source, true)) {
     throw new Error('Enter a title, story order and exact source line.');
   }
@@ -360,12 +362,19 @@ export function continuityConflicts(points: StoryPoint[]): ContinuityConflict[] 
       key = `relationship:${relationshipChannelKey(point)}:${point.storyOrder}`;
     }
     if (key) groups.set(key, [...(groups.get(key) ?? []), point]);
+    if (point.factType && point.subject && point.value && point.timing !== 'Alternative chronology' && point.timing !== 'Uncertain') {
+      const fact = JSON.stringify([point.factType, point.subject.trim().toLowerCase(), point.storyOrder]);
+      const bucket = 'fact:' + fact;
+      groups.set(bucket, [...(groups.get(bucket) ?? []), point]);
+    }
   }
   for (const [key, records] of groups) {
-    const values = records.map(point => point.knowledge ?? point.relationship);
+    const fact = key.startsWith('fact:');
+    const values = records.map(point => fact ? point.value?.trim().toLowerCase() : point.knowledge ?? point.relationship);
     if (new Set(values).size < 2) continue;
     const evidence = records.map((point, i) => `${point.id}=${values[i]}@${point.source.revisionId}`).sort().join('/');
-    problems.push({ id: `${key}:${evidence}`, title: key.startsWith('knowledge:')
+    problems.push({ id: `${key}:${evidence}`, title: fact
+      ? `${records[0].factType} · ${records[0].subject} has conflicting values at the same story time` : key.startsWith('knowledge:')
       ? 'A character both confirms and refutes the same fact' : 'Two relationship states share a story point', records });
   }
   return problems;

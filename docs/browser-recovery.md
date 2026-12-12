@@ -16,6 +16,14 @@ The earlier [release record](release-evidence/browser.json) still records seven 
 - **Invitation clipboard.** Chromium 148 headless denied an active, focused clipboard write while permission was in the prompt state. The previous button gave no feedback. SWDR now selects the link and shows a manual-copy instruction on failure. The [account test](../tests/team-accounts.spec.ts) denies permission, checks focus and selection, permits writing for this test origin, checks the confirmation, then pastes through the native keyboard shortcut without granting clipboard read access.
 - **Navigation during team requests.** A WebKit fault during an interrupted reload pointed to an outgoing save. The recovery test now closes and recreates the tab against the same browser profile. The team tests also avoid navigating twice to the same home page while the session request is in flight. Browser errors still fail these tests.
 
+## Co-writing stress check
+
+A follow-up exposed an additional race under contention. When a poll forced the editor to send a partial word, a server acknowledgement could replace the document and move the caret during typing. The first nine-case sweep passed 7 cases. Firefox and WebKit both failed the simultaneous-edit assertion, with valid HTTP responses containing fragments of the line. The fix keeps normal polling from replacing a pending burst and waits to reconcile an in-flight save until the editor submits those words. Both writers now type long enough to span an 800 ms poll. The three-engine co-writing rerun passed, including offline tab recovery and automatic resynchronisation.
+
+Identical server acknowledgements keep the live ProseMirror state. Single-element text changes map selection and local history through a transaction without recording a collaborator's typing as a local edit. A structural change still needs a full document refresh. [Two deterministic tests](../tests/team-editor.test.ts) exercise the caret, undo, repeated text and structural fallback.
+
+The final isolated repeat with this mapping passed the co-writing scenario in Chromium (26.5 s), Firefox (24.5 s) and WebKit (28.8 s). The WebKit run printed one generic pool connection warning near the end. The browser reported no uncaught errors and both profiles showed the expected full line. These results concern the release baseline plus the recovery changes, with final integrated totals tracked separately.
+
 ## Reproduce
 
 Use Node 22 or newer, OpenSSL with `req -addext`, the pinned browsers and their Linux libraries. The tests generate a one-day certificate in memory, start servers on loopback and create temporary PostgreSQL clusters. Leave `SWDR_TEST_DATABASE_URL` unset. Use a local build for the worker and API tests, including when using an external preview for other tests.

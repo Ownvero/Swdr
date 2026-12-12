@@ -10,7 +10,11 @@ import { element, expect, manuscript, openHome, test } from './support/browser';
 import { makeLongScript, onePixelPng, rasterPdf, sampleScreenplay } from './support/fixtures';
 
 declare global {
-  interface Window { swdrKeyFrameTimings?: number[] }
+  interface Window {
+    swdrKeyFrameTimings?: number[];
+    swdrFirstFrames: number[];
+    swdrNextTasks: number[];
+  }
 }
 
 async function openImport(page: Page) {
@@ -110,10 +114,12 @@ test('restores a project archive, opens its exact issued line and re-exports the
 test.describe(() => {
   test.describe.configure({ retries: 1 });
 
-  test('measures keyboard input to a completed-frame proxy on a 150–200 page draft', async ({ page, pageFaults }, testInfo) => {
-    const { document, pages } = makeLongScript();
-    expect(pages).toBeGreaterThanOrEqual(150);
-    expect(pages).toBeLessThanOrEqual(200);
+  const long = process.env.SWDR_LARGE_SCRIPT === '1';
+  const range = long ? [270, 320] : [150, 200];
+  test('measures keyboard input to a completed-frame proxy on a ' + range.join('–') + ' page draft', async ({ page, pageFaults }, testInfo) => {
+    const { document, pages } = makeLongScript(long ? 280 : 168);
+    expect(pages).toBeGreaterThanOrEqual(range[0]);
+    expect(pages).toBeLessThanOrEqual(range[1]);
     const files = await openImport(page);
     await files.setInputFiles({
       name: 'The Long Feature.fountain', mimeType: 'text/plain', buffer: Buffer.from(exportFountain(document))
@@ -122,13 +128,15 @@ test.describe(() => {
     const status = page.getByText(/^Page 1 of \d+$/);
     await expect(status).toBeVisible();
     const actualPages = Number((await status.textContent())?.split(' of ').at(-1));
-    expect(actualPages).toBeGreaterThanOrEqual(150);
-    expect(actualPages).toBeLessThanOrEqual(200);
+    expect(actualPages).toBeGreaterThanOrEqual(range[0]);
+    expect(actualPages).toBeLessThanOrEqual(range[1]);
     // Sequential trusted keyboard events with two RAFs bound when the current input could be painted. The clock starts
     // at the keydown's timestamp (when the key arrived), not the later input event, so time the editor spends in its
     // own keydown handling is measured too.
     await page.evaluate(() => {
       window.swdrKeyFrameTimings = [];
+      const channel = new MessageChannel();
+      channel.port1.onmessage = event => window.swdrNextTasks.push(performance.now() - event.data);
       let keyArrived: number | undefined;
       globalThis.document.addEventListener('keydown', event => { if (event.isTrusted) keyArrived = event.timeStamp; }, { capture: true });
       globalThis.document.addEventListener('input', event => {
@@ -136,10 +144,17 @@ test.describe(() => {
         const start = keyArrived ?? event.timeStamp;
         keyArrived = undefined;
         const timings = window.swdrKeyFrameTimings;
-        requestAnimationFrame(() => requestAnimationFrame(() => timings?.push(performance.now() - start)));
+        // Report processing and frame scheduling separately. Neither measures a physical display.
+        channel.port2.postMessage(start);
+        requestAnimationFrame(() => {
+          window.swdrFirstFrames.push(performance.now() - start);
+          requestAnimationFrame(() => timings?.push(performance.now() - start));
+        });
       }, { capture: true });
     });
     // Types `count` characters at the end of a fresh action paragraph, one keystroke per painted frame, and returns the samples.
+    const firstFrames: number[][] = [];
+    const nextTasks: number[][] = [];
     const typeInto = async (paragraph: number, count: number) => {
       const action = element(page, 'action').nth(paragraph);
       await action.click();
@@ -152,13 +167,25 @@ test.describe(() => {
         getSelection()!.addRange(range);
       });
       await page.waitForTimeout(50);
-      await page.evaluate(() => { window.swdrKeyFrameTimings = []; });
+      await page.evaluate(() => {
+        window.swdrKeyFrameTimings = [];
+        window.swdrFirstFrames = [];
+        window.swdrNextTasks = [];
+      });
       for (let index = 0; index < count; index++) {
         await page.keyboard.press('x');
         await page.waitForFunction(n => (window.swdrKeyFrameTimings?.length ?? 0) >= n, index + 1);
       }
       expect(await action.textContent()).toMatch(new RegExp(`x{${count}}$`));
-      return page.evaluate(() => window.swdrKeyFrameTimings ?? []);
+      await page.waitForFunction(n => window.swdrNextTasks.length === n, count);
+      const result = await page.evaluate(() => ({
+        firstFrames: window.swdrFirstFrames, nextTasks: window.swdrNextTasks, frames: window.swdrKeyFrameTimings ?? []
+      }));
+      if (paragraph > 0) {
+        firstFrames.push(result.firstFrames);
+        nextTasks.push(result.nextTasks);
+      }
+      return result.frames;
     };
     const percentile95 = (samples: number[]) => {
       const sorted = samples.slice().sort((a, b) => a - b);
@@ -174,7 +201,15 @@ test.describe(() => {
     for (let run = 1; run <= 3; run++) runs.push(await typeInto(run, 64));
     const runP95s = runs.map(percentile95);
     const medianP95 = runP95s.slice().sort((a, b) => a - b)[1];
+    const summary = (samples: number[][]) => ({
+      p95Ms: round(samples.map(percentile95).sort((a,b) => a - b)[1]),
+      runP95Ms: samples.map(percentile95).map(round),
+      samplesMs: samples.map(run => run.map(round))
+    });
     const evidence = {
+      keydownToPostInputMessageTask: summary(nextTasks),
+      keydownToFirstFrame: summary(firstFrames),
+      stretchTargetMs: 16.7,
       metric: 'Trusted keydown to the second animation frame callback after its input event',
       method: 'Warm-up of 16 discarded keystrokes, then 3 runs × 64 sequential keystrokes; assert the median of the per-run p95s',
       pages: actualPages, sampleCount: runs.flat().length, p95Ms: round(medianP95),
@@ -185,7 +220,7 @@ test.describe(() => {
       samplesMs: { warmup: warmup.map(round), runs: runs.map(samples => samples.map(round)) }
     };
     await testInfo.attach('typing-performance', { body: JSON.stringify(evidence, null, 2), contentType: 'application/json' });
-    console.log(JSON.stringify({ ...evidence, samplesMs: undefined }));
+    console.log(JSON.stringify({ ...evidence, samplesMs: undefined, keydownToFirstFrame: evidence.keydownToFirstFrame.p95Ms, keydownToPostInputMessageTask: evidence.keydownToPostInputMessageTask.p95Ms }));
     expect(medianP95, `median of per-run p95s ${evidence.runP95Ms.join(', ')} ms; raw samples are in the typing-performance attachment`).toBeLessThan(50);
     expect(pageFaults).toEqual([]);
   });

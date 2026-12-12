@@ -220,3 +220,24 @@ test('a model that thinks too long without writing is stopped without switching 
   await assert.rejects(streamAi(readAiRequest({ mode: 'outline', model: 'custom:slow-thinker' }),
     () => assert.fail('An unapproved model wrote output'), undefined, env), /took too long to start answering/);
 });
+
+test('truncated or refused streams cannot finish as a reviewable draft', async t => {
+  const endings = ['', 'data: {"error":{"message":"private"}}\n\ndata: [DONE]\n\n',
+    'data: {"choices":[{"finish_reason":"length"}]}\n\ndata: [DONE]\n\n',
+    'data: {"choices":[{"delta":{"refusal":"private"}}]}\n\ndata: [DONE]\n\n',
+    'data: {"choices":[{"finish_reason":"stop"}]}'];
+  const server = createServer((request, response) => {
+    request.resume();
+    response.setHeader('Content-Type', 'text/event-stream');
+    response.end('data: {"choices":[{"delta":{"content":"Partial draft."}}]}\n\n' + endings.shift());
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const env = { SWDR_AI_CUSTOM_BASE_URL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1` };
+  const request = readAiRequest({ mode: 'continue', model: 'custom:house' });
+  const received: string[] = [];
+  const run = () => streamAi(request, text => received.push(text), undefined, env);
+  for (let i = 0; i < 4; i++) await assert.rejects(run(), /incomplete|declined|length limit/);
+  await run();
+  assert.deepEqual(received, Array(5).fill('Partial draft.'));
+});

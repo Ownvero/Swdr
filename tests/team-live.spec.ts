@@ -79,7 +79,8 @@ test('two writers see each other live and both keep their words in the same line
     // Both edit the same line at once: the writer at the end, the owner at the start.
     await line(ownerPage).click();
     await ownerPage.keyboard.press('Home');
-    await Promise.all([ownerPage.keyboard.type('Late at night, '), writerPage.keyboard.type(' The clock ticks.')]);
+    // Span at least one 800 ms collaborator poll while both carets are moving.
+    await Promise.all([ownerPage.keyboard.type('Late at night, ', { delay: 60 }), writerPage.keyboard.type(' The clock ticks.', { delay: 60 })]);
     for (const page of [ownerPage, writerPage]) {
       await expect(line(page)).toContainText(/^Late at night, .*The clock ticks\.$/, { timeout: 20_000 });
     }

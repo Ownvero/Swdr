@@ -17,7 +17,7 @@ import { exactSource } from './story/source';
 import type { StoryScope } from './story/series-model';
 import type { DocumentModel, Project, WorkspaceViewProps } from './model';
 import { castVoices, formatIssues, languageIssues, scriptForTools, scriptReport, tableReadLines, words } from './writing/script-insights';
-import type { ReadOptions } from './writing/script-insights';
+import type { FormatIssue, LanguageIssue, ReadOptions } from './writing/script-insights';
 
 type ToolProps = Pick<WorkspaceViewProps, 'project' | 'document' | 'onOpenSource' | 'onStatus'> & {
   storyAsOf?: string;
@@ -227,8 +227,15 @@ function ReportTab({ report, title }: { report: ReturnType<typeof scriptReport>;
 /* ---------- On-demand review and private bookmarks ---------- */
 
 type PassageProps = { document: DocumentModel; go: (blockId: string) => void };
-type Check = ReturnType<typeof languageIssues>[number]
-  | (ReturnType<typeof formatIssues>[number] & { category: 'Formatting' });
+type Check = LanguageIssue | (FormatIssue & { category: 'Formatting' });
+
+function passageExcerpt(text: string, issue: Check) {
+  if (issue.category === 'Formatting') return text;
+  const start = Math.max(0, issue.from - 36);
+  const end = issue.to + 50;
+  return <>{start > 0 && '…'}{text.slice(start, issue.from)}<strong>{text.slice(issue.from, issue.to)}</strong>
+    {text.slice(issue.to, end)}{end < text.length && '…'}</>;
+}
 
 function ChecksTab({ issues, document, go }: PassageProps & { issues: Check[] }) {
   const [filter, setFilter] = useState('All checks');
@@ -254,11 +261,9 @@ function ChecksTab({ issues, document, go }: PassageProps & { issues: Check[] })
         const line = lines.get(issue.blockId)!;
         const compare = issue.compareBlockId ? lines.get(issue.compareBlockId) : undefined;
         const text = document.blocks[line].text;
-        const start = 'from' in issue ? Math.max(0, issue.from - 36) : 0;
-        const excerpt = (start ? '…' : '') + text.slice(start, start + 95) + (start + 95 < text.length ? '…' : '');
         return <VStack as="li" key={`${issue.blockId}-${index}`} gap={1} style={{ borderBottom: '1px solid var(--color-border)', paddingBottom: 'var(--spacing-2)' }}>
-          <Item label={issue.message} labelLines={3} description={excerpt} descriptionLines={2} density="compact" />
-          <HStack gap={2} align="center" wrap="wrap">
+          <Item label={issue.message} labelLines={3} description={passageExcerpt(text, issue)} descriptionLines={2} density="compact" />
+          <HStack gap={2} align="center" wrap="wrap" style={{ paddingInline: 'var(--spacing-2)' }}>
             <Text type="supporting" style={{ color: issue.severity === 'error' ? 'var(--color-text-error)' : 'var(--color-text-secondary)' }}>{issue.severity === 'error' ? 'Format error' : issue.category}</Text>
             <Button size="sm" variant="secondary" label={`Open line ${line + 1}`} onClick={() => go(issue.blockId)} />
             {compare !== undefined && compare !== line && <Button size="sm" variant="ghost"

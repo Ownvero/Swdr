@@ -303,9 +303,12 @@ async function streamClaude(request: AiRequest, model: string, apiKey: string, w
     if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') write(event.delta.text);
   }
   const final = await stream.finalMessage();
-  if (final.stop_reason === 'refusal') write('\n\nThe AI partner declined this request. Try rephrasing it.');
-  if (final.stop_reason === 'max_tokens') write('\n\n(Stopped at the length limit — ask it to continue.)');
+  if (final.stop_reason === 'refusal') throw new TeamFault(422, 'The AI partner declined this request.');
+  if (final.stop_reason === 'max_tokens') throw new TeamFault(422, 'The response reached the length limit.');
+  if (final.stop_reason !== 'end_turn' && final.stop_reason !== 'stop_sequence') throw incompleteStream();
 }
+
+const incompleteStream = () => new TeamFault(502, 'The model returned an incomplete response.');
 
 /** Any OpenAI-compatible chat endpoint, read as server-sent events. */
 /** Total time the AI partner may spend on one request, under the platform's two-minute limit. */
@@ -370,21 +373,33 @@ async function streamCompatible(request: AiRequest, provider: Provider, model: s
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() ?? '';
-    for (const line of lines) {
-      const data = line.replace(/^data:\s*/, '').trim();
-      if (!line.startsWith('data:') || !data || data === '[DONE]') continue;
-      try {
-        const chunk = JSON.parse(data) as { choices?: Array<{ delta?: { content?: string } }> };
-        const text = chunk.choices?.[0]?.delta?.content;
-        if (text) { started(); write(text); }
-      } catch { /* keep-alive or partial line */ }
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split('\n');
+      if (!done) buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (!data) continue;
+        if (data === '[DONE]') return;
+        let chunk: { error?: unknown; choices?: Array<{ delta?: { content?: string; refusal?: string }; finish_reason?: string }> };
+        try { chunk = JSON.parse(data); } catch { throw incompleteStream(); }
+        if (!chunk || chunk.error) throw incompleteStream();
+        const choice = chunk.choices?.[0];
+        if (choice?.delta?.refusal || choice?.finish_reason === 'content_filter') throw new TeamFault(422, 'The AI partner declined this request.');
+        if (choice?.finish_reason === 'length') throw new TeamFault(422, 'The response reached the length limit.');
+        if (choice?.finish_reason && choice.finish_reason !== 'stop') throw incompleteStream();
+        const text = choice?.delta?.content;
+        if (typeof text === 'string' && text) { started(); write(text); }
+        if (choice?.finish_reason === 'stop') return;
+      }
+      // A clean socket close alone does not prove that the provider completed a manuscript draft.
+      if (done) throw incompleteStream();
     }
+  } finally {
+    await reader.cancel().catch(() => {});
   }
   }
 }

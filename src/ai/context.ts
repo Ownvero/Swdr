@@ -64,6 +64,7 @@ export function reviewMaterial(project: Project, document: DocumentModel | undef
   const episode = project.episodes.find(item => item.id === document?.episodeId);
   const cursor = document?.blocks.findIndex(block => block.id === options.blockId) ?? -1;
   const bounds = document && cursor >= 0 ? sceneBounds(document.blocks, cursor) : undefined;
+  if (boundary === 'scene' && !bounds) return empty();
   const pagesWithoutCursor = boundary === 'pages' && !options.blockId;
   if ((options.blockId && cursor < 0) || (explicitScope && !pagesWithoutCursor &&
     (!document || !explicitScope(exactSource(project, document, options.blockId))))) {
@@ -85,7 +86,9 @@ export function reviewMaterial(project: Project, document: DocumentModel | undef
   const scriptBlocks: Block[] = [];
   if (script && (bounds || !storyProject || episode || pagesWithoutCursor)) {
     let sceneId: string | undefined;
-    for (let i = 0; i < (bounds?.end ?? script.blocks.length); i++) {
+    // Validate selections against the same visible lines, including a drag across a scene break.
+    const start = boundary === 'scene' && bounds ? bounds.start : 0;
+    for (let i = start; i < (bounds?.end ?? script.blocks.length); i++) {
       const block = script.blocks[i];
       if (block.kind === 'scene') sceneId = block.sceneId ?? block.id;
       if (block.kind === 'note') continue;
