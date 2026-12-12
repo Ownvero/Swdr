@@ -8,14 +8,17 @@ It works offline in the browser, keeps your projects on your device by default, 
 
 ---
 
+## Review the studio candidate
+
+[Release report](RELEASE_STATUS.md) · [Visual comparisons](docs/release-evidence/studio/README.md) · [Keyboard guide](SHORTCUT_GUIDE.md) · [Capability register](FEATURE_REGISTER.md) · [Open issues](DEFECT_REGISTER.md)
+
+For private review, use Node 22 or newer and run `npm ci`, `npm run build`, then `npm run package:release`. The output in `.swdr/releases` includes the web ZIP, portable app ZIP and checksums. Extract the portable ZIP, run `node launch.mjs` and open [the local app](http://127.0.0.1:17444/). Keep using the same browser profile and address. Each browser origin stores its own projects. Export your archive before moving a project or changing profiles.
+
 ## Features
 
 ### AI partner
-- **A writing partner that knows your project**: ideas, plot structure, continue a scene in your voice, sharpen dialogue, development notes, loglines and creator hooks — grounded in your outline, characters and the scene you are in, streamed as it writes, and inserted into the script with one click.
-- **Any model**: Claude, plus every model on OpenRouter, Groq, Google Gemini, Mistral and OpenAI, or your own. Free models are marked in the picker.
-- **Free to start**: add one free Gemini or OpenRouter key on the server and every signed-in user can use it with no setup.
-- **Users' own accounts**: Connect OpenRouter in one click, or paste their own Claude, GPT, Gemini, Groq or Mistral key, kept only in their browser.
-- **Your own fine-tuned model**: export your scenes as training data, fine-tune an open model, and connect it. See [docs/ai.md](docs/ai.md).
+
+Choose one of five editorial perspectives and review the exact excerpts before sending a request. Compare proposed lines with the draft and insert only what you want. Hosted options depend on the operator’s configuration. See [connections, privacy and spending](docs/ai.md) for customer keys, compatible endpoints and limits. Local writing and story analysis work without a provider.
 
 ### Plans
 - **Free forever** on your device: every writing, story, production and Creator studio feature, plus one cloud team project and 10 AI requests a day.
@@ -33,7 +36,7 @@ It works offline in the browser, keeps your projects on your device by default, 
 Everything above is calculated in the browser from your own project. Nothing is sent to a server or an AI service.
 
 ### Writing
-- **Script editor**: one continuous document with Final Draft–style Enter/Tab element flow, an element menu (`Ctrl+E`) and shortcuts (`Ctrl+Alt+1…9`).
+- **Script editor** with contextual Enter and Tab, an element menu, and Command or Ctrl with 0–9. Press F2 followed by the number if the host takes the shortcut. [Remap commands and check platform support](SHORTCUT_GUIDE.md).
 - **Auto-format and SmartType**: `INT.`/`EXT.` becomes a scene heading, `(` a parenthetical, `TO:` a transition. Characters, locations, times of day and extensions autocomplete from the script itself.
 - **True pagination**: page numbers, scene numbers, (MORE)/(CONT'D), a title page, Letter or A4, and print/PDF output that matches the screen line for line.
 - **Revisions**: named drafts, stashes and issued scripts, revision colours and asterisks, locked pages, side-by-side draft comparison and restore.
@@ -58,8 +61,8 @@ Everything above is calculated in the browser from your own project. Nothing is 
 - **Repurpose**: cut a short from any YouTube chapter in one click. Plus a mirrored, pace-matched **teleprompter** and **Send to AV script**.
 
 ### Story development
-- **Outline and beat board** by act, with beats linked to scenes.
-- **Series planning**: seasons and episodes, a 24-episode story map, relationship web, character dossiers, arcs and continuity checks.
+- **Outline and beat board** by act, with keyboard and drag reordering, scene links and a separate review before changing manuscript order.
+- **Film and Series Intelligence** has six views. Open Overview, Characters, Relationships, Timeline, Storylines or Continuity. Follow the scene references to check an observation. Switch to Audience to limit the visible evidence by reveal.
 - **Storyboards and shot lists** per scene.
 
 ### Documentary and factual

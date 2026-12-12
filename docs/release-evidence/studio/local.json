@@ -1,0 +1,56 @@
+{
+  "baseline": {
+    "tests": 150,
+    "suites": 0,
+    "pass": 150,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "duration_ms": 30648.41654
+  },
+  "integration": {
+    "tests": 190,
+    "suites": 0,
+    "pass": 190,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "duration_ms": 60683.475743
+  },
+  "supplementalPostgres": {
+    "tests": 10,
+    "suites": 0,
+    "pass": 10,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "duration_ms": 28467.078099
+  },
+  "astryxBuilt": {
+    "pass": 22,
+    "warn": 0,
+    "fail": 0,
+    "info": 11
+  },
+  "astryxSource": {
+    "pass": 22,
+    "warn": 1,
+    "fail": 0,
+    "info": 10
+  },
+  "astryxSourceWarning": "1990 findings including styling 862, components 909 and icons 219",
+  "finalPackageSource": {
+    "tests": 190,
+    "suites": 0,
+    "pass": 190,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "duration_ms": 28352.206181
+  },
+  "packageSource": "6bd8f707603b0d31a0153b16a611707c1c56de21"
+}

@@ -58,3 +58,9 @@ An installed standalone window avoids tab-strip controls on some hosts. In full 
 Physical Mac and Windows checks remain a release requirement. In both a browser and an installed window, try all ten digits and Note with a backwards selection, test non-US layouts and IME composition, and verify undo, save, F2 and remapping. Record any host action that takes precedence. Linux browser automation and simulated event tests cannot establish these outcomes on another host.
 
 The default element map and Return behaviours follow the [official Final Draft keyboard reference](https://kb.finaldraft.com/hc/en-us/articles/27977488282644-What-keyboard-shortcuts-can-I-use-in-Final-Draft). See [the SWDR command registry](src/writing/commands.ts) and [screenplay element definitions](src/writing/pm/elements.ts).
+
+## Installed check on 12 December 2026
+
+The portable ZIP runs on loopback with Node 22 or newer. Extract it and start `node launch.mjs`. Use **Install** in Chrome or Edge where available. Keep the same profile and local address to retain your local workspace.
+
+In a temporary Linux Chromium 156 profile, an automated installation launched a standalone window. All ten Ctrl-number commands retained the selected text and underlying manuscript. Undo, redo, saving and a subsequent offline reload succeeded. [Test receipt](docs/release-evidence/studio/installed.json) · [Window capture](docs/release-evidence/studio/installed.png). This test used Playwright input in a virtual X11 display. Physical keyboard delivery, browser reservations, screen readers and Mac and Windows installations remain unverified.

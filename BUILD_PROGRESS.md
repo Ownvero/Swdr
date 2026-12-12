@@ -63,3 +63,13 @@ Compared light and dark views and added narrower captures. Fixed the interactive
 Manual comparison of the supplemental timed-script screenshots caught white cue text against a fixed white table in dark mode. The new Chromium contrast assertion failed at 1.016 to 1 before the change. The cue table now uses the same theme surface as its time column. Check both themes in all engines and regenerate the packages after this visual fix.
 
 The AV regression test and the existing retiming workflow passed in Chromium, Firefox and WebKit, nine passes in total. Rechecked the screenshot and both appearances with axe. Updated the 188-image comparison archive and verified each image against the originals. The 28 automated accessibility samples and 48 viewport width checks were clear. Removed an unused fixture argument identified by lint.
+
+## Studio review handoff · 12 December
+
+The last application change is [6bd8f70](https://github.com/kierantrestain/Swdr/commit/6bd8f707603b0d31a0153b16a611707c1c56de21). Documentation and evidence follow on the same branch. No production, hosting, subscription, payment, licence or ownership changes were made.
+
+- On `ec3c151`, 191 of 192 functional browser cases passed with three workers. WebKit’s section tour ran into the one-minute timeout at Import. The same case passed twice with one worker on the final CSS build at 25.6 and 23.8 seconds. AV contrast and retiming passed 9/9 on that build. All seven historical failures have a controlled reproduction and a corrected-fixture pass.
+- The local suite passed 190 tests with real disposable PostgreSQL, including a complete repeat on the final package source in 28.35 seconds. Typecheck, lint and build passed. Astryx Doctor on dist passed 22 checks with no warnings. The source review retained 1,990 findings under one warning.
+- At 175 pages the two-frame comparison was 34.4 to 32.2 ms. First-frame p95 increased from 25.4 to 27 ms. At 285 pages the proxy measured 56.3 ms, then 46.2 ms on retry. Both long-script results are recorded. The desired 16.7 ms was missed.
+- Verified the two new install packages against the final asset inventory. Installed the extracted portable archive in a fresh Linux Chromium profile, confirmed standalone mode, all ten automated number commands, selected text, undo, redo, offline reload and removal. No physical Mac or Windows hardware was available. Preserved all 188 original comparison images in the separate visual review download.
+- [Release report](RELEASE_STATUS.md) · [Capability limits](FEATURE_REGISTER.md) · [Defects](DEFECT_REGISTER.md) · [Browser and narrative checks](ACCEPTANCE_MATRIX.md) · [Visual review](docs/release-evidence/studio/README.md) · [Performance](PERFORMANCE_REPORT.md) · [Shortcuts](SHORTCUT_GUIDE.md)

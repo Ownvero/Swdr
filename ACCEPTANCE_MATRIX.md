@@ -1,5 +1,46 @@
 # SWDR acceptance matrix
 
+## Studio candidate · 12 December 2026
+
+The [audited starting point](https://github.com/kierantrestain/Swdr/commit/df41684568cb0081b2b9d9b3220acca30f30188b) and the integration used Linux x64 with four CPU quota and 16 GiB. Node 24.22.3, npm 11.19.1, Playwright 1.60.0 and embedded PostgreSQL 18.6.0-beta.19 used disposable projects, profiles and databases. Results below are local. The previous candidate’s deployed smoke, security scans and paid-service status are historical evidence.
+
+| Gate | Scope and outcome |
+| --- | --- |
+| Recovery | Baseline lock install and **150/150** tests with PostgreSQL. The original Chromium 148 run completed **53/55**. Clipboard permission was denied and the long-script proxy exceeded 50 ms under trace. The account workflow passed on Chromium 156. See [timing controls](PERFORMANCE_REPORT.md). |
+| Seven historical browser failures | Reproduced all seven. Corrected the reload, stopped-server, Secure-cookie and mock-routing fixtures and reran them successfully against unchanged baseline binaries. [Root causes](docs/browser-recovery.md) |
+| Build and local tests | Typecheck, ESLint, production build and **190/190** tests with real PostgreSQL passed with no skips. The complete local suite passed again on the package source in 28.35 seconds. Expanded membership and refused-save coverage also passed the 10-test PostgreSQL group. [Results](docs/release-evidence/studio/local.json) |
+| Functional browsers | **191/192** on `ec3c151`. Chromium 148.0.7778.96 and Firefox 150.0.2 each passed 64/64. WebKit 26.4 passed 63/64. The navigation tour reached its 60-second test limit on the Import step. That WebKit journey passed twice with one worker in 25.6 and 23.8 seconds, using the original timeout. [Individual results](docs/release-evidence/studio/browsers.json) |
+| Final AV change | `6bd8f70` changes one product CSS declaration to restore cue contrast, adds a regression test and removes an unused fixture parameter. Light and dark contrast plus the existing retiming journey passed in all engines, **9/9**. The build used for these checks matches the packaged assets, worker and HTML. The full matrix was run before the CSS correction. |
+| Screenplay | Browser cases cover 0–9, remapping, undo, selection, composition guards, styles, revision and alternate text, offline journal, crash recovery, conflicts and editor controls. [Standalone Linux trial](docs/release-evidence/studio/installed.json) used automated input. Mac and Windows physical keys, browser reservations, assistive input, keyboard layouts and native print remain open. |
+| Story accuracy | [Night shift](tests/story-accuracy.test.ts) found 4/4 speakers, 3/3 shared pairs, 7/7 valid sources, one flashback and 5/5 expected reveal prefixes. No emotional label was assigned. [Mirror Lake](tests/story-records.test.ts) checks possession, chronology, age, causes, knowledge, reviewed exceptions and omission of hidden evidence. These are small synthetic tests. Accuracy on unseen manuscripts remains unmeasured. |
+| Series and production | 24-episode series, multi-act film, stage, documentary, Creator, AV, portraits, casting, timeline, linked beats, stale breakdowns and issued material exercised in code or browser tests. [100-character analysis](docs/network-benchmark.md) is a model benchmark. It excludes screen rendering. |
+| Design | Astryx Doctor 0.7.16 on dist passed 22, warned 0 and failed 0. The additional source scan passed 22 with one warning covering 1,990 items. 28 axe samples reported no matching violations after fixes. 48 width checks returned zero document overflow. [Visual review](docs/release-evidence/studio/README.md). Manual device and screen-reader acceptance remains open. |
+| Persistence and interchange | Native, legacy and encrypted archives, wrong password, damaged file, offline reload and restoration tested. Six external FDX and Fountain inputs retained source bytes. Three FDX metadata losses now warn. [Details](docs/research/studio-workflows.md). Native vendor validation and Unicode PDF are incomplete. |
+| Collaboration and providers | Local HTTPS accounts, scoped writes, revoked permissions, two writers, offline reopening and reconnect passed. The AI provider stream was simulated. Live AI, Stripe, hosted PostgreSQL and delivery require isolated, authorised service tests. |
+| Performance | See [measurements and missed target](PERFORMANCE_REPORT.md). This candidate cannot claim sub-16.7 ms typing on the tested host. |
+| Release | Review packages only. No deployment or commercial approval. [Remaining gates](RELEASE_STATUS.md) |
+
+### Repeat locally
+
+Use an isolated checkout, browser dependencies and OpenSSL. Leave `SWDR_TEST_DATABASE_URL` unset. The [browser recovery guide](docs/browser-recovery.md#reproduce) explains the local runtime libraries. Run performance separately with tracing off.
+
+```sh
+npm ci
+npm run typecheck
+npm run lint
+npm run build
+node --import tsx tests/support/team-postgres.ts node --import tsx --test --test-concurrency=2 tests/*.test.ts server/*.test.ts src/interchange/*.test.ts
+npx playwright install chromium firefox webkit
+SWDR_BROWSER_MATRIX=1 npx playwright test --grep-invert 'completed-frame proxy' --trace off --workers=1
+npx astryx doctor --built dist
+npx astryx doctor --built .
+npm run package:release
+```
+
+The integrated sweep used three workers. Prefer one to reduce contention. The current tree includes two additional contrast tests per engine. A complete new sweep therefore schedules 198 functional cases. Some disposable database workers printed synchronous shutdown notices. An isolated co-writing run also printed a pool warning. No browser errors were ignored and no production database was used.
+
+## Historical rc.1 evidence · 11 December 2026
+
 Release source under test is `670cdfced0a364c83de4786b156dc3e58de77775`. The Linux x64 executor ran Node 24.22.3, npm 11.19.1, embedded PostgreSQL 18.6.0-beta.19 and a two-CPU quota. Browser runs used synthetic demo projects, test accounts and disposable databases.
 
 | Gate | Status and result |
