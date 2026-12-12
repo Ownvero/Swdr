@@ -1,0 +1,38 @@
+# SWDR studio candidate · 12 December 2026
+
+Integration branch `codex/swdr-story-studio-rc` starts at the audited `release/swdr-v1.0.0` commit `df41684568cb0081b2b9d9b3220acca30f30188b`. No production promotion is part of this work.
+
+## Recovery
+
+Checked every remote branch and tag. There were no tags. Main is 35 commits behind. The amazing-bohr, funny-babbage, inspiring-gates, swdr-rea-rebuild and codex/swdr-workspace branches are ancestors. The sole additional patch on beautiful-feynman is already applied (`git cherry`). The six compliance branch commits include licensing proposals reserved for the owner. Its entire LICENSES tree, copying script and third-party notices already match this release. Preserve the one-off plan, private hosting and user data. The repository guidance files stay intact.
+
+Isolated the exact release tree with git archive. Used the locked toolchain on Node 24.22.3 and Linux x64. Plain npm test skipped six database groups. With the disposable embedded PostgreSQL harness all 150 tests passed with no skips. Chromium and cross-engine characterization in progress.
+
+## Improvement register
+
+| Area | Observed at baseline | Acceptance evidence to collect |
+| --- | --- | --- |
+| Writing | Wrapped desktop controls, indirect shortcuts, missing General and Cast List | Command parity, selection, undo, navigation, import and recovery tests |
+| Navigation | 14+ sidebar items compete with the page, project and story headings repeat | Focused primary navigation, episode and recent document access, legacy routes |
+| Visual design | First-run tour competes with resume, uniform status cards, initials in circles | Compare rendered light, dark and narrow tours, verify contrast and focus |
+| Intelligence | Opening graph lacks premise or source-led introduction, filters scattered, derived scenes can escape scope | Six destinations, linked evidence, stricter reveal, synthetic narratives and large casts |
+| Portability | Partial fidelity for document formats, host-reserved keys, offline test failures | Archive and conversion results, offline shell, explicit hardware and vendor gates |
+| Performance | Release double-frame proxy 32.2 ms, no separate foreground processing sample | Preserve existing measurement, record direct foreground timing and larger scripts |
+| Release | Seven failures across two engines, hosted verification and commercial approval outstanding | Reproduce and rerun, package locally with notices, retain external gates |
+
+## Engineering references
+
+Inspected outside the product tree on 12 December. No research code is bundled.
+
+- [Matt Pocock skills, MIT](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering) — public behaviour tests, small checks before broad reruns, recreate browser failures with a controlled input.
+- [Meta Astryx, MIT](https://github.com/meta/astryx/tree/ad659c0a28cda736be9fcc60a38b868f30d75c5e) — inspected Doctor, library and shell guidance, keep Core, theme and CLI pinned together at 0.7.16.
+- [Damir Sokolovsky’s Unslop, CC BY 4.0](https://github.com/heydamir/unslop/tree/896748a3220f50b16070b065941d9abba9e9b4f3/skills/unslop) — review spacing, colour, icons, copy, type, layout, detail, imagery and motion against captures.
+- REA, official workflows and open-source application references are recorded separately in the research log.
+
+## Visual direction
+
+SWDR helps screenwriters develop a story and carry it into production.
+Keep the writing surface quiet and the project library inviting.
+Draw from paper, ink, graphite and the blue of the harbour in the sample script.
+Put illustration in project covers and portraits, leaving controls restrained.
+Use the exact scene or episode reference as the recurring link from an observation to its source.
