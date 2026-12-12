@@ -1,3 +1,4 @@
+import { productionLinks } from './support/browser';
 import { readFileSync } from 'node:fs';
 import { expect, loadDemo, test } from './support/browser';
 
@@ -25,7 +26,9 @@ test('the app runs under the production security headers', async ({ page, contex
   await page.getByRole('button', { name: 'Resume screenplay' }).click();
   await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Project sections' });
-  for (const name of ['Overview', 'Schedule', 'Budget', 'Files & media']) await nav.getByRole('link', { name, exact: true }).click();
+  await nav.getByRole('link', { name: 'Overview', exact: true }).click();
+  await productionLinks(page);
+  for (const name of ['Schedule', 'Budget', 'Files']) await nav.getByRole('link', { name, exact: true }).click();
   await page.getByRole('link', { name: 'Projects' }).first().click();
   await page.getByRole('button', { name: 'Open project Frame by Frame' }).click();
   await nav.getByRole('link', { name: /Creator studio/ }).click();

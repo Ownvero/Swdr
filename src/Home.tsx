@@ -13,13 +13,15 @@ import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } f
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Clapperboard, FileText, FolderOpen, Layers, Mic, Plus, Search, ShieldCheck, Theater, Tv, Video } from 'lucide-react';
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Clapperboard, FileText, FolderOpen, Layers, Mic, Plus, ShieldCheck, Theater, Tv, Video } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { PROJECT_KINDS } from './model';
 import type { DocumentModel, Project, ProjectKind } from './model';
 import { episodeLabel } from './demo';
-import { Welcome, welcomeSeen } from './Welcome';
+import { Welcome } from './Welcome';
+import { Cover } from './Cover';
+import { VStack } from '@astryxdesign/core/VStack';
 import { PlansDialog, PRO_PRICE } from './workspace/plans';
 import { accountApi } from './workspace/account-api';
 import type { SeriesScaffoldOptions } from './workspace/project';
@@ -37,12 +39,12 @@ export const PROJECT_LABELS: Record<ProjectKind, string> = {
 };
 
 const TEMPLATES: Record<ProjectKind, string> = {
-  film: 'A page-accurate screenplay for a feature or short.',
-  series: 'Episodes, outline, screenplay and a connected story bible.',
-  stage: 'A stage manuscript with acts, cues and dialogue.',
-  documentary: 'An episode plan with segments, sources and production outputs.',
-  commercial: 'Timed video and audio for a spot or branded brief.',
-  creator: 'Shorts, Reels, TikTok and YouTube videos: hooks, beats, chapters and a publishing pack.'
+  film: 'Write a feature or short screenplay.',
+  series: 'Plan a season and write episodes.',
+  stage: 'Build a play with acts and cues.',
+  documentary: 'Organise sources and segments.',
+  commercial: 'Pair timed audio and visuals.',
+  creator: 'Script videos, chapters and captions.'
 };
 
 const KIND_ICONS: Record<ProjectKind, typeof FileText> = {
@@ -62,7 +64,6 @@ interface HomeProps {
   loadDemo: () => void;
   restoreArchived: (id: string) => void;
   openTeam: () => void;
-  openPalette?: () => void;
   openRecovery?: () => void;
 }
 
@@ -83,19 +84,6 @@ function formatEdited(date: string): string {
   today.setDate(today.getDate() - 1);
   if (today.toDateString() === updated.toDateString()) return 'Edited yesterday';
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(updated);
-}
-
-function ManuscriptPreview({ document }: { document: DocumentModel }) {
-  const lines = document.kind === 'av' ? document.avRows.slice(0, 3).map(row => row.video) : document.blocks.filter(block => block.text).slice(0, 7);
-  return <div className="home-preview" aria-hidden="true">
-    <div className="home-preview-sheet">
-      <div className="home-preview-page">1.</div>
-      {lines.length ? lines.map((line, index) => typeof line === 'string'
-        ? <p key={index}>{line.split('\n')[0]}</p>
-        : <p key={line.id} className={`preview-${line.kind}`}>{line.text}</p>
-      ) : <p className="preview-scene">{document.title}</p>}
-    </div>
-  </div>;
 }
 
 function NewProjectDialog({ initialKind, onClose, create }: { initialKind: ProjectKind; onClose: () => void; create: HomeProps['create'] }) {
@@ -165,11 +153,11 @@ function NewProjectDialog({ initialKind, onClose, create }: { initialKind: Proje
   </Dialog>;
 }
 
-export function Home({ projects, recent, open, resume, create, importScript, uploadSeries, loadDemo, restoreArchived, openTeam, openPalette, openRecovery }: HomeProps) {
+export function Home({ projects, recent, open, resume, create, importScript, uploadSeries, loadDemo, restoreArchived, openTeam, openRecovery }: HomeProps) {
   const [tab, setTab] = useState<LibraryTab>('recent');
   const [query, setQuery] = useState('');
   const [newKind, setNewKind] = useState<ProjectKind>();
-  const [tour, setTour] = useState(() => !welcomeSeen());
+  const [tour, setTour] = useState(false);
   const [plans, setPlans] = useState(false);
   const live = projects.filter(project => !project.archivedAt);
   const archived = projects.filter(project => project.archivedAt);
@@ -181,9 +169,7 @@ export function Home({ projects, recent, open, resume, create, importScript, upl
   return <div className="swdr-page home-page" id="main-content">
     <header className="page-heading home-heading">
       <div className="page-heading-text">
-        <Text type="supporting" className="page-eyebrow">Writing workspace</Text>
         <Heading level={1}>Projects</Heading>
-        <Text type="supporting" as="p">Open a draft, pick up an episode or start something new.</Text>
       </div>
       <div className="page-actions">
         {openRecovery && <Button label="Recovered drafts" onClick={openRecovery} />}
@@ -196,44 +182,59 @@ export function Home({ projects, recent, open, resume, create, importScript, upl
     {plans && <PlansLoader onClose={() => setPlans(false)} />}
     {newKind && <NewProjectDialog initialKind={newKind} onClose={() => setNewKind(undefined)} create={create} />}
 
-    {recent && <section className="continue-panel" aria-labelledby="continue-title">
-      <div className="continue-main">
-        <Text type="label" className="continue-label">Continue writing</Text>
-        <h2 id="continue-title">{recent.project.title}</h2>
-        <p className="continue-subtitle">{episodeLabel(recentEpisode) || recent.document.title}
-          <span aria-hidden="true"> · </span>{PROJECT_LABELS[recent.project.kind]}<span aria-hidden="true"> · </span>{formatEdited(recent.project.updatedAt)}</p>
-        <div className="page-actions">
-          <Button variant="primary" label={`Resume ${recent.document.kind === 'av' ? 'AV script' : recent.document.kind}`} onClick={() => resume(recent.project, recent.document)} />
-          <Button label="Open project" onClick={() => open(recent.project)} endContent={<ArrowRight size={15} aria-hidden="true" />} />
-        </div>
-        {openPalette && <button type="button" className="continue-hint" onClick={openPalette}>
-          <Search size={14} aria-hidden="true" /> Jump anywhere with <Kbd keys="mod+k" />
-        </button>}
-      </div>
-      <ManuscriptPreview document={recent.document} />
-    </section>}
+    <section className="project-jacket" aria-labelledby="continue-title">
+      <Cover kind={recent?.project.kind} seed={recent?.project.title} />
+      <VStack gap={3} hAlign="start" className="jacket-copy">
+        <HStack align="center" gap={2}>
+          <Clapperboard size={16} aria-hidden="true" />{recent ? 'Continue writing' : 'Sample series · 2 seasons'}
+        </HStack>
+        <h2 id="continue-title">{recent?.project.title ?? 'The North Shore'}</h2>
+        <p>{recent ? [episodeLabel(recentEpisode) || recent.document.title, PROJECT_LABELS[recent.project.kind], formatEdited(recent.project.updatedAt)].join(' · ')
+          : 'A ferry ticket. Two timetables. Follow the trail from the first scene to the final reveal.'}</p>
+        <HStack gap={2} wrap="wrap">
+          {recent ? <>
+            <Button label={`Resume ${recent.document.kind === 'av' ? 'AV script' : recent.document.kind}`} onClick={() => resume(recent.project, recent.document)} endContent={<ArrowRight size={16} />} />
+            <Button label="Open project" onClick={() => open(recent.project)} />
+          </> : <>
+            <Button label="Load demo projects" icon={<BookOpen size={16} />} onClick={loadDemo} />
+            {!tour && <Button label="Take the tour" onClick={() => setTour(true)} />}
+          </>}
+        </HStack>
+      </VStack>
+    </section>
 
     <section className="library" aria-labelledby="library-heading">
       <div className="section-heading">
-        <h2 id="library-heading">Project library</h2>
+        <h2 id="library-heading">{live.length || tab === 'archive' ? 'Project library' : 'Start a new project'}</h2>
+        {(live.length > 0 || archived.length > 0) && <>
         <SegmentedControl label="Filter project library" value={tab} onChange={value => { setTab(value as LibraryTab); setQuery(''); }} size="sm">
           <SegmentedControlItem value="recent" label="Recent" />
           <SegmentedControlItem value="all" label="All projects" />
           <SegmentedControlItem value="templates" label="Templates" />
           {archived.length > 0 && <SegmentedControlItem value="archive" label="Archive" />}
         </SegmentedControl>
+        </>}
       </div>
       {tab === 'all' && live.length > 0 && <div className="library-search">
         <TextInput label="Search projects" isLabelHidden value={query} onChange={setQuery} placeholder="Search projects" type="search" />
       </div>}
-      {tab === 'templates' ? <div className="workspace-grid">
+      {(tab === 'templates' || (tab !== 'archive' && !live.length)) ? <section className="start-formats">
         {PROJECT_KINDS.map(kind => {
           const Icon = KIND_ICONS[kind];
-          return <button type="button" className="workspace-card" key={kind} onClick={() => setNewKind(kind)}>
-            <Icon size={20} aria-hidden="true" /><strong>{PROJECT_LABELS[kind]}</strong><span>{TEMPLATES[kind]}</span>
+          return <button type="button" className="format-link" key={kind} onClick={() => setNewKind(kind)}>
+            <Icon size={23} strokeWidth={1.6} aria-hidden="true" />
+            <VStack gap={1} hAlign="start"><strong>{PROJECT_LABELS[kind]}</strong><Text type="supporting" color="secondary">{TEMPLATES[kind]}</Text></VStack>
+            <ArrowUpRight size={16} aria-hidden="true" />
           </button>;
         })}
-      </div> : visible.length ? <div className="table-frame">
+      </section> : tab === 'recent' ? <section className="project-shelf">
+        {visible.map(project => <button key={project.id} type="button" className="project-book" aria-label={`Open project ${project.title}`} onClick={() => open(project)}>
+          <Cover kind={project.kind} seed={project.title} small />
+          <strong>{project.title}</strong>
+          <Text type="supporting" color="secondary">{PROJECT_LABELS[project.kind]} · {projectDetail(project)}</Text>
+          <Text type="supporting" color="secondary">{formatEdited(project.updatedAt)}</Text>
+        </button>)}
+      </section> : visible.length ? <div className="table-frame">
         <Table density="balanced" hasHover verticalAlign="middle">
           <TableHeader>
             <TableRow>
@@ -274,7 +275,8 @@ export function Home({ projects, recent, open, resume, create, importScript, upl
     <footer className="home-footer">
       <span><ShieldCheck size={16} aria-hidden="true" /> Projects are saved on this device. <BookOpen size={15} aria-hidden="true" /> Press <Kbd keys="?" /> for shortcuts.</span>
       <span className="home-footer-links">
-        {!tour && <Button variant="ghost" label="Take the tour" onClick={() => setTour(true)} />}
+        {recent && !tour && <Button variant="ghost" label="Take the tour" onClick={() => setTour(true)} />}
+        {live.length > 0 && !projects.some(item => item.title === 'The North Shore') && <Button variant="ghost" label="Load demo projects" onClick={loadDemo} />}
         <Button variant="ghost" label={`Plans · Pro ${PRO_PRICE} for life`} onClick={() => setPlans(true)} />
         <Button variant="ghost" label="Private team workspace" onClick={openTeam} endContent={<ArrowUpRight size={15} aria-hidden="true" />} />
       </span>

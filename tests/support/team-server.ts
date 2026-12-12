@@ -6,9 +6,10 @@
  *   node --import tsx tests/support/team-server.ts            # embedded PostgreSQL, port 4180
  *   SWDR_TEAM_SIGNUP=open PORT=4181 node --import tsx tests/support/team-server.ts
  */
+import { execFileSync } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import type { Server } from 'node:http';
+import { createServer as createSecureServer } from 'node:https';
 import { extname, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Pool } from 'pg';
@@ -30,18 +31,29 @@ export interface TeamServer {
   stop: () => Promise<void>;
 }
 
-export async function startTeamServer(options: { port?: number; signup?: 'open' | 'invite' } = {}): Promise<TeamServer> {
+// Browsers disagree on whether Secure cookies can be sent over an HTTP loopback origin.
+// Keep production cookies intact and use a fresh, in-memory certificate for each HTTPS test.
+function createLoopbackServer() {
+  const pem = execFileSync('openssl', [
+    'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '1',
+    '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', '-', '-out', '-'
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  return createSecureServer({ key: pem, cert: pem });
+}
+
+export async function startTeamServer(options: { port?: number; signup?: 'open' | 'invite'; tls?: boolean } = {}): Promise<TeamServer> {
   const dist = resolve(root, 'dist');
   await stat(resolve(dist, 'index.html')).catch(() => {
     throw new Error('Run `npm run build` before starting the team test server.');
   });
+  const server = options.tls ? createLoopbackServer() : createServer();
   const db = await startTestDatabase();
   const database = new Pool({ connectionString: db.url, max: 2 });
   await database.query(await readFile(resolve(root, 'server/team-schema.sql'), 'utf8'));
   process.env.SWDR_TEAM_DATABASE_URL = db.url;
   if (options.signup) process.env.SWDR_TEAM_SIGNUP = options.signup;
 
-  const server: Server = createServer((request, response) => {
+  server.on('request', (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     if (url.pathname === '/api/team') {
       void handler(request, response);
@@ -74,7 +86,7 @@ export async function startTeamServer(options: { port?: number; signup?: 'open' 
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : 0;
   return {
-    origin: `http://127.0.0.1:${port}`,
+    origin: `${options.tls ? 'https' : 'http'}://127.0.0.1:${port}`,
     databaseUrl: db.url,
     database,
     stop: async () => {

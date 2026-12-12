@@ -6,7 +6,7 @@ import { IconButton } from '@astryxdesign/core/IconButton';
 import { Kbd } from '@astryxdesign/core/Kbd';
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
 import { TopNav } from '@astryxdesign/core/TopNav';
-import { ArrowLeft, ChevronLeft, ChevronRight, Home as HomeIcon, Keyboard, LogIn, Moon, Search, Share2, Sun, UserRound } from 'lucide-react';
+import { ArrowLeft, Clapperboard, History, ChevronLeft, ChevronRight, Home as HomeIcon, Keyboard, LogIn, Moon, Search, Share2, Sun, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { accountApi } from '../workspace/account-api';
@@ -30,6 +30,7 @@ export interface ShellProps {
   onShortcuts: () => void;
   switchEpisode: (episodeId: string) => void;
   stepEpisode: (step: -1 | 1) => void;
+  recentIds: string[];
   sidebarCollapsed: boolean;
   onSidebarCollapsedChange: (collapsed: boolean) => void;
   mode: ColorMode;
@@ -97,7 +98,7 @@ export function Shell(props: ShellProps) {
   const writing = route.view === 'write' || route.view === 'av';
 
   const heading = <span className="shell-brand">
-    {isHome ? <span className="shell-wordmark" aria-label="SWDR">SWDR</span> : <>
+    {isHome ? <strong className="shell-wordmark" aria-label="SWDR"><img src="/swdr-192.png" alt="" width="28" height="28" />SWDR</strong> : <>
       <IconButton label="Home" icon={<HomeIcon size={17} aria-hidden="true" />} variant="ghost" tooltip="All projects (g h)"
         onClick={() => navigate({ view: 'home' })} />
       <IconButton label="Back" icon={<ArrowLeft size={17} aria-hidden="true" />} variant="ghost" tooltip="Back" onClick={onBack} />
@@ -144,18 +145,35 @@ export function Shell(props: ShellProps) {
 
   // Keyed by the writing/page split: a route change remounts the rail at its remembered width instead of
   // animating (and cross-fading a copy of) the previous page.
+  const groups = project ? projectNavigation(project, document) : [];
+  const entries = groups.flatMap(group => group.entries);
+  const production = groups.find(group => group.title === 'Production')?.entries ?? [];
+  const recent = !project || route.storyAsOf || route.storyScope || route.view === 'story' ? [] : props.recentIds
+    .map(id => project.documents.find(item => item.id === id))
+    .filter((item): item is DocumentModel => !!item && item.id !== document?.id).slice(0, 3);
+  const renderEntry = (entry: typeof entries[number]) => <SideNavItem key={entry.id} label={entry.label} icon={entry.icon} isSelected={isCurrent(entry, route)}
+    {...linkProps({ ...entry.route, ...(entry.route.projectId === project?.id ? { storyAsOf: route.storyAsOf, storyScope: route.storyScope } : {}) }, navigate)} />;
   const sideNav = project ? <SideNav
-    key={writing ? 'writing' : 'pages'}
+    key={`${project.id}-${writing ? 'writing' : 'pages'}`}
     aria-label="Project sections"
     collapsible={{ isCollapsed: sidebarCollapsed, onCollapsedChange: onSidebarCollapsedChange, buttonLabel: sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar' }}
     header={<SideNavHeading heading={project.title} subheading={`${PROJECT_LABELS[project.kind]}${project.episodes.length ? ` · ${project.episodes.length} episodes` : ''}`} />}
   >
-    {projectNavigation(project, document).map(group => <SideNavSection key={group.title} title={group.title}>
-      {group.entries.map(entry => <SideNavItem key={entry.id} label={entry.label} icon={entry.icon} isSelected={isCurrent(entry, route)}
-        endContent={entry.count ? <span className={`shell-count${entry.tone === 'warning' ? ' is-warning' : ''}`} aria-hidden="true"
-          title={entry.tone === 'warning' ? `${entry.count} schedule conflict${entry.count === 1 ? '' : 's'}` : undefined}>{entry.count}</span> : undefined}
-        {...linkProps(entry.route, navigate)} />)}
-    </SideNavSection>)}
+    <SideNavSection title="Workspace">
+      {entries.filter(entry => entry.id === 'project').map(renderEntry)}
+      {entries.filter(entry => ['script','outline','story','editorial','creator'].includes(entry.id)).map(renderEntry)}
+      {production.length > 0 && <SideNavItem icon={Clapperboard} label="Production" collapsible={{ defaultIsCollapsed: route.view !== 'production' }}>
+        {production.map(renderEntry)}
+      </SideNavItem>}
+      {entries.filter(entry => entry.id === 'media').map(renderEntry)}
+    </SideNavSection>
+    {recent.length > 0 && <SideNavSection title="Recent scripts">
+      {recent.map(item => <SideNavItem key={item.id} label={item.title} icon={History}
+        {...linkProps({view: item.kind === 'av' ? 'av' : 'write', projectId: project.id, documentId: item.id}, navigate)} />)}
+    </SideNavSection>}
+    <SideNavSection title="Manage">
+      {entries.filter(entry => entry.id === 'import' || entry.id === 'team').map(renderEntry)}
+    </SideNavSection>
   </SideNav> : undefined;
 
   return <AppShell

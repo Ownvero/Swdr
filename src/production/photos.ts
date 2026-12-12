@@ -1,5 +1,6 @@
 import { newId } from '../model';
 import type { Asset, Project } from '../model';
+import { getStory } from '../story/series-model';
 import { issuedCallSheetPhotoIds } from './model';
 
 /** Longest edge of a stored photo, in pixels: enough for avatars and recce thumbnails, small in IndexedDB. */
@@ -50,5 +51,14 @@ export function removeAssets(project: Project, ids: ReadonlyArray<string | undef
   const gone = new Set(ids.filter(Boolean));
   if (!gone.size) return project;
   const retained = issuedCallSheetPhotoIds(project);
+  // A production or location image can also be a selected portrait in a draft or approved canon.
+  const story = getStory(project);
+  for (const data of [story.draft, ...story.canon.map(item => item.data)]) {
+    for (const character of data.characters) {
+      if (character.photoAssetId) retained.add(character.photoAssetId);
+      for (const portrait of character.casting?.portraits ?? []) retained.add(portrait.assetId);
+      for (const id of character.assetIds ?? []) retained.add(id);
+    }
+  }
   return { ...project, assets: project.assets.filter(asset => !gone.has(asset.id) || retained.has(asset.id)) };
 }

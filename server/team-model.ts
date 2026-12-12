@@ -69,6 +69,7 @@ function memberOf(value: unknown, options: readonly string[], name: string): voi
 function verifyBlock(row: JsonRecord): void {
   memberOf(row.kind, BLOCK_KINDS, 'block type');
   textField(row.text, 'block text', 200000, true);
+  if (row.customType !== undefined) textField(row.customType, 'custom paragraph type', 1024);
   if (row.sceneId !== undefined) idField(row.sceneId, 'scene ID');
   if (row.sceneNumber !== undefined) textField(row.sceneNumber, 'scene number', 24);
   if (row.dual !== undefined) memberOf(row.dual, ['left', 'right'], 'dialogue side');

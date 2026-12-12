@@ -147,6 +147,8 @@ CREATE TABLE IF NOT EXISTS swdr_ai_usage (
   PRIMARY KEY (email, day)
 );
 
+ALTER TABLE swdr_ai_usage ADD COLUMN IF NOT EXISTS reserved_cents integer NOT NULL DEFAULT 0;
+
 -- Plans: free or the lifetime Pro upgrade bought through Stripe.
 ALTER TABLE swdr_team_users ADD COLUMN IF NOT EXISTS plan text NOT NULL DEFAULT 'free';
 ALTER TABLE swdr_team_users ADD COLUMN IF NOT EXISTS pro_since timestamptz;

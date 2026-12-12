@@ -1,3 +1,4 @@
+import { productionLinks } from './support/browser';
 import type { Page } from '@playwright/test';
 import { choose, element, expect, loadDemo, test } from './support/browser';
 
@@ -16,11 +17,12 @@ test('every page has a trail and a working Back, Home and project link', async (
   await expect(trail(page).getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
 
   const pages: [string, RegExp | string][] = [
-    ['Script', ''], ['Outline', 'Episode outline'], ['Series Intelligence', 'Series Intelligence'], ['Schedule', 'Shooting stripboard'],
+    ['Write', ''], ['Outline', 'Episode outline'], ['Series Intelligence', 'Series Intelligence'], ['Schedule', 'Shooting stripboard'],
     ['Breakdown', 'Script breakdown'], ['Shots & storyboard', 'Shots and storyboard'], ['Sides', 'Shooting sides'],
-    ['Call sheets', 'Call sheets'], ['Reports', 'Production reports'], ['Budget', 'Budget'], ['Files & media', 'Files & media'], ['Import', 'Import script']
+    ['Call sheets', 'Call sheets'], ['Reports', 'Production reports'], ['Budget', 'Budget'], ['Files', 'Files & media'], ['Import', 'Import script']
   ];
   for (const [link, heading] of pages) {
+    if (['Schedule', 'Breakdown', 'Shots & storyboard', 'Sides', 'Call sheets', 'Reports', 'Budget'].includes(link)) await productionLinks(page);
     await sections(page).getByRole('link', { name: link, exact: true }).click();
     if (heading) await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
     else await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
@@ -61,7 +63,7 @@ test('every page has a trail and a working Back, Home and project link', async (
 
 test('switching episode keeps the section and updates Write, Outline, Production and Series Intelligence', async ({ page, pageFaults }) => {
   await openNorthShore(page);
-  await sections(page).getByRole('link', { name: 'Script', exact: true }).click();
+  await sections(page).getByRole('link', { name: 'Write', exact: true }).click();
   await expect(element(page, 'scene').first()).toHaveText('INT. FERRY OFFICE – NIGHT');
   await expect(currentEpisode(page)).toHaveText(/S1E04 · Doubt/);
 
@@ -80,6 +82,7 @@ test('switching episode keeps the section and updates Write, Outline, Production
   await page.getByLabel('Episode', { exact: true }).selectOption({ label: '7. Dead Water' });
   await expect(currentEpisode(page)).toHaveText(/S1E07 · Dead Water/);
 
+  await productionLinks(page);
   await sections(page).getByRole('link', { name: 'Breakdown', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Release a script for production' })).toBeVisible();
   await expect(page.getByRole('main').getByText('S1E07 · Dead Water', { exact: true }).filter({ visible: true })).toBeVisible();
@@ -158,7 +161,7 @@ test('keyboard shortcuts open the help dialog and navigate with g then a letter'
   const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await expect(help).toBeVisible();
   await expect(help.getByText('Command palette: jump to a section, episode or scene')).toBeVisible();
-  for (const name of ['Scene heading', 'Action', 'Character', 'Parenthetical', 'Dialogue', 'Transition', 'Shot', 'Note', 'Act']) {
+  for (const name of ['Scene heading', 'Action', 'Character', 'Parenthetical', 'Dialogue', 'Transition', 'Shot', 'Note', 'New Act', 'General', 'Cast List']) {
     await expect(help.getByRole('row', { name: new RegExp(`^${name}\\b`) }).first()).toBeVisible();
   }
   await page.keyboard.press('Escape');
@@ -182,10 +185,11 @@ test('keyboard shortcuts open the help dialog and navigate with g then a letter'
 
 test('the sidebar collapses inside Write and the shell has no horizontal scroll at any width', async ({ page }) => {
   await openNorthShore(page);
+  await productionLinks(page);
   await expect(sections(page).getByRole('link', { name: 'Schedule', exact: true })).toBeVisible();
   const sidebarWidth = () => sections(page).evaluate(node => node.getBoundingClientRect().width);
   const pageWidth = await sidebarWidth();
-  await sections(page).getByRole('link', { name: 'Script', exact: true }).click();
+  await sections(page).getByRole('link', { name: 'Write', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
   await expect.poll(sidebarWidth).toBeLessThan(pageWidth / 2);
   await page.keyboard.press('Control+\\');

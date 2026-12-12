@@ -1,3 +1,5 @@
+import { validateCharacterAdditions } from '../story/casting';
+import type { Character } from '../story/series-model';
 import { BLOCK_KINDS, DOCUMENT_KINDS, PROJECT_KINDS } from '../model';
 import type { Asset, DocumentModel, Project } from '../model';
 import { dataUrl, dataUrlBytes, MAX_FILE_BYTES, pack, requiredText, unpack } from './container';
@@ -66,6 +68,7 @@ function validateDocument(
   const blockIds = uniqueIds(list(item.blocks), block => {
     acceptKind(block.kind, BLOCK_KINDS, 'screenplay element');
     string(block.text, 'screenplay line');
+    optionalString(block.customType, 'custom paragraph type');
     optionalString(block.sceneNumber, 'scene number');
     optionalString(block.revision, 'block revision');
     if (block.kind === 'scene') {
@@ -144,7 +147,7 @@ export function importArchive(data: Uint8Array): Project {
   string(project.createdAt, 'creation date');
   string(project.updatedAt, 'update date');
   optionalString(project.archivedAt, 'archive date');
-  record(project.modules);
+  const modules = record(project.modules);
   const restored: Asset[] = [];
   const assets = uniqueIds(list(project.assets, 1000), asset => {
     const id = opaqueId(asset.id);
@@ -156,6 +159,15 @@ export function importArchive(data: Uint8Array): Project {
     }
     restored.push({ id, mime, name: string(asset.name, 'asset name'), addedAt: string(asset.addedAt, 'asset date'), dataUrl: dataUrl(bytes, mime) });
   });
+  if (modules.story && typeof modules.story === 'object' && 'schema' in modules.story && modules.story.schema === 1) {
+    const story = record(modules.story);
+    for (const data of [story.draft, ...list(story.canon ?? []).map(entry => record(entry).data)]) {
+      if (!data) continue;
+      for (const character of list(record(data).characters ?? [])) {
+        validateCharacterAdditions(record(character) as unknown as Character, assets);
+      }
+    }
+  }
   const episodes = uniqueIds(list(project.episodes, 5000), episode => {
     if (!Number.isInteger(episode.season) || !Number.isInteger(episode.number)) throw new Error('The archive contains an invalid episode position.');
     string(episode.title, 'episode title');

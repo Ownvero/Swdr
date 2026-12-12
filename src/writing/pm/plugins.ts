@@ -8,7 +8,9 @@ import { newId } from '../../model';
 import type { BlockKind } from '../../model';
 import { decodeFountain } from '../../interchange/screenplay';
 import type { WritingPage } from '../layout';
-import { detectOnEnter, detectWhileTyping, ELEMENTS } from './elements';
+import { closeHistory } from 'prosemirror-history';
+import { getWritingSettings, platformLabel, transitionTarget } from '../commands';
+import { detectOnEnter, detectWhileTyping } from './elements';
 import { characterName } from './smarttype';
 import { schema } from './schema';
 
@@ -47,9 +49,11 @@ export function setKind(kind: BlockKind): Command {
   return (state, dispatch) => {
     const found = currentElement(state.selection.$from);
     if (!found) return false;
-    if (dispatch) {
+    if (dispatch && found.node.attrs.kind !== kind) {
       const attrs = { ...found.node.attrs, kind, sceneId: kind === 'scene' ? found.node.attrs.sceneId || newId() : found.node.attrs.sceneId };
-      dispatch(state.tr.setNodeMarkup(found.pos, undefined, attrs).scrollIntoView());
+      const tr = closeHistory(state.tr).setNodeMarkup(found.pos, undefined, attrs).setMeta('swdr-kind', true);
+      if (state.storedMarks) tr.setStoredMarks(state.storedMarks);
+      dispatch(tr.scrollIntoView());
     }
     return true;
   };
@@ -83,7 +87,9 @@ export const enterCommand: Command = (state, dispatch) => {
     tr.setSelection(TextSelection.create(tr.doc, element.pos + 1 + offset));
   }
   if (!text.trim()) {
-    tr.setNodeMarkup(element.pos, undefined, { ...element.node.attrs, kind: ELEMENTS[kind].enterEmpty, sceneId: ELEMENTS[kind].enterEmpty === 'scene' ? element.node.attrs.sceneId || newId() : element.node.attrs.sceneId });
+    const next = transitionTarget(kind, 'enterEmpty');
+    if (next === kind) tr.split($at.pos, 1, [{ type: schema.nodes.element, attrs: attrsFor(kind) }]);
+    else tr.setNodeMarkup(element.pos, undefined, { ...element.node.attrs, kind: next, sceneId: next === 'scene' ? element.node.attrs.sceneId || newId() : element.node.attrs.sceneId });
     dispatch(tr.scrollIntoView());
     return true;
   }
@@ -93,10 +99,10 @@ export const enterCommand: Command = (state, dispatch) => {
     return true;
   }
   if (offset === text.length) {
-    const detected = detectOnEnter(kind, text, knownCharacters(state));
+    const detected = kind === 'action' ? detectOnEnter(kind, text, knownCharacters(state)) : null;
     const effective = detected ?? kind;
     if (detected) tr.setNodeMarkup(element.pos, undefined, { ...element.node.attrs, kind: detected, sceneId: detected === 'scene' ? newId() : element.node.attrs.sceneId });
-    tr.split(tr.selection.from, 1, [{ type: schema.nodes.element, attrs: attrsFor(ELEMENTS[effective].enter) }]);
+    tr.split(tr.selection.from, 1, [{ type: schema.nodes.element, attrs: attrsFor(transitionTarget(effective, 'enter')) }]);
   } else {
     tr.split($at.pos, 1, [{ type: schema.nodes.element, attrs: attrsFor(kind) }]);
   }
@@ -129,13 +135,18 @@ export function tabCommand(back: boolean): Command {
     const found = currentElement(state.selection.$from);
     if (!found) return false;
     const kind = found.node.attrs.kind as BlockKind;
-    const spec = ELEMENTS[kind];
-    const atEnd = state.selection.empty && state.selection.$from.parentOffset === found.node.content.size;
+    const next = transitionTarget(kind, back ? 'shiftTab' : 'tab', !found.node.textContent.trim());
+    const tail = found.node.textContent.slice(state.selection.$from.parentOffset);
+    const atEnd = state.selection.empty && (!tail || (kind === 'parenthetical' && tail === ')'));
     if (!back && atEnd && found.node.textContent.trim()) {
-      if (dispatch) dispatch(state.tr.split(state.selection.from, 1, [{ type: schema.nodes.element, attrs: attrsFor(spec.tab) }]).scrollIntoView());
+      if (dispatch) {
+        const pos = found.pos + 1 + found.node.content.size;
+        const tr = state.tr.split(pos, 1, [{ type: schema.nodes.element, attrs: attrsFor(next) }]);
+        dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 2)).scrollIntoView());
+      }
       return true;
     }
-    return setKind(back ? spec.shiftTab : spec.tab)(state, dispatch);
+    return setKind(next)(state, dispatch);
   };
 }
 
@@ -166,7 +177,7 @@ export const integrityPlugin = new Plugin({
         return false;
       });
     }
-    if (found) {
+    if (found && !transactions.some(item => item.getMeta('swdr-kind'))) {
       const detected = detectWhileTyping(found.node.attrs.kind, found.node.textContent, previousElementKind(state, found.pos));
       if (detected) {
         const attrs = tr.doc.nodeAt(found.pos)?.attrs ?? found.node.attrs;
@@ -267,7 +278,8 @@ function elementDecoration(node: PMNode, pos: number, sceneNumber: string | null
   const alternates = (node.attrs.alternate as string[] | null)?.filter(Boolean).length;
   if (alternates && node.content.size) {
     attrs['data-alternates'] = String(alternates);
-    attrs.title = `${alternates} alternate${alternates === 1 ? '' : 's'} · Ctrl+Alt+↑/↓ to cycle`;
+    const { previousAlternate, nextAlternate } = getWritingSettings().bindings;
+    attrs.title = `${alternates} alternate${alternates === 1 ? '' : 's'} · ${platformLabel(previousAlternate.key)} / ${platformLabel(nextAlternate.key)} to cycle`;
   }
   return Object.keys(attrs).length ? Decoration.node(pos, pos + node.nodeSize, attrs) : null;
 }
@@ -302,7 +314,7 @@ export function presentationPlugin(options: PresentationOptions): Plugin {
     state: {
       init: (_config, state) => buildPresentation(state.doc, options.sceneNumbers()),
       apply(tr, value, oldState, state) {
-        if (tr.getMeta(presentationKey) || tr.getMeta('swdr-external')) return buildPresentation(state.doc, options.sceneNumbers());
+        if (tr.getMeta(presentationKey) || tr.getMeta('swdr-external') || tr.getMeta('swdr-kind')) return buildPresentation(state.doc, options.sceneNumbers());
         if (!tr.docChanged) return value;
         const ranges: [number, number][] = [];
         tr.mapping.maps.forEach((map, index) => map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
@@ -367,23 +379,25 @@ export function presentationPlugin(options: PresentationOptions): Plugin {
 export interface SearchState {
   query: string;
   caseSensitive: boolean;
+  wholeWord: boolean;
   matches: { from: number; to: number }[];
   current: number;
 }
 
 export const searchKey = new PluginKey<SearchState>('swdr-search');
 
-function findMatches(doc: PMNode, query: string, caseSensitive: boolean) {
+function findMatches(doc: PMNode, query: string, caseSensitive: boolean, wholeWord: boolean) {
   const matches: { from: number; to: number }[] = [];
   if (!query) return matches;
-  const needle = caseSensitive ? query : query.toLowerCase();
+  // Escape every metacharacter. RegExp offsets refer to the original text, even when case-folding expands a letter.
+  const literal = query.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&');
+  const word = '[\\p{L}\\p{M}\\p{N}_]';
+  const needle = new RegExp(wholeWord ? '(?<!' + word + ')' + literal + '(?!' + word + ')' : literal, caseSensitive ? 'gu' : 'giu');
   doc.descendants((node, pos) => {
     if (node.type !== schema.nodes.element) return true;
-    const text = caseSensitive ? node.textContent : node.textContent.toLowerCase();
-    let at = text.indexOf(needle);
-    while (at >= 0) {
-      matches.push({ from: pos + 1 + at, to: pos + 1 + at + needle.length });
-      at = text.indexOf(needle, at + Math.max(1, needle.length));
+    for (const match of node.textContent.matchAll(needle)) {
+      const from = pos + 1 + match.index!;
+      matches.push({ from, to: from + match[0].length });
     }
     return false;
   });
@@ -393,12 +407,14 @@ function findMatches(doc: PMNode, query: string, caseSensitive: boolean) {
 export const searchPlugin = new Plugin<SearchState>({
   key: searchKey,
   state: {
-    init: () => ({ query: '', caseSensitive: false, matches: [], current: 0 }),
+    init: () => ({ query: '', caseSensitive: false, wholeWord: false, matches: [], current: 0 }),
     apply(tr, value) {
       const meta = tr.getMeta(searchKey) as Partial<SearchState> | undefined;
       if (!meta && !tr.docChanged) return value;
       const next = { ...value, ...meta };
-      next.matches = findMatches(tr.doc, next.query, next.caseSensitive);
+      if (tr.docChanged || next.query !== value.query || next.caseSensitive !== value.caseSensitive || next.wholeWord !== value.wholeWord) {
+        next.matches = findMatches(tr.doc, next.query, next.caseSensitive, next.wholeWord);
+      }
       next.current = Math.min(next.current, Math.max(0, next.matches.length - 1));
       return next;
     }

@@ -36,3 +36,10 @@ Keep the writing surface quiet and the project library inviting.
 Draw from paper, ink, graphite and the blue of the harbour in the sample script.
 Put illustration in project covers and portraits, leaving controls restrained.
 Use the exact scene or episode reference as the recurring link from an observation to its source.
+
+## Workspace checkpoint
+
+- [Comparative workflow research](docs/research/studio-workflows.md) records nine passive REA observations, open-source implementation reviews and actual round trips. The three affected FDX fixtures now disclose their editable metadata losses.
+- Captured both baseline appearance tours. On the first local Chromium 148 pass 53 of 55 cases succeeded. Clipboard write permission was denied. The large-script check missed under load and needs an isolated measurement. Tracked separately from the seven historical cross-engine failures, all of which reproduced and then passed on the original application with corrected browser fixtures.
+- Project library and shell now use original offline covers, a resume or example scene, a compact document rail, production disclosure and recent scripts. The project brief folds away below active work. Story has six named tabs, retained aliases and a persistent filter group. Scope is propagated to the projected records, source pickers, command results, writer and AI context. The new overview and scene-boundary test failed against rc.1 and passed against the running development build.
+- Local portrait and casting changes passed the focused Chromium workflow and old archive / retained asset checks. The relationship benchmark compares the two-season 100-person case in [network evidence](docs/network-benchmark.md). The integrated matrix remains a separate gate.

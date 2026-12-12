@@ -32,7 +32,7 @@ export function projectNavigation(project: Project, document: DocumentModel | un
   const plan = document ? getProductionPlan(project, document.id) : undefined;
   const conflicts = plan ? scheduleConflicts(plan).length : 0;
   const writing: NavEntry[] = [
-    { id: 'script', label: document?.kind === 'av' ? 'AV script' : 'Script', key: 'w', icon: icon(FileText), route: { ...base, view: scriptView(project, document) } },
+    { id: 'script', label: document?.kind === 'av' ? 'AV script' : 'Write', key: 'w', icon: icon(FileText), route: { ...base, view: scriptView(project, document) } },
     { id: 'outline', label: 'Outline', key: 'o', icon: icon(LayoutGrid), route: { ...base, view: 'outline' }, count: document?.beats.length || undefined }
   ];
   const development: NavEntry[] = [
@@ -52,7 +52,7 @@ export function projectNavigation(project: Project, document: DocumentModel | un
   })) : [];
   const projectEntries: NavEntry[] = [
     { id: 'project', label: 'Overview', key: 'p', icon: icon(LayoutDashboard), route: { ...base, view: 'project' }, count: project.documents.length },
-    { id: 'media', label: 'Files & media', key: 'f', icon: icon(Images), route: { ...base, view: 'media' }, count: project.assets.length || undefined },
+    { id: 'media', label: 'Files', key: 'f', icon: icon(Images), route: { ...base, view: 'media' }, count: project.assets.length || undefined },
     { id: 'import', label: 'Import', key: 'm', icon: icon(FolderInput), route: { ...base, view: 'import' } },
     { id: 'team', label: 'Team & sharing', key: 't', icon: icon(Users), route: { view: 'team' } }
   ];
@@ -72,7 +72,7 @@ export function isCurrent(entry: NavEntry, route: Route): boolean {
   return entry.route.tab === current;
 }
 
-const STORY_TABS = ['Relationship web', 'Story map', 'Event ledger', 'Characters', 'Scene matrix', 'Arcs and continuity'];
+export const STORY_TABS = ['Overview', 'Characters', 'Relationships', 'Timeline', 'Storylines', 'Continuity'] as const;
 const EDITORIAL_TABS = ['Segments', 'Sources', 'Claims', 'Host guide', 'Producer rundown', 'Graphics', 'Issues', 'Branded brief'];
 const tabSlug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 

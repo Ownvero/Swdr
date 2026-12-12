@@ -50,6 +50,8 @@ interface ProductionProps extends WorkspaceViewProps {
   tab?: string;
   onTabChange?: (tab: string) => void;
   /** Opens Film / Stage / Series / Story Intelligence (optionally directly to a character dossier). */
+  storyScope?: import('../story/series-model').StoryScope;
+  storyAsOf?: string;
   onOpenSeries?: (characterId?: string) => void;
 }
 
@@ -62,7 +64,7 @@ export function ProductionView(props: ProductionProps) {
   return <ProductionDocument key={props.document.id} {...props} />;
 }
 
-function ProductionDocument({ project, document, readOnly, onProjectChange, onOpenSource, onOpenSeries, onStatus, tab, onTabChange }: ProductionProps) {
+function ProductionDocument({ project, document, readOnly, onProjectChange, onOpenSource, storyScope, storyAsOf, onOpenSeries, onStatus, tab, onTabChange }: ProductionProps) {
   const plan = getProductionPlan(project, document.id);
   const snapshot = plan && releasedScript(project, document.id, plan.activeSnapshotId);
   const [localPane, setLocalPane] = useState<Pane>(() => paneFor(tab));
@@ -280,7 +282,7 @@ function ProductionDocument({ project, document, readOnly, onProjectChange, onOp
       }}
     />}
     {storyOpen && isStoryProject(project) && (
-      <StoryDrawer
+      <StoryDrawer storyAsOf={storyAsOf} storyScope={storyScope}
         project={project}
         document={document}
         docked

@@ -1,4 +1,4 @@
-import { test, expect, loadDemo } from './support/browser';
+import { productionLinks, test, expect, loadDemo } from './support/browser';
 /** Visits every major page in light and dark and at phone width, failing on page errors, console errors or sideways scrolling. */
 const dir = process.env.SWDR_SCREENSHOTS;
 for (const mode of ['light', 'dark'] as const) {
@@ -51,7 +51,7 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(page.getByRole('dialog', { name: 'Pitch one-sheet' })).toBeVisible();
     await shot('05c-pitch');
     await page.keyboard.press('Escape');
-    await nav().getByRole('link', { name: 'Files & media' }).click();
+    await nav().getByRole('link', { name: 'Files' }).click();
     await expect(page.getByRole('heading', { name: 'Files & media' })).toBeVisible();
     await shot('05d-media');
     await page.getByRole('button', { name: 'Search' }).first().click();
@@ -59,12 +59,13 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(page.getByRole('option', { name: /ferry horn sounds/i }).first()).toBeVisible();
     await shot('05e-line-search');
     await page.keyboard.press('Escape');
-    await nav().getByRole('link', { name: 'Script', exact: true }).click();
+    await nav().getByRole('link', { name: 'Write', exact: true }).click();
     await shot('06-write');
     await nav().getByRole('link', { name: 'Outline' }).click();
     await shot('07-outline');
     await nav().getByRole('link', { name: 'Series Intelligence' }).click();
     await shot('08-story');
+    await productionLinks(page);
     await nav().getByRole('link', { name: 'Schedule', exact: true }).click();
     await page.getByRole('button', { name: 'Table', exact: true }).click().catch(() => undefined);
     await shot('09-schedule-table');

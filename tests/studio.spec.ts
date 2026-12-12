@@ -1,0 +1,34 @@
+import { choose, expect, loadDemo, test } from './support/browser';
+
+test('story overview scopes its sources, search and legacy links to the selected episode', async ({ page, pageFaults }) => {
+  await loadDemo(page);
+  await page.getByRole('button', { name: 'Open project The North Shore' }).click();
+  await page.getByRole('link', { name: 'Series Intelligence' }).click();
+  const tabs = page.locator('[aria-label="Series workspaces"]');
+  await expect(tabs.getByRole('button')).toHaveCount(6);
+  const overview = page.getByRole('region', { name: 'Story overview' });
+  await expect(overview).toBeVisible();
+  await expect(overview).not.toContainText('Ines Calder');
+  await choose(page, 'As of episode', 'As of S1E03');
+  await expect(overview).not.toContainText('Elias Crowe');
+  await page.getByRole('radio', { name: 'Writer' }).click();
+  await choose(page, 'Season', 'All seasons');
+  await expect(overview).toContainText('A ferry producer');
+  await choose(page, 'Episode filter', 'S1E04 · Doubt');
+  await choose(page, 'Scene in scope', /2 · EXT. FERRY TERMINAL/);
+  await page.reload();
+  await expect(page.getByRole('combobox', {name:'Scene in scope'})).toContainText('FERRY TERMINAL');
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', {name:'Command palette'});
+  const input = palette.getByRole('combobox');
+  await input.fill('A passenger reaches');
+  await expect(palette.getByRole('option', {name:/A passenger/})).toBeVisible();
+  await input.fill('The timetable they sent');
+  await expect(palette.getByText('No results')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await tabs.getByRole('button', {name:'Storylines'}).click();
+  await expect(page).toHaveURL(/tab=storylines/);
+  await page.goto(page.url().replace('tab=storylines', 'tab=scene-matrix'));
+  await expect(page.getByRole('region', {name:'Scene matrix'})).toBeVisible();
+  expect(pageFaults).toEqual([]);
+});

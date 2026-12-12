@@ -24,10 +24,12 @@ import { CharacterAvatar, EpisodeChip, QuietDotTag, relationshipStyle } from '..
  * production and AV workspaces: keeps characters, motivations, everyone they interact with,
  * relationship types and open story questions right beside the writer's pages.
  */
-export function StoryDrawer({ project, document, activeBlockId, docked = false, onOpenSource, onOpenSeries, onClose }: {
+export function StoryDrawer({ project, document, activeBlockId, storyAsOf, storyScope, docked = false, onOpenSource, onOpenSeries, onClose }: {
   project: Project;
   document: DocumentModel;
   activeBlockId?: string;
+  storyAsOf?: string;
+  storyScope?: import('../story/series-model').StoryScope;
   /** When true, mounts as a fixed right-hand sidebar outside the manuscript editor (e.g. Outline or Production). */
   docked?: boolean;
   onOpenSource: (source: SourceRef) => void;
@@ -65,11 +67,11 @@ export function StoryDrawer({ project, document, activeBlockId, docked = false, 
     () => activeSceneId ? structure.scenes.find(slot => slot.scene.id === activeSceneId) : undefined,
     [structure.scenes, activeSceneId]
   );
-  const asOfId = structure.mode === 'episodic' ? document.episodeId ?? structure.units[0]?.id : activeSlot?.scene.id;
+  const asOfId = storyAsOf ?? (structure.mode === 'episodic' ? document.episodeId ?? structure.units[0]?.id : activeSlot?.scene.id);
 
   const scoped = useMemo(
-    () => queryStory(project, activeData, { asOfId, documentId: document.id }),
-    [project, activeData, asOfId, document.id]
+    () => queryStory(project, activeData, { ...storyScope, asOfId, documentId: document.id }),
+    [project, activeData, asOfId, document.id, storyScope]
   );
   const openQuestions = useMemo(
     () => knowledgeStates(project, scoped.points).filter(item => item.knowledge === 'Unresolved' || item.knowledge === 'Believes'),
@@ -105,15 +107,16 @@ export function StoryDrawer({ project, document, activeBlockId, docked = false, 
     : sortedChars;
 
   const workspaceTitle = structure.terms.workspaceTitle;
-  const scopeLabel = structure.mode === 'episodic'
+  const reveal = structure.units.find(unit => unit.id === storyAsOf);
+  const scopeLabel = storyAsOf ? (reveal ? 'As of ' + reveal.code : 'Selected reveal') : structure.mode === 'episodic'
     ? (episode ? `Spoiler-safe as of ${episodeCode(episode)}` : 'Series bible')
     : activeSlot
       ? `Spoiler-safe as of ${activeSlot.actLabel} · Sc ${activeSlot.scene.number}`
       : structure.terms.structureBadge;
   const currentBadgeLabel = structure.mode === 'episodic' ? 'In ep.' : 'In scene';
   const discovery = useMemo(
-    () => !activeData.characters.length ? scriptDiscoveryPreview(project, document.id) : undefined,
-    [activeData.characters.length, project, document.id]
+    () => !activeData.characters.length && !storyScope ? scriptDiscoveryPreview(project, document.id, asOfId) : undefined,
+    [activeData.characters.length, project, document.id, storyScope, asOfId]
   );
 
   const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;

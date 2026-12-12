@@ -21,14 +21,15 @@ export interface ScriptConversion {
 
 export const elementLabel: Record<BlockKind, string> = {
   scene: 'Scene heading', action: 'Action', character: 'Character cue', parenthetical: 'Parenthetical',
-  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'Act', note: 'Note'
+  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'New Act', note: 'Note', general: 'General', castList: 'Cast List'
 };
 
 export const fdxType: Record<BlockKind, string> = {
   scene: 'Scene Heading', action: 'Action', character: 'Character', parenthetical: 'Parenthetical',
-  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'New Act', note: 'General'
+  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'New Act', note: 'Note', general: 'General', castList: 'Cast List'
 };
 
+const fountainHint = /^\/\* SWDR (general|castList|shot|act) \*\/$/;
 const scenePattern = /^(?:(?:INT|EXT)[./](?:INT|EXT)\.?(?=\s)|(?:INT|EXT|EST|I\/E)\.(?=\s)|INT\/EXT(?=\s))/i;
 const transitionPattern = /(?:\bTO:|^FADE OUT\.|^FADE IN:)$/i;
 const actPattern = /^(?:END OF )?ACT (?:[IVXLCDM]+|\d+|ONE|TWO|THREE|FOUR|FIVE)(?: [–—-] .+)?$/i;
@@ -39,7 +40,9 @@ export function decodeFountain(text: string, fallbackTitle: string, loose = fals
   if (!text.trim()) throw new Error('The document has no editable text.');
   const warnings = new Set<string>();
   const uncertain: UncertainLine[] = [];
-  const withoutComments = text.replace(/\/\*[\s\S]*?\*\//g, () => {
+  const withoutComments = text.replace(/\/\*[\s\S]*?\*\//g, comment => {
+    // Standard Fountain readers ignore these non-printing hints and read the forced action.
+    if (fountainHint.test(comment)) return comment;
     warnings.add('Fountain boneyard comments remain in the original file.');
     return '';
   });
@@ -87,7 +90,12 @@ export function decodeFountain(text: string, fallbackTitle: string, loose = fals
     const dual = line.endsWith('^');
     const cue = (forcedCue ? line.slice(1) : line).replace(/\s*\^$/, '').trim();
     const upperCue = afterBreak && looksUpper(cue) && !!next;
-    if (line.startsWith('!')) {
+    const hint = fountainHint.exec(line);
+    if (hint) {
+      if (!next.startsWith('!')) continue;
+      kind = hint[1] as BlockKind;
+      value = lines[++index].slice(1);
+    } else if (line.startsWith('!')) {
       value = raw.slice(raw.indexOf('!') + 1);
     } else if (scenePattern.test(line) || /^\.(?!\.)\S/.test(line)) {
       kind = 'scene';
@@ -118,7 +126,7 @@ export function decodeFountain(text: string, fallbackTitle: string, loose = fals
       value = raw;
     }
     const block = newBlock(kind, value);
-    if (kind === 'action' || kind === 'dialogue' || kind === 'parenthetical') {
+    if (hint || kind === 'action' || kind === 'dialogue' || kind === 'parenthetical') {
       const parsed = fromFountainEmphasis(value);
       block.text = parsed.text;
       if (parsed.styles) block.styles = parsed.styles;
@@ -167,7 +175,9 @@ export function exportFountain(document: DocumentModel): string {
   for (const block of document.blocks) {
     const { kind, text } = block;
     if (kind !== 'dialogue' && kind !== 'parenthetical') addBoundary();
-    if (kind === 'scene') lines.push((scenePattern.test(text) ? '' : '.') + text + (block.sceneNumber ? ' #' + block.sceneNumber + '#' : ''));
+    if (kind === 'general' || kind === 'castList' || kind === 'shot' || (kind === 'act' && !actPattern.test(text))) {
+      lines.push(`/* SWDR ${kind} */`, '!' + toFountainEmphasis(text, block.styles).replace(/\r?\n/g, '\n!'));
+    } else if (kind === 'scene') lines.push((scenePattern.test(text) ? '' : '.') + text + (block.sceneNumber ? ' #' + block.sceneNumber + '#' : ''));
     else if (kind === 'character') lines.push('@' + text + (block.dual === 'right' ? ' ^' : ''));
     else if (kind === 'transition') lines.push('> ' + text);
     else if (kind === 'note') lines.push('[[' + text.replace(/\r?\n/g, ' ').replaceAll(']]', '] ]') + ']]');
@@ -182,20 +192,24 @@ function paragraphText(node: XmlNode): string {
 }
 
 function parseParagraph(node: XmlNode, warnings: Set<string>): Block {
+  if (element(node, 'ScriptNote')) warnings.add('Embedded Final Draft script notes remain in the original file.');
+  const properties = element(node, 'SceneProperties');
+  if (properties && elements(properties).length) warnings.add('Additional scene properties and summaries remain in the original Final Draft file.');
   const input = attr(node, 'Type') ?? 'Action';
   const translated = (Object.entries(fdxType) as [BlockKind, string][]).find(([, value]) => value === input)?.[0];
-  const kind = translated === 'note' && input === 'General' ? 'action' : translated;
-  if (!kind) warnings.add('Some Final Draft paragraph types were converted to action. Review those lines.');
+  if (!translated) warnings.add('Unrecognised Final Draft paragraphs use General formatting. Their original type names are kept for FDX export.');
   let unsupportedStyle = false;
   const styled = fromRuns(elements(node, 'Text').map(run => {
     const { styles, unsupported } = fromFdxStyle(attr(run, 'Style'));
     unsupportedStyle ||= unsupported;
     return { text: xmlText(run), styles };
   }));
-  const block = newBlock(kind ?? 'action', styled.text);
+  const block = newBlock(translated ?? 'general', styled.text);
+  if (!translated && input) block.customType = input;
   if (styled.styles) block.styles = styled.styles;
   if (block.kind === 'scene') block.sceneNumber = attr(node, 'Number') ?? attr(element(node, 'SceneProperties'), 'Number');
-  block.revision = attr(node, 'RevisionID') ?? elements(node, 'Text').map(run => attr(run, 'RevisionID')).find(Boolean);
+  const revision = attr(node, 'RevisionID') ?? elements(node, 'Text').map(run => attr(run, 'RevisionID')).find(Boolean);
+  if (revision) block.revision = revision;
   if (unsupportedStyle) warnings.add('Final Draft text styles other than bold, italic and underline remain in the original.');
   return block;
 }
@@ -241,7 +255,7 @@ export function decodeFdx(source: string, fallbackTitle: string): ScriptConversi
 }
 
 function fdxParagraph(block: Block): string {
-  const type = fdxType[block.kind];
+  const type = block.kind === 'general' && block.customType ? escapeXml(block.customType) : fdxType[block.kind];
   const number = block.kind === 'scene' && block.sceneNumber ? ' Number="' + escapeXml(block.sceneNumber) + '"' : '';
   const change = block.revision ? ' RevisionID="' + escapeXml(block.revision) + '"' : '';
   const runs = block.styles?.length

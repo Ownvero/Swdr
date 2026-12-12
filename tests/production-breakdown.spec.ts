@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { choose, expect, openHome, test } from './support/browser';
+import { productionLinks, choose, expect, openHome, test } from './support/browser';
 import { featureScript } from './support/feature-script';
 
 const SCREENSHOTS = process.env.SWDR_SCREENSHOT_DIR;
@@ -48,6 +48,7 @@ test('builds production from an imported film script and preserves issued call-s
   await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
 
   const sections = page.getByRole('navigation', { name: 'Project sections' });
+  await productionLinks(page);
   await sections.getByRole('link', { name: 'Breakdown', exact: true }).click();
   await page.getByRole('button', { name: 'Issue writing draft', exact: true }).click();
   await page.getByRole('button', { name: 'Issue script', exact: true }).click();
@@ -97,6 +98,7 @@ test('builds production from an imported film script and preserves issued call-s
   await marina.getByRole('button', { name: 'Save location', exact: true }).click();
   await expect(locations).toContainText('Marina Walk, Port Edgar');
 
+  await productionLinks(page);
   await sections.getByRole('link', { name: 'Schedule', exact: true }).click();
   await page.getByRole('button', { name: 'Add shoot day', exact: true }).first().click();
   const day = page.getByRole('dialog', { name: 'Add shoot day' });
@@ -123,6 +125,7 @@ test('builds production from an imported film script and preserves issued call-s
   await expect(issued.getByRole('row', { name: /^1 Maya Ana Reyes/ }).locator('img')).toHaveAttribute('src', originalPhoto!);
   await issued.getByRole('button', { name: 'Close preview', exact: true }).click();
 
+  await productionLinks(page);
   await sections.getByRole('link', { name: 'Breakdown', exact: true }).click();
   await page.getByRole('radio', { name: /^Cast & crew/ }).click();
   await directory.getByRole('button', { name: 'Open Maya', exact: true }).click();

@@ -19,6 +19,7 @@ export interface ScriptIndex {
   times: string[];
   characters: string[];
   transitions: string[];
+  extensions: string[];
 }
 
 export interface Suggestion {
@@ -42,22 +43,29 @@ export function indexScript(blocks: Block[], excludeId?: string): ScriptIndex {
   const times: string[] = [];
   const characters: string[] = [];
   const transitions: string[] = [];
+  const extensions: string[] = [];
   for (const block of blocks) {
     if (block.id === excludeId) continue;
+    if (block.kind !== 'character' && block.kind !== 'scene' && block.kind !== 'transition') continue;
     const text = block.text.toUpperCase().trim();
     if (block.kind === 'scene') {
       const body = text.replace(INTRO, '');
       const dash = body.lastIndexOf(' - ');
       locations.push((dash >= 0 ? body.slice(0, dash) : body).trim());
       if (dash >= 0) times.push(body.slice(dash + 3).trim());
-    } else if (block.kind === 'character') characters.push(characterName(text));
+    } else if (block.kind === 'character') {
+      characters.push(characterName(text));
+      const extension = /\(([^()]+)\)$/.exec(text);
+      if (extension) extensions.push(extension[1]);
+    }
     else if (block.kind === 'transition') transitions.push(text);
   }
   return {
     locations: ranked(locations),
     times: [...new Set([...TIMES, ...ranked(times)])],
     characters: ranked(characters),
-    transitions: [...new Set([...ranked(transitions), ...TRANSITIONS])]
+    transitions: [...new Set([...ranked(transitions), ...TRANSITIONS])],
+    extensions: [...new Set([...ranked(extensions), ...EXTENSIONS])]
   };
 }
 
@@ -85,10 +93,10 @@ export function suggest(kind: BlockKind, text: string, index: ScriptIndex): Sugg
     const items = matches(index.times, time);
     return items.length ? { from: intro[0].length + dash + 3, items: items.map(value => ({ label: value, insert: value })) } : null;
   }
-  if (kind === 'character') {
+  if (kind === 'character' && text.trim()) {
     const open = text.lastIndexOf('(');
     if (open >= 0 && !text.slice(open).includes(')')) {
-      const items = matches(EXTENSIONS, text.slice(open + 1));
+      const items = matches(index.extensions, text.slice(open + 1));
       return items.length ? { from: open, items: items.map(value => ({ label: `(${value})`, insert: `(${value})` })) } : null;
     }
     const items = matches(index.characters, text);

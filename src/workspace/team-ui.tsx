@@ -18,6 +18,7 @@ import './team.css';
 export interface TeamRenderProps extends WorkspaceViewProps {
   grant: TeamGrant;
   localStatus: TeamLocalStatus;
+  onPendingDraft: (flush?: () => void) => void;
   serverStatus: TeamServerStatus;
   selectedSource?: SourceRef;
   openDocument: (id: string) => void;
@@ -410,7 +411,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
         />}
         {document && renderWorkspace({
           project, document, grant, readOnly: !canEditDocument,
-          localStatus: draft.localStatus, serverStatus: draft.serverStatus,
+          localStatus: draft.localStatus, serverStatus: draft.serverStatus, onPendingDraft: draft.onPendingDraft,
           selectedSource: source, openDocument: selectDocument, onOpenSource: openSource, setPace: draft.setPace,
           onStatus: setMessage,
           onProjectChange: mutation => {

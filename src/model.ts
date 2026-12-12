@@ -2,7 +2,7 @@ export const PROJECT_KINDS = ['film', 'series', 'stage', 'documentary', 'commerc
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
 export const DOCUMENT_KINDS = ['screenplay', 'stageplay', 'av'] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
-export const BLOCK_KINDS = ['scene', 'action', 'character', 'parenthetical', 'dialogue', 'transition', 'shot', 'act', 'note'] as const;
+export const BLOCK_KINDS = ['scene', 'action', 'character', 'parenthetical', 'dialogue', 'transition', 'shot', 'act', 'note', 'general', 'castList'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export type Paper = 'letter' | 'a4';
 
@@ -14,6 +14,8 @@ export interface StyleRange { from: number; to: number; style: TextStyle }
 export interface Block {
   id: string;
   kind: BlockKind;
+  /** Unknown FDX paragraph name, retained while edited as General. */
+  customType?: string;
   text: string;
   sceneId?: string;
   sceneNumber?: string;

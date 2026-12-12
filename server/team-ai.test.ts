@@ -58,13 +58,16 @@ test('providers switch on by key, and a custom server serves your own fine-tuned
   assert.equal(listed.defaultModel, 'custom:my-voice-lora');
 
   let text = '';
-  await streamAi(readAiRequest({ mode: 'continue', model: 'custom:my-voice-lora', context: 'Project: Lamp', prompt: 'darker' }), chunk => { text += chunk; }, undefined, env);
+  await streamAi(readAiRequest({ mode: 'continue', model: 'custom:my-voice-lora', context: 'Project: Lamp', prompt: 'darker', maxTokens: 512 }), chunk => { text += chunk; }, undefined, env);
   assert.equal(text, 'NORA\nI kept the ticket.');
-  const sent = fake.seen[0] as { model: string; stream: boolean; authorization: string; messages: Array<{ role: string; content: string }> };
+  const sent = fake.seen[0] as { model: string; stream: boolean; max_tokens: number; authorization: string; messages: Array<{ role: string; content: string }> };
   assert.equal(sent.model, 'my-voice-lora');
   assert.equal(sent.stream, true);
   assert.equal(sent.authorization, 'Bearer secret');
-  assert.match(sent.messages[0].content, /writing partner inside SWDR[\s\S]*<project_context>\nProject: Lamp/);
+  assert.equal(sent.max_tokens, 512);
+  assert.match(sent.messages[0].content, /writing partner inside SWDR/);
+  assert.doesNotMatch(sent.messages[0].content, /Project: Lamp/);
+  assert.match(sent.messages.at(-1)!.content, /<project_context>\nProject: Lamp/);
   assert.match(sent.messages.at(-1)!.content, /Continue the scene[\s\S]*Writer's note: darker/);
 });
 

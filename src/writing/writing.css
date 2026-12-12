@@ -829,3 +829,45 @@
   color: #7a6a3a;
   letter-spacing: .02em;
 }
+
+/* Keep the writer's controls together and reserve the lower margin for draft status. */
+.swdr-write-toolbar { padding-inline: var(--spacing-4); }
+.swdr-w-tools-gap { flex: 1; }
+.swdr-write-save { font-size: inherit; margin-inline-end: var(--spacing-3); }
+.swdr-write-footer { padding-inline: var(--spacing-4); }
+.swdr-finder { flex-wrap: wrap; max-width: calc(100% - var(--spacing-10)); }
+.swdr-finder .swdr-w-quiet[aria-pressed=true] { background: var(--color-background-muted); color: var(--color-text-accent); }
+.swdr-finder [aria-label="Whole words"] { text-decoration: underline; }
+.swdr-typewriter { padding-block: 38dvh 50dvh; }
+.swdr-continuous:not(.swdr-compact) .swdr-pm { min-height: 80dvh; padding-block: 48pt 72pt; }
+.swdr-compact .swdr-pm { font-size: calc(.9375rem * var(--swdr-zoom, 1)); }
+
+@media (max-width: 60rem) {
+  .swdr-write-toolbar { gap: var(--spacing-0-5); padding-inline: var(--spacing-2); }
+  .swdr-write-toolbar :is(.ai-trigger, .script-tools-trigger, .export-actions > summary) {
+    font-size: 0;
+    gap: 0;
+    min-inline-size: 2rem;
+    padding-inline: var(--spacing-2);
+  }
+  .swdr-write-toolbar .script-tools-goal { display: none; }
+  .swdr-write-toolbar .swdr-w-element-trigger { min-width: 0; }
+  .swdr-write-toolbar .swdr-w-divider { display: none; }
+}
+@media (max-width: 42rem) {
+  .swdr-write-footer { gap: var(--spacing-1); padding-inline: var(--spacing-2); }
+  .swdr-write-footer:not(.swdr-writing-focus *) > span:last-child,
+  .swdr-w-page-control > :is(.swdr-w-element-name, [aria-hidden=true]:nth-last-child(2)) { display: none; }
+  .swdr-write-save { margin: 0; }
+  .swdr-w-tools-gap { flex: 0 0 100%; }
+  .swdr-write-toolbar { justify-content: space-between; }
+  .swdr-finder { max-width: unset; }
+}
+@media (max-width: 28rem) {
+  .swdr-write-toolbar .swdr-w-element-trigger { gap: var(--spacing-1); padding-inline: var(--spacing-1); font-size: var(--font-size-sm); }
+  .swdr-write-footer { padding-inline: var(--spacing-1); }
+  .swdr-write-footer .swdr-w-page-control { font-size: var(--font-size-xs); }
+}
+@media (max-width: 23rem) {
+  .swdr-w-page-control > :is(.swdr-w-words, [aria-hidden=true]) { display: none; }
+}

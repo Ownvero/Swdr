@@ -1,4 +1,5 @@
-import { Avatar } from '@astryxdesign/core/Avatar';
+import { CharacterAvatar } from './Portrait';
+export { CharacterAvatar } from './Portrait';
 import { Button } from '@astryxdesign/core/Button';
 import { Divider } from '@astryxdesign/core/Divider';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -6,7 +7,6 @@ import { Item } from '@astryxdesign/core/Item';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import type { Project, WorkspaceViewProps } from '../model';
-import { resolveCharacterPhoto } from './series-analysis';
 import type { CanonState } from './series-analysis';
 import type { Character, KnowledgeState, RelationshipState, StoryKind, StoryPoint } from './series-model';
 import { episodeCode, orderedEpisodes } from './source';
@@ -105,28 +105,6 @@ export const kindTokenColor: Record<StoryKind, TokenColor> = {
 };
 
 export type CanonLookup = Map<string, CanonState> | undefined;
-
-/** Portrait avatar for a story character with an initials fallback. */
-export function CharacterAvatar({ project, character, size = 40, shape = 'circle', decorative, highlighted }: {
-  project: Project;
-  character: Pick<Character, 'name' | 'aliases' | 'photoAssetId' | 'portraitUrl'>;
-  size?: 'xsm' | 'sm' | 'md' | 'lg' | 'xl' | 24 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96;
-  shape?: 'circle' | 'rounded' | 'square';
-  decorative?: boolean;
-  highlighted?: boolean;
-}) {
-  const src = resolveCharacterPhoto(project, character);
-  const ringStyle = highlighted
-    ? {
-        display: 'inline-flex',
-        borderRadius: shape === 'circle' ? 'var(--radius-full)' : 'var(--radius-container)',
-        boxShadow: '0 0 0 3px var(--color-background-surface), 0 0 0 5px var(--color-accent), var(--shadow-med)'
-      }
-    : { display: 'inline-flex' };
-  return <HStack as="span" align="center" aria-hidden={decorative || undefined} style={ringStyle}>
-    <Avatar src={src} name={character.name} size={size} shape={shape} tooltip={false} />
-  </HStack>;
-}
 
 /** Marks records that belong to the working draft or have changed since the latest approved canon. */
 export function CanonBadge({ id, states }: { id: string; states: CanonLookup }) {

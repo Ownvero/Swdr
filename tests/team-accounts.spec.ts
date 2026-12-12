@@ -18,13 +18,13 @@ const writer = { name: 'Wes Writer', email: 'wes@harbour.test', password: 'paper
 let server: TeamServer;
 test.beforeAll(async () => {
   test.setTimeout(120_000);
-  server = await startTeamServer({ signup: 'invite' });
+  server = await startTeamServer({ tls: true, signup: 'invite' });
 });
 test.afterAll(async () => { await server?.stop(); });
 
 async function context(browser: Browser): Promise<BrowserContext> {
   return browser.newContext({
-    viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL: server.origin
+    viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL: server.origin, ignoreHTTPSErrors: true
   });
 }
 
@@ -66,7 +66,6 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
 
     // Bootstrap: the operator command issues the first owner's workspace invitation.
     const bootstrap = await createWorkspaceInvitation(server.database, owner.email, 'workspace operator');
-    await ownerPage.goto('/');
     await loadDemo(ownerPage);
     await ownerPage.goto(`/#team?invite=${bootstrap.token}`);
     await expect(ownerPage.getByRole('heading', { name: 'Create your SWDR team account' })).toBeVisible();
@@ -105,6 +104,18 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     const link = await linkDialog.getByRole('textbox', { name: 'Invitation link' }).inputValue();
     expect(link).toMatch(new RegExp(`^${server.origin}/#team\\?invite=[A-Za-z0-9_-]{43}$`));
     await ownerPage.bringToFront();
+    if (browser.browserType().name() === 'chromium') {
+      // Headless Chromium cannot show the permission prompt. Exercise both decisions
+      // on this disposable origin without granting clipboard read access.
+      await ownerContext.grantPermissions([], { origin: server.origin });
+      await linkDialog.getByRole('button', { name: 'Copy link' }).click();
+      await expect(linkDialog.getByText('Clipboard unavailable. Copy the selected link manually.')).toBeVisible();
+      const field = linkDialog.getByRole('textbox', { name: 'Invitation link' });
+      await expect(field).toBeFocused();
+      expect(await field.evaluate((input: HTMLInputElement) =>
+        input.selectionStart === 0 && input.selectionEnd === input.value.length)).toBe(true);
+      await ownerContext.grantPermissions(['clipboard-write'], { origin: server.origin });
+    }
     await linkDialog.getByRole('button', { name: 'Copy link' }).click();
     await expect(linkDialog.getByRole('button', { name: 'Copied' })).toBeVisible();
     // Exercise a real paste because Playwright's clipboard-read permission is Chromium-specific.

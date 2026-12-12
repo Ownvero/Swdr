@@ -6,7 +6,7 @@ import { asObject, idField, TeamFault } from '../server/team-model.js';
 import { aiAllowance, createCheckout, requirePro } from '../server/team-billing.js';
 import { connectorStatus, createConnectorLink, revokeConnectorLinks } from '../server/team-mcp.js';
 import { completeReset, recoverWithKey, requestReset } from '../server/team-reset.js';
-import { aiModels, chargeAi, openRouterKey, readAiRequest, readKeys, streamAi } from '../server/team-ai.js';
+import { aiBudget, aiModels, chargeAi, openRouterKey, readAiRequest, readKeys, streamAi } from '../server/team-ai.js';
 import { conflictDetails, readAccounts, requireAccount, runTeamAction } from '../server/team-service.js';
 
 /**
@@ -119,8 +119,9 @@ export default async function handler(req: TeamRequest, res: ServerResponse): Pr
       return;
     }
     if (request.action === 'ai-models') {
-      await requireAccount(database, accounts, cookie);
-      res.end(JSON.stringify({ data: await aiModels(process.env, readKeys(request.keys)) }));
+      const account = await requireAccount(database, accounts, cookie);
+      const listing = await aiModels(process.env, readKeys(request.keys));
+      res.end(JSON.stringify({ data: { ...listing, budget: await aiBudget(database, account.email, listing.models) } }));
       return;
     }
     if (request.action === 'ai') {
@@ -128,7 +129,7 @@ export default async function handler(req: TeamRequest, res: ServerResponse): Pr
       const account = await requireAccount(database, accounts, cookie);
       const ask = readAiRequest(request);
       // Requests on the user's own key cost the workspace nothing; a higher ceiling still stops misuse.
-      await chargeAi(database, account.email, ask.model?.startsWith('mine-') ? 500 : aiAllowance(account.plan ?? 'free'));
+      await chargeAi(database, account.email, ask.model?.startsWith('mine-') ? 500 : aiAllowance(account.plan ?? 'free'), ask.model);
       const abort = new AbortController();
       res.once('close', () => { if (!res.writableFinished) abort.abort(); });
       let started = false;

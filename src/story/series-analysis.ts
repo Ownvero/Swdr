@@ -1,9 +1,10 @@
+import { credits, selectedPortrait } from './casting';
 import { sceneList, sourceFor } from '../model';
 import type { Episode, Project, SourceRef } from '../model';
 import { characterName } from '../writing/script-insights';
-import { episodeCode, exactSource, orderedEpisodes, sourceDocument } from './source';
-import { knowledgeStates, revealTime, sortStory, storySourceInScope } from './series-model';
-import type { Character, RelationshipState, StoryPoint, StoryState, StoryStore } from './series-model';
+import { episodeCode, orderedEpisodes, sourceDocument } from './source';
+import { knowledgeStates, revealTime, sortStory, storyEvidenceInScope } from './series-model';
+import type { Character, RelationshipState, StoryPoint, StoryScope, StoryState, StoryStore } from './series-model';
 import { primaryStoryDocument, storyBillings, storyStructure } from './story-profile';
 import type { StoryUnit } from './story-profile';
 
@@ -79,6 +80,7 @@ export interface CoPresenceInfo {
   firstSharedSource: SourceRef;
   firstSharedLabel: string;
   firstSharedHeading: string;
+  sharedSources: SourceRef[];
 }
 
 export interface PairConnection {
@@ -107,23 +109,15 @@ export interface PairConnection {
   asymmetric: boolean;
 }
 
-const coPresenceCache = new WeakMap<Project, Map<string, Map<string, CoPresenceInfo>>>();
-
-/**
- * Scans the project's scripts for every scene where two known characters both speak.
- * Cached per immutable Project reference so repeated reads across views are O(1).
- */
+/** A shared scene is evidence of presence, never evidence of a particular relationship. */
 export function scriptCoPresence(
   project: Project,
   characters: Character[],
-  documentId?: string
+  documentId?: string,
+  scope: StoryScope = {}
 ): Map<string, CoPresenceInfo> {
   if (characters.length < 2) return new Map();
-  const cacheKey = `${documentId ?? ''}|${characters.map(c => `${c.id}:${c.name}:${c.aliases.join(',')}`).join(';')}`;
-  let byKey = coPresenceCache.get(project);
-  const cached = byKey?.get(cacheKey);
-  if (cached) return cached;
-
+  const visible = storyEvidenceInScope(project, scope);
   const structure = storyStructure(project, documentId);
   const episodes = orderedEpisodes(project);
   const episodeById = new Map(episodes.map(item => [item.id, item]));
@@ -134,9 +128,10 @@ export function scriptCoPresence(
       .sort((a, b) => (positionById.get(a.episodeId ?? '') ?? 999) - (positionById.get(b.episodeId ?? '') ?? 999))
     : [primaryStoryDocument(project, documentId)].filter((item): item is NonNullable<typeof item> => Boolean(item && item.kind !== 'av'));
 
-  const knownLookup = new Map<string, Character>();
+  // A shared alias or first name is ambiguous. Never assign the last matching cast member by accident.
+  const knownLookup = new Map<string, Character | undefined>();
   for (const person of characters) {
-    for (const key of normalizedNames(person)) knownLookup.set(key, person);
+    for (const key of normalizedNames(person)) knownLookup.set(key, knownLookup.has(key) ? undefined : person);
   }
 
   const map = new Map<string, CoPresenceInfo>();
@@ -148,6 +143,7 @@ export function scriptCoPresence(
 
     for (let s = 0; s < scenes.length; s += 1) {
       const scene = scenes[s];
+      if (!visible(sourceFor(project, doc, { sceneId: scene.id }))) continue;
       const nextIndex = scenes[s + 1]?.index ?? doc.blocks.length;
       const inScene = new Map<string, { char: Character; ref: SourceRef }>();
 
@@ -158,7 +154,7 @@ export function scriptCoPresence(
         if (!cue || cue.length < 2) continue;
         const matched = knownLookup.get(cue.toLocaleLowerCase('en-GB'));
         if (matched && !inScene.has(matched.id)) {
-          inScene.set(matched.id, { char: matched, ref: exactSource(project, doc, block.id) });
+          inScene.set(matched.id, { char: matched, ref: sourceFor(project, doc, { blockId: block.id, sceneId: scene.id }) });
         }
       }
 
@@ -172,12 +168,15 @@ export function scriptCoPresence(
           const existing = map.get(key);
           if (existing) {
             existing.sharedScenes += 1;
+            existing.sharedSources.push(b.ref);
           } else {
-            const anchorRef = revealTime(project, a.ref) >= revealTime(project, b.ref) ? a.ref : b.ref;
+            // Map iteration is in cue order. Both characters have appeared at the second cue.
+            const anchorRef = b.ref;
             map.set(key, {
               pairKey: key,
               sharedScenes: 1,
               firstSharedSource: anchorRef,
+              sharedSources: [anchorRef],
               firstSharedLabel: structure.mode === 'episodic' ? docLabel : structure.unitCodeOfSource(anchorRef),
               firstSharedHeading: scene.heading || `Scene ${scene.number}`
             });
@@ -187,90 +186,37 @@ export function scriptCoPresence(
     }
   }
 
-  if (!byKey) {
-    byKey = new Map();
-    coPresenceCache.set(project, byKey);
-  }
-  byKey.set(cacheKey, map);
   return map;
 }
 
-/**
- * Returns EVERYONE `personId` connects with across formal relationships (both mutual and directed
- * A→B / B→A), recorded interactions, and live shared-scene co-presence in the scripts.
- */
+/** Read either side of the same pair index, keeping the meaning of directed turns. */
 export function characterConnections(
   project: Project,
   data: StoryState,
   personId: string,
   documentId?: string
 ): PairConnection[] {
-  const charById = new Map(data.characters.map(c => [c.id, c]));
-  if (!charById.has(personId)) return [];
-
-  const history = relationshipHistory(project, data.points);
-  const coPresence = scriptCoPresence(project, data.characters, documentId);
-  const interactionsByPair = new Map<string, StoryPoint[]>();
-  for (const point of sortStory(project, data.points.filter(p => p.kind === 'interaction' && p.participants.includes(personId)), 'reveal')) {
-    const key = pairKey(point.participants);
-    const list = interactionsByPair.get(key) ?? [];
-    list.push(point);
-    interactionsByPair.set(key, list);
-  }
-
-  const pairKeys = new Set<string>();
-  for (const key of history.keys()) {
-    if (key.split('/').includes(personId)) pairKeys.add(key);
-  }
-  for (const key of interactionsByPair.keys()) pairKeys.add(key);
-  for (const key of coPresence.keys()) {
-    if (key.split('/').includes(personId)) pairKeys.add(key);
-  }
-
-  const connections: PairConnection[] = [];
-  for (const key of pairKeys) {
-    const otherId = key.split('/').find(id => id !== personId);
-    const other = otherId ? charById.get(otherId) : undefined;
-    if (!other) continue;
-
-    const turns = history.get(key) ?? [];
-    let mutual: StoryPoint | undefined;
-    let outgoing: StoryPoint | undefined;
-    let incoming: StoryPoint | undefined;
-    let bond: string | undefined;
-
-    for (const { point } of turns) {
-      if (point.bond?.trim()) bond = point.bond.trim();
-      if (point.direction === 'directed' && point.participants.length === 2) {
-        if (point.participants[0] === personId) outgoing = point;
-        else if (point.participants[0] === other.id) incoming = point;
-      } else {
-        mutual = point;
-      }
-    }
-
-    const interactions = interactionsByPair.get(key) ?? [];
-    const co = coPresence.get(key);
-    const asymmetric = Boolean(outgoing || incoming);
-    const primaryState = outgoing?.relationship ?? mutual?.relationship ?? incoming?.relationship;
-
-    connections.push({
-      pairKey: key,
-      other,
-      mutual,
+  const pairs = connectionIndex(project, data, documentId).byCharacter.get(personId) ?? [];
+  const connections = pairs.map(pair => {
+    const fromA = pair.a.id === personId;
+    const outgoing = fromA ? pair.aToB : pair.bToA;
+    const incoming = fromA ? pair.bToA : pair.aToB;
+    return {
+      pairKey: pair.pairKey,
+      other: fromA ? pair.b : pair.a,
+      mutual: pair.mutual,
       outgoing,
       incoming,
-      relationshipTurns: turns,
-      bond,
-      primaryState,
-      interactions,
-      sharedScenes: co?.sharedScenes ?? 0,
-      firstSharedSource: co?.firstSharedSource ?? interactions[0]?.source ?? turns[0]?.point.source,
-      firstSharedLabel: co?.firstSharedLabel,
-      asymmetric
-    });
-  }
-
+      relationshipTurns: pair.relationshipTurns,
+      bond: pair.bond,
+      primaryState: outgoing?.relationship ?? pair.mutual?.relationship ?? incoming?.relationship,
+      interactions: pair.interactions,
+      sharedScenes: pair.sharedScenes,
+      firstSharedSource: pair.firstSharedSource,
+      firstSharedLabel: pair.firstSharedLabel,
+      asymmetric: pair.asymmetric
+    };
+  });
   return connections.sort((a, b) =>
     (Number(Boolean(b.primaryState)) - Number(Boolean(a.primaryState)))
     || ((b.relationshipTurns.length + b.interactions.length) - (a.relationshipTurns.length + a.interactions.length))
@@ -291,8 +237,20 @@ export interface CastPairSummary {
   interactions: StoryPoint[];
   sharedScenes: number;
   firstSharedSource?: SourceRef;
+  firstSharedLabel?: string;
+  sharedSources: SourceRef[];
   asymmetric: boolean;
 }
+
+interface ConnectionIndex {
+  project: Project;
+  documentId?: string;
+  list: CastPairSummary[];
+  byCharacter: Map<string, CastPairSummary[]>;
+}
+
+// One index per immutable query result. New scope, canon or script revisions invalidate it.
+const indexes = new WeakMap<StoryState, ConnectionIndex>();
 
 /** All active pairs across the whole cast (formal relationships + interaction/shared-scene pairs). */
 export function allPairConnections(
@@ -300,9 +258,15 @@ export function allPairConnections(
   data: StoryState,
   documentId?: string
 ): CastPairSummary[] {
+  return connectionIndex(project, data, documentId).list.slice();
+}
+
+function connectionIndex(project: Project, data: StoryState, documentId = data.scope?.documentId): ConnectionIndex {
+  const cached = indexes.get(data);
+  if (cached && cached.project === project && cached.documentId === documentId) return cached;
   const charById = new Map(data.characters.map(c => [c.id, c]));
   const history = relationshipHistory(project, data.points);
-  const coPresence = scriptCoPresence(project, data.characters, documentId);
+  const coPresence = scriptCoPresence(project, data.characters, documentId, data.scope);
   const interactionsByPair = new Map<string, StoryPoint[]>();
   for (const point of sortStory(project, data.points.filter(p => p.kind === 'interaction' && p.participants.length === 2), 'reveal')) {
     const key = pairKey(point.participants);
@@ -346,14 +310,27 @@ export function allPairConnections(
       interactions,
       sharedScenes: co?.sharedScenes ?? 0,
       firstSharedSource: co?.firstSharedSource ?? interactions[0]?.source ?? turns[0]?.point.source,
+      firstSharedLabel: co?.firstSharedLabel,
+      sharedSources: co?.sharedSources ?? [],
       asymmetric: Boolean(aToB || bToA)
     });
   }
-  return list.sort((x, y) =>
+  list.sort((x, y) =>
     (Number(Boolean(y.mutual || y.aToB || y.bToA)) - Number(Boolean(x.mutual || x.aToB || x.bToA)))
     || ((y.relationshipTurns.length + y.interactions.length) - (x.relationshipTurns.length + x.interactions.length))
     || (y.sharedScenes - x.sharedScenes)
   );
+  const byCharacter = new Map<string, CastPairSummary[]>();
+  for (const pair of list) {
+    for (const id of [pair.a.id, pair.b.id]) {
+      const group = byCharacter.get(id) ?? [];
+      group.push(pair);
+      byCharacter.set(id, group);
+    }
+  }
+  const index = { project, documentId, list, byCharacter };
+  indexes.set(data, index);
+  return index;
 }
 
 /** Events revealed after another event that happens later in story time. */
@@ -671,49 +648,19 @@ export interface CastLink {
   agent?: string;
 }
 
-interface ProductionPeopleShape {
-  documents?: Record<string, {
-    people?: Array<{ name?: string; type?: string; role?: string; status?: string; photoAssetId?: string; agent?: string }>;
-  }>;
-}
-
 function normalizedNames(character: Pick<Character, 'name' | 'aliases'>): Set<string> {
   const names = [character.name, ...character.aliases, character.name.split(/\s+/)[0] ?? ''];
   return new Set(names.map(item => item.trim().toLocaleLowerCase('en-GB')).filter(Boolean));
 }
 
-/** Finds a matching Cast member in any Production plan of the same project, linking Story Intelligence and Production. */
-export function findCastMatch(project: Project, character: Pick<Character, 'name' | 'aliases'>): CastLink | undefined {
-  const production = project.modules.production as ProductionPeopleShape | undefined;
-  if (!production?.documents) return undefined;
-  const targets = normalizedNames(character);
-  for (const plan of Object.values(production.documents)) {
-    for (const person of plan.people ?? []) {
-      if (person.type !== 'Cast' || !person.name) continue;
-      const key = person.name.trim().toLocaleLowerCase('en-GB');
-      const roleKey = (person.role ?? '').trim().toLocaleLowerCase('en-GB');
-      if (targets.has(key) || (roleKey && targets.has(roleKey))) {
-        return { name: person.name, artist: person.role ?? '', status: person.status, photoAssetId: person.photoAssetId, agent: person.agent };
-      }
-    }
-  }
-  return undefined;
+/** Only a reviewed link to a production record represents a casting assignment. */
+export function findCastMatch(_project: Project, character: Pick<Character, 'name' | 'aliases' | 'casting'>): CastLink | undefined {
+  const assigned = credits(character).find(entry => entry.performer.personId && entry.status !== 'Former');
+  return assigned && { name: character.name, artist: assigned.performer.name, status: assigned.status };
 }
 
-/** Resolves an uploaded character photo, linked cast photo, or a retained portrait URL. */
-export function resolveCharacterPhoto(project: Project, character: Pick<Character, 'name' | 'aliases' | 'photoAssetId' | 'portraitUrl'>): string | undefined {
-  if (character.photoAssetId) {
-    const asset = project.assets.find(item => item.id === character.photoAssetId);
-    if (asset?.dataUrl) return asset.dataUrl;
-  }
-  const cast = findCastMatch(project, character);
-  if (cast?.photoAssetId) {
-    const asset = project.assets.find(item => item.id === cast.photoAssetId);
-    if (asset?.dataUrl) return asset.dataUrl;
-  }
-  // Saved demos and archives can still carry the retired bundled portrait paths.
-  const url = character.portraitUrl;
-  return url && !url.startsWith('/portraits/') ? url : undefined;
+export function resolveCharacterPhoto(project: Project, character: Pick<Character, 'name' | 'aliases' | 'photoAssetId' | 'portraitUrl' | 'casting'>): string | undefined {
+  return selectedPortrait(project, character)?.url;
 }
 
 export interface CharacterStats {
@@ -841,9 +788,9 @@ function titleCaseName(cue: string): string {
 }
 
 /** Lightweight summary of what exists in the script(s) right now, used for empty-state onboarding on films, stage plays and series. */
-export function scriptDiscoveryPreview(project: Project, documentId?: string, asOfId?: string): ScriptDiscoveryPreview {
+export function scriptDiscoveryPreview(project: Project, documentId?: string, asOfId?: string, scope?: StoryScope): ScriptDiscoveryPreview {
   const structure = storyStructure(project, documentId);
-  const inScope = storySourceInScope(project, { documentId, asOfId });
+  const inScope = storyEvidenceInScope(project, { ...scope, documentId, asOfId });
   const docs = structure.mode === 'episodic'
     ? project.documents.filter(doc => doc.kind !== 'av')
     : [primaryStoryDocument(project, documentId)].filter((item): item is NonNullable<typeof item> => Boolean(item && item.kind !== 'av'));
@@ -903,7 +850,7 @@ export function scriptDiscoveryPreview(project: Project, documentId?: string, as
  */
 export function scanProjectScripts(project: Project, existing: StoryState, documentId?: string, asOfId?: string): ScriptScanResult {
   const structure = storyStructure(project, documentId);
-  const inScope = storySourceInScope(project, { documentId, asOfId });
+  const inScope = storyEvidenceInScope(project, { ...existing.scope, documentId, asOfId });
   const episodes = orderedEpisodes(project);
   const episodeById = new Map(episodes.map(item => [item.id, item]));
   const positionById = episodePositions(project);

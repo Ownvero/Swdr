@@ -2,7 +2,6 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
@@ -24,6 +23,7 @@ import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { DocumentKind, DocumentModel, Project, ScriptFolder } from './model';
 import { newDocument, newId, sceneList } from './model';
+import { Cover } from './Cover';
 import { PROJECT_LABELS } from './Home';
 import { episodeLabel } from './demo';
 import { getProductionPlan } from './production/model';
@@ -438,11 +438,15 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
 
   return <div className="swdr-page project-page" id="main-content">
     <header className="page-heading">
-      <div className="page-heading-text">
-        <Text type="supporting" className="page-eyebrow">{PROJECT_LABELS[project.kind]}{project.episodes.length ? ` · ${seasons.length} season${seasons.length === 1 ? '' : 's'} · ${project.episodes.length} episodes` : ''}{folders.length ? ` · ${folders.length} folder${folders.length === 1 ? '' : 's'}` : ''}</Text>
-        <Heading level={1}>{project.title}</Heading>
-        {project.synopsis && <Text type="supporting" as="p">{project.synopsis}</Text>}
-      </div>
+      <section className="project-jacket compact-jacket">
+        <Cover kind={project.kind} seed={project.title} />
+        <VStack className="jacket-copy" gap={2} hAlign="start">
+        <small>{PROJECT_LABELS[project.kind]}{project.episodes.length ? ` · ${seasons.length} season${seasons.length === 1 ? '' : 's'} · ${project.episodes.length} episodes` : ''}{folders.length ? ` · ${folders.length} folder${folders.length === 1 ? '' : 's'}` : ''}</small>
+        <h1>{project.title}</h1>
+        {project.synopsis && <p>{project.synopsis}</p>}
+        {current && <Button size="sm" label="Continue writing" endContent={<ArrowRight size={15} />} onClick={() => open(current.kind === 'av' ? 'av' : 'write', current)} />}
+        </VStack>
+      </section>
       <div className="page-actions">
         <Button label="Pitch one-sheet" icon={<Presentation size={16} aria-hidden="true" />} onClick={() => setPitch(true)} />
         <Button label="Import draft" icon={<Upload size={16} aria-hidden="true" />} onClick={() => open('import')} />
@@ -498,8 +502,6 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
     )}
     {pitch && <PitchSheet project={project} document={current} update={update} onClose={() => setPitch(false)} />}
 
-    <ProjectPulse tiles={pulse.tiles} steps={pulse.steps} onOpen={target => open(target === 'write' && current?.kind === 'av' ? 'av' : target)} />
-
     {current && <section className="current-strip" aria-label="Current document">
       <div className="current-strip-title">
         <Text type="label">{currentEpisode ? 'Current episode' : 'Current document'}</Text>
@@ -518,6 +520,8 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
         <card.icon size={20} aria-hidden="true" /><strong>{card.label}</strong><span>{card.text}</span>
       </button>)}
     </div>
+
+    <ProjectPulse tiles={pulse.tiles} steps={pulse.steps} onOpen={target => open(target === 'write' && current?.kind === 'av' ? 'av' : target)} />
 
     <div className="section-heading">
       <h2>{project.episodes.length ? 'Scripts and episodes' : 'Documents'}</h2>

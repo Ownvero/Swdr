@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Locator } from '@playwright/test';
-import { choose, expect, loadDemo, test } from './support/browser';
+import { productionLinks, choose, expect, loadDemo, test } from './support/browser';
 
 async function downloadCallSheet(sheet: Locator, version: number): Promise<string> {
   const downloading = sheet.page().waitForEvent('download');
@@ -52,6 +52,7 @@ test('resolves a cast clash, verifies costs and issues an acknowledged and reiss
   await issued.getByRole('button', { name: 'Close preview', exact: true }).click();
 
   const sections = page.getByRole('navigation', { name: 'Project sections' });
+  await productionLinks(page);
   await sections.getByRole('link', { name: 'Schedule', exact: true }).click();
   await page.getByRole('button', { name: 'Edit scheduled scene 1', exact: true }).click();
   await page.getByLabel(/^Start time/).fill('10:15');

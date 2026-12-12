@@ -15,7 +15,7 @@ const officeRelationship = 'http://schemas.openxmlformats.org/officeDocument/200
 const styleNames: Partial<Record<string, BlockKind>> = {
   scene: 'scene', sceneheading: 'scene', action: 'action', character: 'character', charactercue: 'character',
   dialogue: 'dialogue', parenthetical: 'parenthetical', transition: 'transition', shot: 'shot',
-  act: 'act', newact: 'act', endofact: 'act', note: 'note', general: 'action'
+  act: 'act', newact: 'act', endofact: 'act', note: 'note', general: 'general', castlist: 'castList'
 };
 const titleStyles: Record<string, keyof TitlePage> = {
   title: 'title', byline: 'byline', author: 'author', contact: 'contact', draftdate: 'draftDate'
@@ -111,7 +111,7 @@ function styleDocument() {
     character: [3100, 800], dialogue: [1430, 2000], parenthetical: [2200, 2410]
   };
   const types = Object.entries({
-    scene: 'Scene Heading', action: 'Action', character: 'Character', dialogue: 'Dialogue',
+    general: 'General', castList: 'Cast List', scene: 'Scene Heading', action: 'Action', character: 'Character', dialogue: 'Dialogue',
     parenthetical: 'Parenthetical', transition: 'Transition', shot: 'Shot', act: 'Act', note: 'Note',
     title: 'Title', byline: 'Byline', author: 'Author', contact: 'Contact', draftdate: 'Draft date'
   });

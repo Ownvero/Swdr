@@ -115,3 +115,13 @@ export async function choose(scope: Page | import('@playwright/test').Locator, l
     ? options.nth(option.index)
     : page.getByRole('option', { name: option, exact: typeof option === 'string' })).click();
 }
+
+/** Navigate through the same disclosure as a writer, including the compact editor rail. */
+export async function productionLinks(page: Page) {
+  const sections = page.getByRole('navigation', {name:'Project sections'});
+  const expand = sections.getByRole('button', {name:'Expand sidebar'});
+  if (await expand.isVisible()) await expand.click();
+  const toggle = sections.getByRole('button', { name: 'Production', exact: true });
+  if (!(await sections.getByRole('link', { name: 'Schedule', exact: true }).isVisible())) await toggle.click();
+  await expect(sections.getByRole('link', { name: 'Schedule', exact: true })).toBeVisible();
+}

@@ -235,7 +235,7 @@ export function paginateDocument(document: DocumentModel, options: { includeNote
   }
 
   function startElement(kind: BlockKind, keepWith: number): void {
-    const gap = row > 0 && (kind === 'scene' || kind === 'character' || kind === 'action' || kind === 'transition' || kind === 'act' || kind === 'shot' || kind === 'note') ? 1 : 0;
+    const gap = row > 0 && kind !== 'dialogue' && kind !== 'parenthetical' ? 1 : 0;
     if (row + gap + keepWith > lineCapacity) newPage();
     else row += gap;
   }

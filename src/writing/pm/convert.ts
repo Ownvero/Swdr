@@ -1,7 +1,6 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import { newId } from '../../model';
 import type { Block, BlockKind, StyleRange, TextStyle } from '../../model';
-import { isUppercaseElement } from '../layout';
 import { schema } from './schema';
 
 const SPEECH: BlockKind[] = ['parenthetical', 'dialogue'];
@@ -121,8 +120,8 @@ export function docToBlocks(doc: PMNode, previous: Block[], revisionLabel?: stri
   const blocks: Block[] = [];
   const read = (node: PMNode, dual?: 'left' | 'right') => {
     const kind = node.attrs.kind as BlockKind;
-    const raw = node.textContent;
-    const text = isUppercaseElement(kind) ? raw.toUpperCase() : raw;
+    // Case belongs to the manuscript and print display. Persist exactly what the writer entered.
+    const text = node.textContent;
     const before = prior.get(node.attrs.id);
     const styles = readStyles(node);
     const changed = !before || before.text !== text || before.kind !== kind || !sameStyles(before.styles, styles);
@@ -137,6 +136,7 @@ export function docToBlocks(doc: PMNode, previous: Block[], revisionLabel?: stri
     const revision = changed && revisionLabel ? revisionLabel : before?.revision ?? node.attrs.revision ?? undefined;
     const block: Block = {
       id: node.attrs.id, kind, text,
+      ...(before?.customType ? { customType: before.customType } : {}),
       ...(node.attrs.sceneId ? { sceneId: node.attrs.sceneId } : {}),
       ...(node.attrs.sceneNumber ? { sceneNumber: node.attrs.sceneNumber } : {}),
       ...(dual && kind === 'character' ? { dual } : {}),

@@ -84,6 +84,14 @@ export function useTeamDraft() {
   const [message, setMessage] = useState<string>();
   const cache = useRef<TeamCache | undefined>(undefined);
   const writes = useRef(Promise.resolve());
+  // The editor coalesces a typing burst. Mark it immediately, and drain it
+  // before applying a response that could otherwise replace the live text.
+  const pendingDraft = useRef<(() => void) | undefined>(undefined);
+  const [typing, setTyping] = useState(false);
+  const onPendingDraft = useCallback((flush?: () => void) => {
+    pendingDraft.current = flush;
+    setTyping(Boolean(flush));
+  }, []);
   const busy = useRef(false);
   const signingOut = useRef(false);
   const generation = useRef(0);
@@ -111,6 +119,7 @@ export function useTeamDraft() {
   }, []);
 
   const flush = useCallback(async () => {
+    pendingDraft.current?.();
     const opening = cache.current;
     if (!opening || busy.current || signingOut.current) return;
     if (!navigator.onLine) {
@@ -123,6 +132,7 @@ export function useTeamDraft() {
       if (opening.conflict || (!opening.pending && !opening.draft)) {
         const remote = await teamRequest<TeamProject>('open', { projectId: opening.head.project.id });
         if (!mount.current || generation.current !== stamp) return;
+        pendingDraft.current?.();
         const current = cache.current;
         if (!current) return;
         if (!sameAccess(current.head, remote)) {
@@ -160,6 +170,7 @@ export function useTeamDraft() {
         expectedRole: opening.head.grant.role, expectedEpisodeIds: opening.head.grant.episodeIds
       });
       if (!mount.current || generation.current !== stamp) return;
+      pendingDraft.current?.();
       const current = cache.current;
       if (!current) return;
       const outstanding = current.draft && current.draft !== pending.project;
@@ -181,6 +192,7 @@ export function useTeamDraft() {
       }
     } catch (error) {
       if (!mount.current || generation.current !== stamp) return;
+      pendingDraft.current?.();
       const current = cache.current;
       setMessage(errorMessage(error));
       if (error instanceof TeamRequestError) {
@@ -270,6 +282,7 @@ export function useTeamDraft() {
   }, [open, persist]);
 
   const close = useCallback(async () => {
+    pendingDraft.current?.();
     if (hasPendingEdits(cache.current)) {
       throw new Error('This draft has pending edits. Sync or resolve them before opening another team project.');
     }
@@ -279,6 +292,7 @@ export function useTeamDraft() {
 
   const signOut = useCallback(async (endSession: () => Promise<null>) => {
     if (signingOut.current) throw new Error('Sign-out is already in progress.');
+    pendingDraft.current?.();
     const pendingMessage = 'Sync or recover pending edits in the team workspace or the other SWDR tab before signing out.';
     if (hasPendingEdits(cache.current)) throw new Error(pendingMessage);
     signingOut.current = true;
@@ -366,5 +380,10 @@ export function useTeamDraft() {
     }
   }, [persist]);
 
-  return { state, localStatus, serverStatus, message, open, resume, close, signOut, forget, edit, acceptServer, resolve, flush, setPace };
+  const visibleLocalStatus: TeamLocalStatus = typing ? 'saving' : localStatus;
+  const visibleServerStatus: TeamServerStatus = typing && serverStatus === 'synced' ? 'pending' : serverStatus;
+  return {
+    state, localStatus: visibleLocalStatus, serverStatus: visibleServerStatus, onPendingDraft,
+    message, open, resume, close, signOut, forget, edit, acceptServer, resolve, flush, setPace
+  };
 }

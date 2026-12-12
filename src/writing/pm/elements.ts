@@ -18,10 +18,11 @@ export interface ElementSpec {
   enterEmpty: BlockKind;
   tab: BlockKind;
   shiftTab: BlockKind;
-  digit: number;
+  digit: number | null;
 }
 
 export const ELEMENTS: Record<BlockKind, ElementSpec> = {
+  general: { label: 'General', enter: 'general', enterEmpty: 'action', tab: 'scene', shiftTab: 'action', digit: 0 },
   scene: { label: 'Scene heading', enter: 'action', enterEmpty: 'action', tab: 'action', shiftTab: 'transition', digit: 1 },
   action: { label: 'Action', enter: 'action', enterEmpty: 'scene', tab: 'character', shiftTab: 'scene', digit: 2 },
   character: { label: 'Character', enter: 'dialogue', enterEmpty: 'action', tab: 'transition', shiftTab: 'action', digit: 3 },
@@ -29,17 +30,12 @@ export const ELEMENTS: Record<BlockKind, ElementSpec> = {
   dialogue: { label: 'Dialogue', enter: 'action', enterEmpty: 'action', tab: 'parenthetical', shiftTab: 'character', digit: 5 },
   transition: { label: 'Transition', enter: 'scene', enterEmpty: 'scene', tab: 'scene', shiftTab: 'character', digit: 6 },
   shot: { label: 'Shot', enter: 'action', enterEmpty: 'action', tab: 'action', shiftTab: 'action', digit: 7 },
-  note: { label: 'Note', enter: 'action', enterEmpty: 'action', tab: 'action', shiftTab: 'action', digit: 8 },
-  act: { label: 'Act', enter: 'scene', enterEmpty: 'scene', tab: 'scene', shiftTab: 'scene', digit: 9 }
+  castList: { label: 'Cast List', enter: 'action', enterEmpty: 'action', tab: 'action', shiftTab: 'character', digit: 8 },
+  note: { label: 'Note', enter: 'action', enterEmpty: 'action', tab: 'action', shiftTab: 'action', digit: null },
+  act: { label: 'New Act', enter: 'scene', enterEmpty: 'scene', tab: 'scene', shiftTab: 'scene', digit: 9 }
 };
 
-export const ELEMENT_ORDER = (Object.keys(ELEMENTS) as BlockKind[]).sort((a, b) => ELEMENTS[a].digit - ELEMENTS[b].digit);
-
-/** Label for the shortcut. Ctrl+digit is reserved by browsers for tab switching, so the
- *  page binds Ctrl+Alt+digit everywhere and also Ctrl/Cmd+digit for installed windows. */
-export function shortcutLabel(kind: BlockKind, mac = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '')): string {
-  return `${mac ? '⌘⌥' : 'Ctrl+Alt+'}${ELEMENTS[kind].digit}`;
-}
+export const ELEMENT_ORDER = (Object.keys(ELEMENTS) as BlockKind[]).sort((a, b) => (ELEMENTS[a].digit ?? 10) - (ELEMENTS[b].digit ?? 10));
 
 const SCENE_START = /^(?:INT\.?\/EXT|EXT\.?\/INT|I\/E|INT|EXT|EST)[.\s]/i;
 

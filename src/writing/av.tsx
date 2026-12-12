@@ -13,6 +13,8 @@ interface AVProps extends WorkspaceViewProps {
   target?: SourceRef;
   toolbarEnd?: ReactNode;
   saveLabel?: string;
+  storyScope?: import('../story/series-model').StoryScope;
+  storyAsOf?: string;
   onOpenSeries?: (characterId?: string) => void;
 }
 
@@ -32,7 +34,7 @@ function readImage(file: File): Promise<string> {
   });
 }
 
-export function AVView({ document, project, onStatus, onDocumentChange, onProjectChange, onOpenSource, onOpenSeries, readOnly, toolbarEnd, saveLabel, target }: AVProps) {
+export function AVView({ document, project, onStatus, onDocumentChange, onProjectChange, onOpenSource, storyScope, storyAsOf, onOpenSeries, readOnly, toolbarEnd, saveLabel, target }: AVProps) {
   const [storyboard, setStoryboard] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
   const [rowActions, setRowActions] = useState('');
@@ -174,7 +176,7 @@ export function AVView({ document, project, onStatus, onDocumentChange, onProjec
     </footer>
     {print.output}
     {storyOpen && isStoryProject(project) && (
-      <StoryDrawer
+      <StoryDrawer storyAsOf={storyAsOf} storyScope={storyScope}
         project={project}
         document={document}
         docked

@@ -1,4 +1,7 @@
-import { Badge } from '@astryxdesign/core/Badge';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Item } from '@astryxdesign/core/Item';
+import { Text } from '@astryxdesign/core/Text';
+import { VStack } from '@astryxdesign/core/VStack';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
@@ -7,15 +10,20 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from '@astryxdesign/core/Table';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { AlertTriangle, BookOpenCheck, CheckCircle2, CircleAlert, Download, Play, Square, Target } from 'lucide-react';
+import { Bookmark, BookOpenCheck, CheckCircle2, Download, Play, Square, Target } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { sceneList, sourceFor } from './model';
+import { sceneList } from './model';
+import { exactSource } from './story/source';
+import type { StoryScope } from './story/series-model';
 import type { DocumentModel, Project, WorkspaceViewProps } from './model';
-import { castVoices, formatIssues, scriptReport, tableReadLines, words } from './writing/script-insights';
+import { castVoices, formatIssues, languageIssues, scriptForTools, scriptReport, tableReadLines, words } from './writing/script-insights';
 import type { ReadOptions } from './writing/script-insights';
 
-type ToolProps = Pick<WorkspaceViewProps, 'project' | 'document' | 'onOpenSource' | 'onStatus'>;
-type ToolTab = 'report' | 'checks' | 'read' | 'goals';
+type ToolProps = Pick<WorkspaceViewProps, 'project' | 'document' | 'onOpenSource' | 'onStatus'> & {
+  storyAsOf?: string;
+  storyScope?: StoryScope;
+};
+type ToolTab = 'report' | 'checks' | 'bookmarks' | 'read' | 'goals';
 
 /* ---------- Writing goals (per viewer, per project; WriterDuet and Arc Studio benchmark) ---------- */
 
@@ -36,9 +44,19 @@ function writeGoal(project: Project, goal: GoalState) {
   try { localStorage.setItem(goalKey(project), JSON.stringify(goal)); } catch { /* storage unavailable */ }
 }
 
+// Neighbouring episodes retain their immutable block arrays while a writer edits this script.
+const totals = new WeakMap<DocumentModel['blocks'], number>();
+
 function projectWords(project: Project, document: DocumentModel): number {
-  return project.documents.reduce((sum, item) => sum + (item.id === document.id ? document : item).blocks
-    .reduce((total, block) => total + (block.kind === 'note' ? 0 : words(block.text)), 0), 0);
+  return project.documents.reduce((sum, item) => {
+    const blocks = (item.id === document.id ? document : item).blocks;
+    let count = totals.get(blocks);
+    if (count === undefined) {
+      count = blocks.reduce((total, block) => total + (block.kind === 'note' ? 0 : words(block.text)), 0);
+      totals.set(blocks, count);
+    }
+    return sum + count;
+  }, 0);
 }
 
 function written(day?: { start: number; end: number }) {
@@ -67,8 +85,10 @@ function useGoal(project: Project, document: DocumentModel) {
   }, [project, document]);
   useEffect(() => {
     setGoal(current => {
-      const day = current.days[today()];
-      const next = { ...current, days: { ...current.days, [today()]: { start: day?.start ?? total, end: total } } };
+      const date = today();
+      const day = current.days[date];
+      if (day?.end === total) return current;
+      const next = { ...current, days: { ...current.days, [date]: { start: day?.start ?? total, end: total } } };
       writeGoal(project, next);
       return next;
     });
@@ -78,44 +98,56 @@ function useGoal(project: Project, document: DocumentModel) {
 }
 
 export function ScriptTools(props: ToolProps) {
-  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState<string>();
   const { goal, total, setDaily } = useGoal(props.project, props.document);
   const done = written(goal.days[today()]);
   return <>
-    <button type="button" className="swdr-w-button script-tools-trigger" onClick={() => setOpen(true)} aria-haspopup="dialog">
+    <button type="button" className="swdr-w-button script-tools-trigger" aria-haspopup="dialog"
+      onClick={event => setActive(event.currentTarget.closest<HTMLElement>('[data-active-block-id]')?.dataset.activeBlockId ?? '')}>
       <BookOpenCheck size={15} aria-hidden="true" /> Script tools
-      {goal.daily > 0 && <span className={`script-tools-goal${done >= goal.daily ? ' is-met' : ''}`} title="Words written today against your daily goal">
+      {!props.storyAsOf && !props.storyScope && goal.daily > 0 && <span className={`script-tools-goal${done >= goal.daily ? ' is-met' : ''}`} title="Words written today against your daily goal">
         {done.toLocaleString()}/{goal.daily.toLocaleString()}</span>}
     </button>
-    {open && <ScriptToolsDialog {...props} goal={goal} total={total} setDaily={setDaily} onClose={() => setOpen(false)} />}
+    {active !== undefined && <ScriptToolsDialog {...props} active={active} goal={goal} total={total} setDaily={setDaily} onClose={() => setActive(undefined)} />}
   </>;
 }
 
-function ScriptToolsDialog({ project, document, onOpenSource, onStatus, goal, total, setDaily, onClose }: ToolProps & {
-  goal: GoalState; total: number; setDaily: (daily: number) => void; onClose: () => void;
+function ScriptToolsDialog({ project, document: manuscript, active, storyAsOf, storyScope, onOpenSource, onStatus, goal, total, setDaily, onClose }: ToolProps & {
+  active: string; goal: GoalState; total: number; setDaily: (daily: number) => void; onClose: () => void;
 }) {
   const [tab, setTab] = useState<ToolTab>('report');
+  const document = useMemo(() => scriptForTools(project, manuscript, storyAsOf, storyScope), [project, manuscript, storyAsOf, storyScope]);
+  const restricted = document !== manuscript;
   const report = useMemo(() => scriptReport(document), [document]);
-  const issues = useMemo(() => formatIssues(document), [document]);
-  const go = (blockId: string) => { onClose(); onOpenSource(sourceFor(project, document, { blockId })); };
-  const errors = issues.filter(issue => issue.severity === 'error').length;
+  const issues = useMemo(() => [
+    ...formatIssues(document).map(issue => ({ ...issue, category: 'Formatting' as const })),
+    ...languageIssues(document)
+  ], [document]);
+  const go = (blockId: string) => { onClose(); onOpenSource(exactSource(project, manuscript, blockId)); };
+  const title = restricted ? 'Visible passages' : document.title;
+  const summary = `${title} · ${report.pages} ${report.pages === 1 ? 'page' : 'pages'} · ${report.scenes} ${report.scenes === 1 ? 'scene' : 'scenes'}`;
 
   return <Dialog isOpen onOpenChange={value => { if (!value) onClose(); }} width={820}>
     <Layout
-      header={<DialogHeader title="Script tools" subtitle={`${document.title} · ${report.pages} ${report.pages === 1 ? 'page' : 'pages'} · ${report.scenes} scenes`} onOpenChange={value => { if (!value) onClose(); }} />}
+      header={<DialogHeader title="Script tools" subtitle={summary} onOpenChange={value => { if (!value) onClose(); }} />}
       content={<LayoutContent>
-        <div className="script-tools-body">
-          <TabList value={tab} onChange={value => setTab(value as ToolTab)} hasDivider role="tablist">
-            <Tab value="report" label="Report" />
-            <Tab value="checks" label={issues.length ? `Checks (${issues.length})` : 'Checks'} />
-            <Tab value="read" label="Table read" />
-            <Tab value="goals" label="Goals" />
+        {restricted && !document.blocks.length ? <Text>There are no passages in this script at the selected reveal.</Text> :
+        <VStack gap={4} style={{ minWidth: 0, minHeight: 'min(34rem, 70dvh)' }}>
+          <TabList value={tab} onChange={value => setTab(value as ToolTab)} hasDivider role="tablist" aria-label="Script tools">
+            <Tab value="report" panelId="tools-report" label="Report" />
+            <Tab value="checks" panelId="tools-checks" label={issues.length ? `Checks (${issues.length})` : 'Checks'} />
+            <Tab value="bookmarks" panelId="tools-bookmarks" label="Bookmarks" />
+            <Tab value="read" panelId="tools-read" label="Table read" />
+            {!restricted && <Tab value="goals" panelId="tools-goals" label="Goals" />}
           </TabList>
-          {tab === 'report' && <ReportTab report={report} title={document.title} />}
-          {tab === 'checks' && <ChecksTab issues={issues} errors={errors} go={go} />}
-          {tab === 'read' && <ReadTab document={document} report={report} onStatus={onStatus} />}
-          {tab === 'goals' && <GoalsTab goal={goal} total={total} setDaily={setDaily} />}
-        </div>
+          <VStack role="tabpanel" id={`tools-${tab}`} aria-label={tab} style={{ minWidth: 0 }}>
+            {tab === 'report' && <ReportTab report={report} title={title} />}
+            {tab === 'checks' && <ChecksTab issues={issues} document={document} go={go} />}
+            {tab === 'bookmarks' && <BookmarksTab projectId={project.id} document={document} active={active} go={go} />}
+            {tab === 'read' && <ReadTab document={document} report={report} onStatus={onStatus} />}
+            {!restricted && tab === 'goals' && <GoalsTab goal={goal} total={total} setDaily={setDaily} />}
+          </VStack>
+        </VStack>}
       </LayoutContent>}
     />
   </Dialog>;
@@ -192,24 +224,98 @@ function ReportTab({ report, title }: { report: ReturnType<typeof scriptReport>;
   </section>;
 }
 
-/* ---------- Formatting checks (WriterDuet formatting checker) ---------- */
+/* ---------- On-demand review and private bookmarks ---------- */
 
-function ChecksTab({ issues, errors, go }: { issues: ReturnType<typeof formatIssues>; errors: number; go: (blockId: string) => void }) {
+type PassageProps = { document: DocumentModel; go: (blockId: string) => void };
+type Check = ReturnType<typeof languageIssues>[number]
+  | (ReturnType<typeof formatIssues>[number] & { category: 'Formatting' });
+
+function ChecksTab({ issues, document, go }: PassageProps & { issues: Check[] }) {
+  const [filter, setFilter] = useState('All checks');
+  const [limit, setLimit] = useState(25);
+  const lines = useMemo(() => new Map(document.blocks.map((block, index) => [block.id, index])), [document]);
+  const categories = [...new Set(issues.map(issue => issue.category))];
+  const filtered = filter === 'All checks' ? issues : issues.filter(issue => issue.category === filter);
   if (!issues.length) return <section className="script-tools-section script-tools-clear" aria-label="Formatting checks">
     <CheckCircle2 size={28} aria-hidden="true" />
     <h3>Formatting looks clean</h3>
-    <p className="script-tools-muted">Scene headings, cues, dialogue, parentheticals, transitions and scene numbers all pass.</p>
+    <p className="script-tools-muted">No common errors found in headings, dialogue structure or English prose.</p>
   </section>;
-  return <section className="script-tools-section" aria-label="Formatting checks">
-    <p className="script-tools-muted">{errors} {errors === 1 ? 'problem' : 'problems'} and {issues.length - errors} {issues.length - errors === 1 ? 'suggestion' : 'suggestions'}. Choose one to jump to it in the script.</p>
-    <ul className="script-tools-issues">{issues.slice(0, 80).map((issue, index) => <li key={`${issue.blockId}-${index}`}>
-      <button type="button" onClick={() => go(issue.blockId)}>
-        {issue.severity === 'error' ? <CircleAlert size={16} aria-hidden="true" className="is-error" /> : <AlertTriangle size={16} aria-hidden="true" className="is-warning" />}
-        <span>{issue.message}</span>
-        <Badge variant={issue.severity === 'error' ? 'error' : 'warning'} label={issue.severity === 'error' ? 'Fix' : 'Check'} />
-      </button>
-    </li>)}</ul>
-  </section>;
+  return <VStack as="section" aria-label="Review suggestions" gap={3}>
+    <HStack gap={3} wrap="wrap" align="center" justify="between">
+      <Text weight="semibold">{filtered.length} {filtered.length === 1 ? 'finding' : 'findings'} to review</Text>
+      {categories.length > 1 && <Selector label="Check type" isLabelHidden size="sm" value={filter}
+        onChange={value => { setFilter(value); setLimit(25); }}
+        options={['All checks', ...categories].map(value => ({ label: value, value }))} />}
+    </HStack>
+    <Text type="supporting">English spelling and grammar checks skip dialogue. Open a passage to decide what to change.</Text>
+    <VStack as="ul" gap={2} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {filtered.slice(0, limit).map((issue, index) => {
+        const line = lines.get(issue.blockId)!;
+        const compare = issue.compareBlockId ? lines.get(issue.compareBlockId) : undefined;
+        const text = document.blocks[line].text;
+        const start = 'from' in issue ? Math.max(0, issue.from - 36) : 0;
+        const excerpt = (start ? '…' : '') + text.slice(start, start + 95) + (start + 95 < text.length ? '…' : '');
+        return <VStack as="li" key={`${issue.blockId}-${index}`} gap={1} style={{ borderBottom: '1px solid var(--color-border)', paddingBottom: 'var(--spacing-2)' }}>
+          <Item label={issue.message} labelLines={3} description={excerpt} descriptionLines={2} density="compact" />
+          <HStack gap={2} align="center" wrap="wrap">
+            <Text type="supporting" style={{ color: issue.severity === 'error' ? 'var(--color-text-error)' : 'var(--color-text-secondary)' }}>{issue.severity === 'error' ? 'Format error' : issue.category}</Text>
+            <Button size="sm" variant="secondary" label={`Open line ${line + 1}`} onClick={() => go(issue.blockId)} />
+            {compare !== undefined && compare !== line && <Button size="sm" variant="ghost"
+              label={`Compare line ${compare + 1}`} onClick={() => go(document.blocks[compare].id)} />}
+          </HStack>
+        </VStack>;
+      })}
+    </VStack>
+    {limit < filtered.length && <Button label="Show more checks" variant="secondary" onClick={() => setLimit(limit + 25)} />}
+  </VStack>;
+}
+
+// Only IDs go into this device's storage. Rebuild every excerpt from the currently visible draft.
+function readBookmarks(key: string): Set<string> {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    if (Array.isArray(ids) && ids.every(id => typeof id === 'string')) return new Set(ids);
+  } catch { /* unavailable storage is reported when a save is requested */ }
+  return new Set();
+}
+
+function BookmarksTab({ projectId, document, active, go }: PassageProps & { projectId: string; active: string }) {
+  const key = 'swdr-bookmarks:' + JSON.stringify([projectId, document.id]);
+  const [ids, setIds] = useState(() => readBookmarks(key));
+  const [error, setError] = useState(false);
+  const current = document.blocks.find(block => block.id === active);
+  const marked = document.blocks.map((block, index) => ({ block, line: index + 1 })).filter(({ block }) => ids.has(block.id));
+
+  function save(id: string, add: boolean) {
+    const next = readBookmarks(key);
+    if (add) next.add(id);
+    else next.delete(id);
+    try {
+      localStorage.setItem(key, JSON.stringify([...next]));
+      setIds(next);
+      setError(false);
+    } catch { setError(true); }
+  }
+
+  return <VStack as="section" aria-label="Script bookmarks" gap={4}>
+    <Text type="supporting">Bookmarks stay on this device and follow the line when you edit it.</Text>
+    {current && !ids.has(active) && <VStack gap={2}>
+      <Text maxLines={2}>{current.text || 'Blank line'}</Text>
+      <HStack><Button label="Bookmark this line" size="sm" variant="primary" icon={<Bookmark aria-hidden="true" />} onClick={() => save(active, true)} /></HStack>
+    </VStack>}
+    {!current && <Text>Place the cursor in a visible passage to bookmark it.</Text>}
+    {error && <Text style={{ color: 'var(--color-text-error)' }} role="alert">Could not update bookmarks. Check this browser’s storage settings.</Text>}
+    {marked.length > 0 && <VStack as="ol" gap={3} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {marked.map(({ block, line }) => <VStack as="li" key={block.id} gap={2}>
+        <Text maxLines={2}>{block.text || 'Blank line'}</Text>
+        <HStack gap={2} wrap="wrap">
+          <Button size="sm" variant="secondary" label={`Open line ${line}`} onClick={() => go(block.id)} />
+          <Button size="sm" variant="ghost" label="Remove bookmark" aria-label={`Remove bookmark on line ${line}`} onClick={() => save(block.id, false)} />
+        </HStack>
+      </VStack>)}
+    </VStack>}
+  </VStack>;
 }
 
 /* ---------- Table read with a voice per character (Celtx Read Through) ---------- */

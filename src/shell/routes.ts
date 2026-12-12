@@ -1,3 +1,4 @@
+import type { StoryScope } from '../story/series-model';
 import type { DocumentModel, Project } from '../model';
 import { isStoryProject, storyWorkspaceTitle } from '../story/story-profile';
 export { episodeCode, orderedEpisodes } from '../story/source';
@@ -21,6 +22,8 @@ export interface Route {
   character?: string;
   /** Story cutoff; an empty value explicitly reveals the whole script or series. */
   storyAsOf?: string;
+  /** Story filters are distinct from the active manuscript scene. */
+  storyScope?: Pick<StoryScope, 'season' | 'episodeId' | 'sceneId'>;
 }
 
 const projectViews = new Set<Destination>(['project', 'write', 'outline', 'av', 'story', 'editorial', 'production', 'creator', 'media', 'import']);
@@ -40,7 +43,11 @@ export function parseRoute(location: Pick<Location, 'hash' | 'pathname'> = windo
     projectId, documentId: documentId || undefined, view: view as Destination, revisionId: params.get('rev') ?? undefined,
     sceneId: params.get('scene') ?? undefined, blockId: params.get('block') ?? undefined, shotId: params.get('shot') ?? undefined,
     tab: params.get('tab') ?? undefined, character: params.get('character') ?? undefined,
-    storyAsOf: params.get('asOf') ?? undefined
+    storyAsOf: params.get('asOf') ?? undefined,
+    storyScope: params.has('group') || params.has('unit') || params.has('focusScene') ? {
+      season: params.has('group') ? Number(params.get('group')) || 0 : undefined,
+      episodeId: params.get('unit') || undefined, sceneId: params.get('focusScene') || undefined
+    } : undefined
   };
 }
 
@@ -60,12 +67,15 @@ export function encodeRoute(route: Route): string {
   if (route.tab) params.set('tab', route.tab);
   if (route.character) params.set('character', route.character);
   if (route.storyAsOf !== undefined) params.set('asOf', route.storyAsOf);
+  if (route.storyScope?.season !== undefined) params.set('group', String(route.storyScope.season));
+  if (route.storyScope?.episodeId) params.set('unit', route.storyScope.episodeId);
+  if (route.storyScope?.sceneId) params.set('focusScene', route.storyScope.sceneId);
   const query = params.size ? `?${params}` : '';
   return `#p/${route.projectId}/${route.view}${route.documentId ? `/${route.documentId}` : ''}${query}`;
 }
 
 export const SECTION_LABELS: Record<Destination, string> = {
-  home: 'Projects', team: 'Team', review: 'Review', project: 'Overview', write: 'Script', outline: 'Outline',
+  home: 'Projects', team: 'Team', review: 'Review', project: 'Overview', write: 'Write', outline: 'Outline',
   av: 'AV script', story: 'Series Intelligence', editorial: 'Editorial', production: 'Production', creator: 'Creator studio', media: 'Files & media', import: 'Import'
 };
 
@@ -115,5 +125,5 @@ export function sectionsFor(project: Project): { story: boolean; series: boolean
 export function parentRoute(route: Route): Route {
   if (route.view === 'home') return route;
   if (!route.projectId || route.view === 'project') return { view: 'home' };
-  return { view: 'project', projectId: route.projectId, documentId: route.documentId };
+  return { view: 'project', projectId: route.projectId, documentId: route.documentId, storyAsOf: route.storyAsOf, storyScope: route.storyScope };
 }
