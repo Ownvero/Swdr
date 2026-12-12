@@ -136,6 +136,16 @@ export function WritingView(props: WritingProps) {
     setPopoverState(next);
   }, []);
 
+  // A role change can arrive without a single manuscript change. ProseMirror
+  // caches editability on each view update, so refresh it independently of text.
+  useLayoutEffect(() => {
+    view.current?.setProps({ editable: () => !latest.current.readOnly });
+    if (readOnly) {
+      setPopover(null);
+      setElementMenuOpen(false);
+    }
+  }, [readOnly, setPopover]);
+
   const project = useDeferredValue(props.project);
   const scriptIndex = useMemo(() => indexProject(project, deferred, active.id, props.storyAsOf, props.storyScope),
     [project, deferred, active.id, props.storyAsOf, props.storyScope]);
@@ -183,7 +193,11 @@ export function WritingView(props: WritingProps) {
     // SmartType: offered when the caret sits at the end of a heading, cue or transition.
     if (popoverRef.current?.mode === 'elements') return;
     const { selection } = state;
-    if (!found || editor.composing || !selection.empty || !editor.hasFocus() || latest.current.readOnly) { if (popoverRef.current) setPopover(null); return; }
+    if (!found || !['scene', 'character', 'transition'].includes(found.node.attrs.kind) ||
+        editor.composing || !selection.empty || !editor.hasFocus() || latest.current.readOnly) {
+      if (popoverRef.current) setPopover(null);
+      return;
+    }
     const text = found.node.textContent;
     const atEnd = selection.$from.parentOffset === found.node.content.size;
     const key = `${found.node.attrs.id}:${text}`;
@@ -326,6 +340,7 @@ export function WritingView(props: WritingProps) {
       },
       ...clipboardProps,
       dispatchTransaction(tr) {
+        if (latest.current.readOnly && tr.docChanged && !tr.getMeta('swdr-external')) return;
         // Paste, cut and drop are always their own undo step.
         if (['paste', 'cut', 'drop'].includes(tr.getMeta('uiEvent'))) closeHistory(tr);
         const prevChildCount = editor.state.doc.childCount;
@@ -951,7 +966,7 @@ function syncSelection(editor: EditorView) {
   if (!dom || !dom.anchorNode || !dom.focusNode || !editor.dom.contains(dom.anchorNode) || !editor.dom.contains(dom.focusNode)) return;
   try {
     const anchor = editor.posAtDOM(dom.anchorNode, dom.anchorOffset);
-    const head = editor.posAtDOM(dom.focusNode, dom.focusOffset);
+    const head = dom.isCollapsed ? anchor : editor.posAtDOM(dom.focusNode, dom.focusOffset);
     const { selection } = editor.state;
     if (selection.anchor === anchor && selection.head === head) return;
     const $anchor = editor.state.doc.resolve(anchor);

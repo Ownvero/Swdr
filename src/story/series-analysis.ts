@@ -3,7 +3,7 @@ import { sceneList, sourceFor } from '../model';
 import type { Episode, Project, SourceRef } from '../model';
 import { characterName } from '../writing/script-insights';
 import { episodeCode, orderedEpisodes, sourceDocument } from './source';
-import { knowledgeStates, revealTime, sortStory, storyEvidenceInScope } from './series-model';
+import { openQuestion, knowledgeStates, revealTime, sortStory, storyEvidenceInScope } from './series-model';
 import type { Character, RelationshipState, StoryPoint, StoryScope, StoryState, StoryStore } from './series-model';
 import { primaryStoryDocument, storyBillings, storyStructure } from './story-profile';
 import type { StoryUnit } from './story-profile';
@@ -412,14 +412,14 @@ export function storyChecks(project: Project, data: StoryState, visible: Array<E
 
   // 1. Open story questions & unconfirmed beliefs (setups waiting for payoffs)
   for (const state of knowledgeStates(project, data.points)) {
-    if (state.knowledge !== 'Unresolved' && state.knowledge !== 'Believes') continue;
+    if (!openQuestion(state)) continue;
     const raised = sortStory(project, data.points.filter(point => point.kind === 'knowledge'
       && point.factKey?.trim().toLowerCase() === state.factKey?.trim().toLowerCase()
       && point.participants[0] === state.participants[0]), 'reveal')[0] ?? state;
     const open = Math.max(0, lastVisible - at(raised));
     checks.push({
       id: `open:${state.participants[0]}:${state.factKey}`, kind: 'open-thread', characterIds: state.participants,
-      title: `${state.knowledge === 'Believes' ? 'Unconfirmed belief' : 'Open question'}: ${state.title}`,
+      title: `${state.knowledge === 'Believes' ? 'Unconfirmed belief' : state.knowledge === 'Suspects' ? 'Suspicion' : 'Open question'}: ${state.title}`,
       detail: `Raised in ${code(at(raised))}${open ? `, still ${state.knowledge === 'Believes' ? 'unconfirmed' : 'unanswered'} ${open} ${open === 1 ? unitNoun : unitPlural} later` : ''}. Pay it off or record the answer.`,
       records: raised === state ? [state] : [raised, state]
     });
@@ -679,7 +679,7 @@ export function characterSummaryStats(project: Project, data: StoryState, person
   const own = sortStory(project, data.points.filter(point => point.participants.includes(personId)), 'reveal');
   const unitIds = new Set(own.map(point => structure.unitOfSource(point.source)?.id).filter(Boolean));
   const pairs = new Set(own.filter(point => point.kind === 'relationship').map(point => pairKey(point.participants)));
-  const openQuestions = knowledgeStates(project, own).filter(point => point.knowledge === 'Unresolved' || point.knowledge === 'Believes').length;
+  const openQuestions = knowledgeStates(project, own).filter(openQuestion).length;
   return {
     records: own.length,
     episodes: unitIds.size,

@@ -56,9 +56,10 @@ test('story threads link marked events to source lines and surface unanswered se
   await expect(threads).toContainText('Setup · Flashback');
   await expect(threads.getByRole('button', {name:/Line \d+/}).first()).toBeVisible();
   await tabs.getByRole('button', {name:/^Continuity/}).click();
-  await expect(page.getByText(/No linked payoff in this view/)).toBeVisible();
+  const unanswered = page.locator('.evidence-line').filter({hasText:'Open thread · The first cancellation'});
+  await expect(unanswered).toContainText('No linked payoff in this view');
   await page.reload();
   await expect(page.getByRole('heading', { name:'Arc timeline' })).toBeVisible();
-  await expect(page.getByText(/No linked payoff in this view/)).toHaveCount(0);
+  await expect(unanswered).toHaveCount(0);
   expect(pageFaults).toEqual([]);
 });

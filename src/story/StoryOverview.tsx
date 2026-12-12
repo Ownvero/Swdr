@@ -26,6 +26,11 @@ export function StoryOverview({ project, data, structure, units, checks, conflic
   const count = (id: string) => appearances.get(id)?.size ?? 0;
   const ensemble = data.characters.slice().sort((a, b) => count(b.id) - count(a.id)).slice(0, 6);
   const events = sortStory(project, data.points.filter(row => row.kind === 'event'), 'reveal');
+  const byThread = new Map<string, typeof events[number]>();
+  for (const record of sortStory(project, data.points.filter(point => point.storyline), 'reveal')) {
+    byThread.delete(record.storyline!);
+    byThread.set(record.storyline!, record);
+  }
   const questions = checks.filter(check => check.kind === 'open-thread');
   const scope = data.scope;
   const limited = scope?.asOfId || scope?.episodeId || scope?.season || scope?.sceneId;
@@ -75,8 +80,14 @@ export function StoryOverview({ project, data, structure, units, checks, conflic
       </VStack>)}
       {!events.length && <Text color="secondary">No events recorded in this selection.</Text>}
     </VStack>} side={<VStack gap={2}>
-      <HStack justify="between" align="center"><Heading level={2}>Open questions</Heading>
+      <HStack justify="between" align="center"><Heading level={2}>{byThread.size ? 'Active storylines' : 'Open questions'}</Heading>
         <Button size="sm" label="View threads" variant="ghost" onClick={() => onTab('Story map')} endContent={more}/></HStack>
+      {Array.from(byThread.values()).reverse().slice(0,3).map(point => <VStack key={point.id} className="evidence-line" gap={1} hAlign="start">
+        <Text weight="semibold">{point.storyline}</Text>
+        <Text color="secondary">{point.title}</Text>
+        <SourceButton project={project} source={point.source} onOpen={onOpen}/>
+      </VStack>)}
+      {byThread.size > 0 && <Heading level={2}>Open questions</Heading>}
       {questions.slice(0,4).map(check => <VStack key={check.id} className="evidence-line" gap={1} hAlign="start">
         <Text weight="semibold">{check.title}</Text>
         {check.records.map(row => <SourceButton key={row.id} project={project} source={row.source} onOpen={onOpen}/>)}

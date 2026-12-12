@@ -349,10 +349,11 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
           {editor && <button onClick={() => showPanel('review')} aria-expanded={panel === 'review'}><Link size={15}/> Issue &amp; review</button>}
         </div>
         {state?.conflict && <section className="team-panel" aria-label="Edit conflict">
-          <h3>Another writer changed this draft</h3>
-          <p>Choose whether to keep your version in the draft history before reopening the synced version.</p>
+          <h3>{state.conflict.paths.includes('access') ? 'Your unsynced edits are saved on this device' : 'Another writer changed this draft'}</h3>
+          <p>{editor ? 'Choose whether to keep your version in the draft history before reopening the synced version.'
+            : 'You now have read-only access. Copy your edits before reopening the team draft.'}</p>
           <div className="team-inline-form">
-            <button onClick={() => draft.resolve('stash')}>Stash my script</button>
+            {editor && <button onClick={() => draft.resolve('stash')}>Stash my script</button>}
             <button onClick={() => draft.resolve('server')}>Discard local edit and use team draft</button>
           </div>
         </section>}

@@ -13,7 +13,7 @@ import { ArrowUpRight, BookOpen, HelpCircle, ScanSearch, Users, X } from 'lucide
 import { useEffect, useMemo, useState } from 'react';
 import type { DocumentModel, Project, SourceRef } from '../model';
 import { characterConnections, scriptDiscoveryPreview } from '../story/series-analysis';
-import { getStory, knowledgeStates, queryStory, sortStory } from '../story/series-model';
+import { openQuestion, getStory, knowledgeStates, queryStory, sortStory } from '../story/series-model';
 import { episodeCode, exactSource, orderedEpisodes } from '../story/source';
 import { storyStructure } from '../story/story-profile';
 import { Glyph } from '../story/StoryControls';
@@ -74,7 +74,7 @@ export function StoryDrawer({ project, document, activeBlockId, storyAsOf, story
     [project, activeData, asOfId, document.id, storyScope]
   );
   const openQuestions = useMemo(
-    () => knowledgeStates(project, scoped.points).filter(item => item.knowledge === 'Unresolved' || item.knowledge === 'Believes'),
+    () => knowledgeStates(project, scoped.points).filter(openQuestion),
     [project, scoped.points]
   );
 

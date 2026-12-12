@@ -46,3 +46,17 @@ test('setup, payoff and calendar prompts use only authored evidence within the b
   assert.deepEqual(storyWarnings([setup, { ...payoff, timing:'Alternative chronology' }]), []);
   assert.deepEqual(storyWarnings([setup, { ...payoff, storyDate:'Late October' }]), []);
 });
+
+test('a known fact before its specified discovery is reviewable, a suspicion or later audience disclosure is not', () => {
+  const {first, last} = harbour();
+  const known: StoryPoint = { ...first, kind:'knowledge', participants:['Mae'], knowledge:'Confirmed',
+    causeId:last.id, factKey:'owner', storyOrder:4, factType:undefined };
+  const discovery = { ...last, storyOrder:5 };
+  const review = continuityConflicts([known, discovery]);
+  assert.equal(review.length, 1);
+  assert.match(review[0].title, /knowledge/i);
+  assert.equal(continuityConflicts([{...known, knowledge:'Suspects'}, discovery]).length, 0);
+  assert.equal(continuityConflicts([{...known, storyOrder:6}, discovery]).length, 0);
+  assert.equal(continuityConflicts([known, {...discovery, timing:'Uncertain'}]).length, 0);
+  assert.equal(continuityConflicts([known, {...known, id:'other', knowledge:'Unaware'}]).length, 1);
+});

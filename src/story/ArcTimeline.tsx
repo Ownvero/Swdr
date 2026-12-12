@@ -7,7 +7,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useMemo, useState } from 'react';
 import type { Project, WorkspaceViewProps } from '../model';
-import { sortStory } from './series-model';
+import { openQuestion, sortStory } from './series-model';
 import type { StoryPoint, StoryState } from './series-model';
 import type { StoryStructure, StoryUnit } from './story-profile';
 import { Pane, PaneHeading } from './StoryControls';
@@ -60,7 +60,7 @@ export function ArcTimeline({ project, structure, data, units, onOpen, onEdit, o
     }
     const threads: Thread[] = [];
     for (const [key, records] of facts) {
-      const first = records.findIndex(point => point.knowledge === 'Unresolved' || point.knowledge === 'Believes');
+      const first = records.findIndex(openQuestion);
       if (first < 0) continue;
       const answer = records.slice(first + 1).find(point => point.knowledge === 'Confirmed' || point.knowledge === 'Refuted');
       const start = columnOf(records[first]);

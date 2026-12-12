@@ -157,7 +157,11 @@ test('accounts, invitations and membership against PostgreSQL over HTTP', { skip
     await call('owner', 'grant', { projectId, email: email('writer'), role: 'viewer', episodeIds: [pilot.id] });
     const denied = await call<TeamProject>('writer', 'save', save({ ...before, version: 2 }, edit), 403);
     assert.match(denied.error ?? '', /Editing access is required/);
-    assert.equal((await call<TeamProject>('writer', 'open', { projectId })).data?.grant.role, 'viewer');
+    const readable = (await call<TeamProject>('writer', 'open', { projectId })).data!;
+    assert.equal(readable.grant.role, 'viewer');
+    assert.deepEqual(readable.project.documents.map(document => document.episodeId), [pilot.id]);
+    assert.deepEqual(denied.latest, readable);
+    assert.deepEqual(denied.conflicts, ['access']);
     await call('owner', 'grant', { projectId, email: email('writer'), role: 'viewer', episodeIds: null });
     assert.equal((await call<TeamProject>('writer', 'open', { projectId })).data?.project.documents.length, 2);
   });

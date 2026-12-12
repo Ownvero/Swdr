@@ -4,7 +4,7 @@
  */
 import { sceneList, sourceFor } from '../model';
 import type { Block, DocumentModel, Project, SourceRef } from '../model';
-import { getStory, knowledgeStates, queryStory, relationshipStates, sortStory, storyEvidenceInScope, type StoryScope } from '../story/series-model';
+import { openQuestion, getStory, knowledgeStates, queryStory, relationshipStates, sortStory, storyEvidenceInScope, type StoryScope } from '../story/series-model';
 import { episodeCode, exactSource } from '../story/source';
 import { isStoryProject, storyStructure } from '../story/story-profile';
 import { scriptReport } from '../writing/script-insights';
@@ -188,7 +188,7 @@ export function reviewMaterial(project: Project, document: DocumentModel | undef
         return `- ${cite(edge.source)} ${edge.participants.map(nameOf).join(' & ')}: ${edge.relationship} (${edge.title}${tag ? `, ${tag}` : ''})`;
       }).join('\n')}`);
     }
-    const openThreads = knowledgeStates(project, scoped.points).filter(item => item.knowledge === 'Unresolved' || item.knowledge === 'Believes');
+    const openThreads = knowledgeStates(project, scoped.points).filter(openQuestion);
     if (openThreads.length) {
       parts.push(`${title} — Open story questions:\n${openThreads.slice(0, 8).map(item => {
         const tag = tagOf(item.source);

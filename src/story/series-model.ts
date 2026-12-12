@@ -313,6 +313,10 @@ export function relationshipStates(project: Project, points: StoryPoint[]): Stor
   return [...states.values()];
 }
 
+export function openQuestion(point: StoryPoint) {
+  return point.knowledge === 'Unresolved' || point.knowledge === 'Believes' || point.knowledge === 'Suspects';
+}
+
 export function knowledgeStates(project: Project, points: StoryPoint[]): StoryPoint[] {
   const states = new Map<string, StoryPoint>();
   for (const point of sortStory(project, points.filter(item => item.kind === 'knowledge'), 'reveal')) {
@@ -349,20 +353,23 @@ export function continuityConflicts(points: StoryPoint[]): ContinuityConflict[] 
   const problems: ContinuityConflict[] = [];
   const events = new Map(points.filter(point => point.kind === 'event').map(point => [point.id, point]));
   const groups = new Map<string, StoryPoint[]>();
+  const certain = (item: StoryPoint) => item.timing !== 'Alternative chronology' && item.timing !== 'Uncertain';
   for (const point of points) {
     const cause = point.causeId ? events.get(point.causeId) : undefined;
-    if (cause && cause.storyOrder > point.storyOrder) {
+    const discovery = point.kind === 'knowledge';
+    if (cause && cause.storyOrder > point.storyOrder && certain(cause) && certain(point)
+        && (!discovery || point.knowledge === 'Confirmed' || point.knowledge === 'Refuted')) {
       problems.push({ id: `causality:${cause.id}:${cause.storyOrder}:${point.id}:${point.storyOrder}`,
-        title: 'The cause follows its effect in story time', records: [cause, point] });
+        title: discovery ? 'Character knowledge precedes the linked discovery in story time' : 'The cause follows its effect in story time', records: [cause, point] });
     }
     let key: string | undefined;
-    if (point.kind === 'knowledge' && (point.knowledge === 'Confirmed' || point.knowledge === 'Refuted')) {
+    if (discovery && certain(point) && (point.knowledge === 'Confirmed' || point.knowledge === 'Refuted' || point.knowledge === 'Unaware')) {
       key = `knowledge:${point.participants[0]}:${point.factKey?.trim().toLowerCase()}:${point.storyOrder}`;
-    } else if (point.kind === 'relationship') {
+    } else if (point.kind === 'relationship' && certain(point)) {
       key = `relationship:${relationshipChannelKey(point)}:${point.storyOrder}`;
     }
     if (key) groups.set(key, [...(groups.get(key) ?? []), point]);
-    if (point.factType && point.subject && point.value && point.timing !== 'Alternative chronology' && point.timing !== 'Uncertain') {
+    if (point.factType && point.subject && point.value && certain(point)) {
       const fact = JSON.stringify([point.factType, point.subject.trim().toLowerCase(), point.storyOrder]);
       const bucket = 'fact:' + fact;
       groups.set(bucket, [...(groups.get(bucket) ?? []), point]);
@@ -375,7 +382,8 @@ export function continuityConflicts(points: StoryPoint[]): ContinuityConflict[] 
     const evidence = records.map((point, i) => `${point.id}=${values[i]}@${point.source.revisionId}`).sort().join('/');
     problems.push({ id: `${key}:${evidence}`, title: fact
       ? `${records[0].factType} · ${records[0].subject} has conflicting values at the same story time` : key.startsWith('knowledge:')
-      ? 'A character both confirms and refutes the same fact' : 'Two relationship states share a story point', records });
+      ? values.includes('Unaware') ? 'A character is recorded as both aware and unaware of the same fact'
+        : 'A character both confirms and refutes the same fact' : 'Two relationship states share a story point', records });
   }
   return problems;
 }

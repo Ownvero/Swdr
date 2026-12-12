@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { Button } from '@astryxdesign/core/Button';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Grid } from '@astryxdesign/core/Grid';
@@ -29,6 +30,7 @@ export function CharacterLibrary({ project, data, structure, connections, canon,
   open: (id: string) => void;
   focus: (id: string) => void;
 }) {
+  const compact = useMediaQuery('(max-width: 35rem)');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState('First appearance');
@@ -74,7 +76,7 @@ export function CharacterLibrary({ project, data, structure, connections, canon,
       </HStack>
     </HStack>
     {audience && <Text size="sm" color="secondary">Casting, uploads and writer notes are hidden in audience mode.</Text>}
-    {filtered.length ? <Grid columns={layout === 'list' ? 1 : { minWidth: 196, repeat: 'fill' }} gap={layout === 'list' ? 0 : 5}>
+    {filtered.length ? <Grid columns={layout === 'list' ? 1 : { minWidth: compact ? 138 : 196, repeat: 'fill' }} gap={layout === 'list' ? 0 : compact ? 3 : 5}>
       {filtered.map((person, index) => {
         const intro = structure.unitCodeOfSource(person.source);
         const count = counts.get(person.id) ?? 0;
@@ -92,7 +94,7 @@ export function CharacterLibrary({ project, data, structure, connections, canon,
               {focusButton(person.id, person.name)}
               <Button size="sm" label="Open dossier" onClick={() => open(person.id)} />
             </HStack>} />
-        </VStack> : <VStack as="article" aria-label={person.name} key={person.id} gap={2}>
+        </VStack> : <VStack as="article" aria-label={person.name} key={person.id} gap={2} style={{overflowWrap:'anywhere'}}>
           <button type="button" aria-label={'Open ' + person.name + ' dossier'} onClick={() => open(person.id)}
             style={{ background: 'none', cursor: 'pointer', width: '100%', padding: 0, border: 0, lineHeight: 0, borderRadius: 'var(--radius-container)' }}>
             <CharacterAvatar project={project} character={person} size="fill" shape="rounded" decorative />

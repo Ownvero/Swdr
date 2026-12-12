@@ -68,13 +68,40 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'The team request failed.';
 }
 
-function sameAccess(left: TeamProject, right: TeamProject): boolean {
+function sameScope(left: TeamProject, right: TeamProject): boolean {
   const a = left.grant;
   const b = right.grant;
-  return a.email === b.email && a.role === b.role
-    && Array.isArray(a.episodeIds) === Array.isArray(b.episodeIds)
+  return Array.isArray(a.episodeIds) === Array.isArray(b.episodeIds)
     && (a.episodeIds ?? []).length === (b.episodeIds ?? []).length
     && a.episodeIds?.every(id => b.episodeIds?.includes(id)) !== false;
+}
+
+function sameAccess(left: TeamProject, right: TeamProject): boolean {
+  return left.grant.email === right.grant.email && left.grant.role === right.grant.role && sameScope(left, right);
+}
+
+/** Never replay an operation under a different grant. Surviving unsent work
+ * stays local and read-only until the user resolves it. */
+export function recoverTeamAccess(previous: TeamCache, remote: TeamProject): TeamCache {
+  const next = { head: remote, verifiedAt: Date.now() };
+  const local = previous.draft ?? previous.pending?.project;
+  if (!local || local.id !== remote.project.id || previous.head.grant.email !== remote.grant.email) return next;
+  let draft = local;
+  if (!sameScope(previous.head, remote)) {
+    // Start from the newly authorised projection, dropping old metadata, assets
+    // and snapshots. Only retain changed scripts still present in that scope.
+    let hasEdit = false;
+    const documents = remote.project.documents.map(document => {
+      const changed = local.documents.find(item => item.id === document.id && item.episodeId === document.episodeId);
+      const base = previous.head.project.documents.find(item => item.id === document.id);
+      if (!changed || !base || JSON.stringify(changed) === JSON.stringify(base)) return document;
+      hasEdit = true;
+      return changed;
+    });
+    if (!hasEdit) return next;
+    draft = { ...remote.project, documents };
+  }
+  return { ...next, draft, conflict: { latest: remote, paths: ['access'] } };
 }
 
 export function useTeamDraft() {
@@ -123,6 +150,13 @@ export function useTeamDraft() {
     return write;
   }, []);
 
+  const changeAccess = useCallback((previous: TeamCache, remote: TeamProject) => {
+    const next = recoverTeamAccess(previous, remote);
+    setMessage('Your project access changed.');
+    setServerStatus(next.conflict ? 'conflict' : 'synced');
+    return persist(next);
+  }, [persist]);
+
   const flush = useCallback(async () => {
     const opening = cache.current;
     if (!opening || busy.current || signingOut.current) return;
@@ -140,9 +174,8 @@ export function useTeamDraft() {
         const current = cache.current;
         if (!current) return;
         if (!sameAccess(current.head, remote)) {
-          void persist({ head: remote, verifiedAt: Date.now() });
-          setMessage('Your project access changed.');
-          setServerStatus('synced');
+          pendingDraft.current?.();
+          void changeAccess(cache.current ?? current, remote);
           return;
         }
         if (current.conflict) {
@@ -200,22 +233,18 @@ export function useTeamDraft() {
       }
     } catch (error) {
       if (!mount.current || generation.current !== stamp) return;
-      if (error instanceof TeamRequestError && error.status === 409) pendingDraft.current?.();
+      if (error instanceof TeamRequestError && error.latest) pendingDraft.current?.();
       const current = cache.current;
       setMessage(errorMessage(error));
       if (error instanceof TeamRequestError) {
-        if (error.status === 401 || error.status === 403 || error.status === 404) {
+        if ((error.status === 403 || error.status === 409) && current && error.latest && !sameAccess(current.head, error.latest)) {
+          void changeAccess(current, error.latest);
+        } else if (error.status === 401 || error.status === 403 || error.status === 404) {
           void persist(undefined);
           setServerStatus('denied');
         } else if (error.status === 409 && current && error.latest) {
-          if (sameAccess(current.head, error.latest)) {
-            void persist({ ...current, conflict: { latest: error.latest, paths: error.conflicts ?? ['project'] } });
-            setServerStatus('conflict');
-          } else {
-            void persist({ head: error.latest, verifiedAt: Date.now() });
-            setServerStatus('synced');
-            setMessage('Your project access changed.');
-          }
+          void persist({ ...current, conflict: { latest: error.latest, paths: error.conflicts ?? ['project'] } });
+          setServerStatus('conflict');
         } else {
           setServerStatus(error.status === 0 ? 'offline' : 'error');
         }
@@ -225,7 +254,7 @@ export function useTeamDraft() {
     } finally {
       busy.current = false;
     }
-  }, [persist]);
+  }, [changeAccess, persist]);
 
   // Sync faster while collaborators are active, slower when alone, and rarely in a background tab.
   const pace = useRef(1750);
@@ -251,8 +280,8 @@ export function useTeamDraft() {
       const remote = initial ?? await teamRequest<TeamProject>('open', { projectId });
       if (generation.current !== stamp) return;
       stamp = ++generation.current;
-      if (old?.head.project.id === projectId && old.head.grant.email === email && sameAccess(old.head, remote)
-        && (old.draft || old.pending || old.conflict)) {
+      if (old?.head.project.id === projectId && old.head.grant.email === email && hasPendingEdits(old)) {
+        if (!sameAccess(old.head, remote)) return await changeAccess(old, remote);
         await persist({ ...old, verifiedAt: Date.now() });
         setServerStatus(old.conflict ? 'conflict' : 'pending');
       } else {
@@ -276,7 +305,7 @@ export function useTeamDraft() {
       }
       throw error;
     }
-  }, [persist]);
+  }, [changeAccess, persist]);
 
   const resume = useCallback(async (email?: string) => {
     const saved = await readWorkspaceCache<TeamCache>(RECORD_KEY);

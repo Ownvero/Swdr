@@ -24,6 +24,12 @@ Identical server acknowledgements keep the live ProseMirror state. Single-elemen
 
 The final isolated repeat with this mapping passed the co-writing scenario in Chromium (26.5 s), Firefox (24.5 s) and WebKit (28.8 s). The WebKit run printed one generic pool connection warning near the end. The browser reported no uncaught errors and both profiles showed the expected full line. These results concern the release baseline plus the recovery changes, with final integrated totals tracked separately.
 
+## Team permissions during repeated saves
+
+An integrated Chromium run exposed a regression after the acknowledgement change. When a writer became a viewer and the script stayed identical, ProseMirror retained its cached editable state. The server continued to reject writes. The editor now refreshes editability independently of document changes and blocks local document transactions while read-only.
+
+The [account test](../tests/team-accounts.spec.ts) attempts typing after a downgrade, checks the server's 403, restores editing, takes the writer offline, changes the role again with a sentence pending, and checks both copies after reconnection. The allowed local edit remains available for copying while the team draft stays unchanged. The server sends the writer's current read projection on a refused save only after verifying membership. The client discards superseded operations. A narrower grant retains changed scripts that remain in scope and withdraws the rest. Complete revocation removes the cached draft, including unsynced edits. [Access tests](../tests/team-access.test.ts) cover these projection boundaries and isolation between accounts.
+
 ## Reproduce
 
 Use Node 22 or newer, OpenSSL with `req -addext`, the pinned browsers and their Linux libraries. The tests generate a one-day certificate in memory, start servers on loopback and create temporary PostgreSQL clusters. Leave `SWDR_TEST_DATABASE_URL` unset. Use a local build for the worker and API tests, including when using an external preview for other tests.

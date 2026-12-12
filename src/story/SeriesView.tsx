@@ -137,7 +137,8 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
     }
 
     const fields: RecordDetails = {
-      ...details, storyline: details.storyline?.trim() || undefined, storyDate: details.storyDate?.trim() || undefined,
+      ...details, marker: kind === 'event' || kind === 'arc' ? details.marker : undefined,
+      storyline: details.storyline?.trim() || undefined, storyDate: details.storyDate?.trim() || undefined,
       subject: details.factType ? details.subject?.trim() : undefined,
       value: details.factType ? details.value?.trim() : undefined
     };
@@ -162,7 +163,7 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
       bond: kind === 'relationship' ? (bond.trim() || undefined) : undefined,
       knowledge: kind === 'knowledge' ? knowledge : undefined,
       factKey: kind === 'knowledge' ? factKey.trim() : undefined,
-      causeId: kind === 'event' || kind === 'arc' ? causeId || priorCause : undefined
+      causeId: kind === 'event' || kind === 'arc' || kind === 'knowledge' ? causeId || priorCause : undefined
     });
     if (ok) close();
   }
@@ -322,11 +323,11 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
           options={KNOWLEDGE.map(state => ({ value: state, label: state }))}
         />
       </Grid>}
-      {(kind === 'event' || kind === 'arc') && events.length > 0 && <Choice
-        label="Caused by"
+      {(kind === 'event' || kind === 'arc' || kind === 'knowledge') && events.length > 0 && <Choice
+        label={kind === 'knowledge' ? 'Discovery event' : 'Caused by'}
         value={causeId}
         onChange={setCauseId}
-        options={[{ value: '', label: 'No recorded cause' }, ...events.map(event => ({ value: event.id, label: event.title }))]}
+        options={[{ value: '', label: kind === 'knowledge' ? 'No linked discovery' : 'No recorded cause' }, ...events.map(event => ({ value: event.id, label: event.title }))]}
       />}
       <FormError>{error}</FormError>
     </VStack>

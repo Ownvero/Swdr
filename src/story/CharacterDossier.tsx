@@ -81,8 +81,8 @@ function CharacterArcChart({ project, nodes, selectedId, onSelect, onOpen }: {
     <Card variant="muted" padding={3}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        role="img"
-        aria-label={`Character arc progression across ${coords.length} milestone${coords.length === 1 ? '' : 's'}`}
+        role="group"
+        aria-label="Character milestones"
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
         <defs>
@@ -93,14 +93,16 @@ function CharacterArcChart({ project, nodes, selectedId, onSelect, onOpen }: {
             <stop offset="100%" stopColor="var(--color-success)" />
           </linearGradient>
         </defs>
-        <line x1={padX - 14} y1={H - padBottom + 10} x2={W - padX + 14} y2={H - padBottom + 10} stroke="var(--color-border)" strokeWidth="1" />
-        <path
-          d={curvePath}
-          fill="none"
-          stroke="url(#swdr-arc-stroke)"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-        />
+        <g role="img" aria-label={`Character arc progression across ${coords.length} milestone${coords.length === 1 ? '' : 's'}`}>
+          <line x1={padX - 14} y1={H - padBottom + 10} x2={W - padX + 14} y2={H - padBottom + 10} stroke="var(--color-border)" strokeWidth="1" />
+          <path
+            d={curvePath}
+            fill="none"
+            stroke="url(#swdr-arc-stroke)"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+        </g>
         {coords.map(node => {
           const isSelected = node.point.id === activeNode.point.id;
           const color = ARC_TONE_COLOR[node.tone];

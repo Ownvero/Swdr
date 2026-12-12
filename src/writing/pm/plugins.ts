@@ -1,3 +1,4 @@
+import { ReplaceStep } from 'prosemirror-transform';
 import { Fragment, Slice } from 'prosemirror-model';
 import type { Node as PMNode, ResolvedPos } from 'prosemirror-model';
 import { EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
@@ -178,11 +179,12 @@ export const integrityPlugin = new Plugin({
       });
     }
     if (found && !transactions.some(item => item.getMeta('swdr-kind'))) {
-      const detected = detectWhileTyping(found.node.attrs.kind, found.node.textContent, previousElementKind(state, found.pos));
+      const text = found.node.textContent;
+      const detected = detectWhileTyping(found.node.attrs.kind, text, text === '(' ? previousElementKind(state, found.pos) : undefined);
       if (detected) {
         const attrs = tr.doc.nodeAt(found.pos)?.attrs ?? found.node.attrs;
         tr.setNodeMarkup(found.pos, undefined, { ...attrs, kind: detected, sceneId: detected === 'scene' ? attrs.sceneId || newId() : attrs.sceneId });
-        if (detected === 'parenthetical' && found.node.textContent === '(') tr.insertText(')', state.selection.from).setSelection(TextSelection.create(tr.doc, state.selection.from));
+        if (detected === 'parenthetical' && text === '(') tr.insertText(')', state.selection.from).setSelection(TextSelection.create(tr.doc, state.selection.from));
       }
     }
     return tr.docChanged ? tr : null;
@@ -316,6 +318,16 @@ export function presentationPlugin(options: PresentationOptions): Plugin {
       apply(tr, value, oldState, state) {
         if (tr.getMeta(presentationKey) || tr.getMeta('swdr-external') || tr.getMeta('swdr-kind')) return buildPresentation(state.doc, options.sceneNumbers());
         if (!tr.docChanged) return value;
+        // Inserting or deleting text inside the current element cannot change numbering or
+        // revision attributes. An alternate marker, however, depends on the element being nonempty.
+        const step = tr.steps[0];
+        const { $from } = oldState.selection;
+        if (tr.steps.length === 1 && step instanceof ReplaceStep && !step.slice.openStart && !step.slice.openEnd
+          && $from.parent.type === schema.nodes.element && !$from.parent.attrs.alternate?.length
+          && step.from >= $from.start() && step.to <= $from.end()
+          && (step.slice.size === 0 || (step.slice.content.childCount === 1 && step.slice.content.firstChild?.isText))) {
+          return { set: value.set.map(tr.mapping, tr.doc), scenes: value.scenes };
+        }
         const ranges: [number, number][] = [];
         tr.mapping.maps.forEach((map, index) => map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
           const rest = tr.mapping.slice(index + 1);
@@ -410,7 +422,7 @@ export const searchPlugin = new Plugin<SearchState>({
     init: () => ({ query: '', caseSensitive: false, wholeWord: false, matches: [], current: 0 }),
     apply(tr, value) {
       const meta = tr.getMeta(searchKey) as Partial<SearchState> | undefined;
-      if (!meta && !tr.docChanged) return value;
+      if (!meta && (!tr.docChanged || !value.query)) return value;
       const next = { ...value, ...meta };
       if (tr.docChanged || next.query !== value.query || next.caseSensitive !== value.caseSensitive || next.wholeWord !== value.wholeWord) {
         next.matches = findMatches(tr.doc, next.query, next.caseSensitive, next.wholeWord);

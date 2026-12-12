@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import type { Project, WorkspaceViewProps } from '../model';
 import { cellKey, storyMap, unitRecords } from './series-analysis';
+import { openQuestion } from './series-model';
 import type { Character, StoryPoint, StoryState } from './series-model';
 import type { StoryStructure, StoryUnit } from './story-profile';
 import { Pane, PaneHeading } from './StoryControls';
@@ -43,7 +44,7 @@ function describe(points: StoryPoint[]): string {
   if (interactions) parts.push(`${interactions} interaction${interactions === 1 ? '' : 's'}`);
   if (turns.length) parts.push(`relationship ${turns.join(', ')}`);
   if (points.some(point => point.kind === 'arc')) parts.push('arc milestone');
-  if (points.some(point => point.knowledge === 'Unresolved' || point.knowledge === 'Believes')) parts.push('open question');
+  if (points.some(openQuestion)) parts.push('open question');
   return parts.join(', ');
 }
 
@@ -364,7 +365,7 @@ export function StoryMap({ project, structure, data, units, cutoff, onOpen, onEd
                 const lvl = level(points.length);
                 const turn = points.filter(point => point.kind === 'relationship').at(-1);
                 const hasArc = points.some(point => point.kind === 'arc');
-                const hasOpen = points.some(point => point.knowledge === 'Unresolved' || point.knowledge === 'Believes');
+                const hasOpen = points.some(openQuestion);
                 const draft = points.some(point => states?.get(point.id) && states.get(point.id) !== 'approved');
                 const selected = selection?.characterId === person.id && selection.unitId === unit.id;
                 const intro = introUnitId === unit.id;

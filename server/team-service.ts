@@ -59,8 +59,9 @@ export interface TeamContext {
 const defaultContext: TeamContext = { signup: 'invite', address: 'unknown' };
 
 class TeamConflict extends TeamFault {
-  constructor(public readonly latest: TeamProject, public readonly paths: string[]) {
-    super(409, 'Another writer changed this draft. Your local edits are still available.');
+  constructor(public readonly latest: TeamProject, public readonly paths: string[], status: 403 | 409 = 409) {
+    super(status, status === 403 ? 'Editing access is required.'
+      : 'Another writer changed this draft. Your local edits are still available.');
   }
 }
 
@@ -398,7 +399,9 @@ async function commitProject(db: PoolClient, stored: StoredProject, project: Pro
 }
 
 async function saveProject(db: PoolClient, stored: StoredProject, grant: TeamGrant, request: Body) {
-  editorOnly(grant);
+  // An offline writer may still have read access. Return only the freshly
+  // authorised projection so the client can recover permitted unsent drafts.
+  if (!canWrite(grant)) throw new TeamConflict(teamProject(stored, grant.email), ['access'], 403);
   const clientEpisodes = request.expectedEpisodeIds;
   const sameScope = grant.episodeIds === null
     ? clientEpisodes === null

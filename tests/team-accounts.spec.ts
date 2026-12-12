@@ -195,6 +195,9 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     await expect(writerRow.getByRole('combobox', { name: `Role for ${writer.email}` })).toContainText('Viewer');
     await expect(writerPage.getByText('Your project access changed.')).toBeVisible({ timeout: 15_000 });
     await expect(editor).toHaveAttribute('contenteditable', 'false');
+    await lastLine.click();
+    await writerPage.keyboard.type('Unauthorised change');
+    await expect(lastLine).toHaveText(expectedLine);
     const projectId = (await api<Array<{ id: string }>>(writerPage, 'list')).body.data?.[0].id;
     const current = await api<{ project: unknown; version: number }>(writerPage, 'open', { projectId });
     const refused = await api(writerPage, 'save', {
@@ -203,12 +206,47 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     });
     expect(refused.status).toBe(403);
 
-    // Remove access with confirmation; the writer's cached copy is withdrawn on the next sync.
+    // Restore editing with the same script, then downgrade while the writer is
+    // offline. The pending sentence must remain readable locally without reaching the owner.
+    const role = writerRow.getByRole('combobox', { name: `Role for ${writer.email}` });
+    await role.click();
+    await ownerPage.getByRole('option', { name: /^Writer/ }).click();
+    await expect(role).toContainText('Writer');
+    await expect(editor).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 });
+    const status = writerPage.locator('.team-save-status');
+    await writerContext.route('**/api/team', route => route.abort('internetdisconnected'));
+    await expect(status).toHaveText('Saved locally · Offline', { timeout: 15_000 });
+    await lastLine.click();
+    await lastLine.evaluate(node => {
+      const selection = node.ownerDocument.getSelection();
+      selection?.selectAllChildren(node);
+      selection?.collapseToEnd();
+    });
+    await writerPage.keyboard.type(' Still on the ferry.');
+    await expect(lastLine).toHaveText(expectedLine + ' Still on the ferry.');
+    await expect(status).toHaveText('Saved locally · Offline', { timeout: 15_000 });
+    await role.click();
+    await ownerPage.getByRole('option', { name: /^Viewer/ }).click();
+    await expect(role).toContainText('Viewer');
+    await writerContext.unroute('**/api/team');
+    await expect(status).toHaveText('Saved locally · Edit conflict', { timeout: 15_000 });
+    await expect(editor).toHaveAttribute('contenteditable', 'false');
+    await expect(lastLine).toHaveText(expectedLine + ' Still on the ferry.');
+    await expect(documents.locator('option')).toHaveText(['Doubt']);
+    await expect(writerPage.getByRole('button', { name: 'Stash my script' })).toHaveCount(0);
+    const unchanged = await api<{ project: { documents: Array<{ blocks: Array<{ text: string }> }> } }>(
+      writerPage, 'open', { projectId }
+    );
+    expect(unchanged.body.data?.project.documents[0].blocks.at(-1)?.text).toBe(expectedLine);
+
+    // Remove access with confirmation; even the unsynced local draft is withdrawn on the next sync.
     await writerRow.getByRole('button', { name: 'Remove' }).click();
     const confirm = ownerPage.getByRole('alertdialog', { name: `Remove ${writer.name}?` });
     await confirm.getByRole('button', { name: 'Remove access' }).click();
     await expect(sharing.getByRole('table').first().getByRole('row', { name: new RegExp(writer.email) })).toHaveCount(0);
     await expect(writerPage.getByText('Project unavailable.')).toBeVisible({ timeout: 15_000 });
+    await expect(editor).toHaveCount(0);
+    await expect(writerPage.getByText(/Still on the ferry/)).toHaveCount(0);
     expect((await api<unknown[]>(writerPage, 'list')).body.data).toEqual([]);
     expect((await api(writerPage, 'open', { projectId })).status).toBe(404);
 
