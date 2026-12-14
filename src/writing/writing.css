@@ -488,7 +488,7 @@
 /* Offscreen sections keep their measured height. Continuous and compact
    layout reflow freely, so they keep browser layout active everywhere. */
 @media screen {
-  .swdr-manuscript-scroll:not(.swdr-compact):not(.swdr-continuous) .swdr-pm[data-measured] > .swdr-segment {
+  .swdr-manuscript-scroll:not(.swdr-compact):not(.swdr-continuous) .swdr-pm[data-measured] > .swdr-segment:not(:first-of-type):not(:last-of-type) {
     content-visibility: auto;
     overflow-clip-margin: 1em;
   }

@@ -214,6 +214,15 @@ export function WritingView(props: WritingProps) {
     });
   }, [setPopover]);
 
+  // A native whole-document movement can land in a non-editable page
+  // widget or skip offscreen content. Address the manuscript itself.
+  const moveToEdge = (end: boolean, extend = false): import('prosemirror-state').Command => (state, dispatch) => {
+    const edge = end ? Selection.atEnd(state.doc) : Selection.atStart(state.doc);
+    const selection = extend ? TextSelection.between(state.selection.$anchor, edge.$head) : edge;
+    dispatch?.(state.tr.setSelection(selection).scrollIntoView());
+    return true;
+  };
+
   // ------------------------------------------------------------ editor creation
   const plugins = useMemo(() => [
     new Plugin({ props: {
@@ -231,7 +240,11 @@ export function WritingView(props: WritingProps) {
       }
     } }),
     keymap({ Enter: enterCommand, 'Shift-Enter': enterCommand, Tab: tabCommand(false), 'Shift-Tab': tabCommand(true) }),
-    keymap({ Backspace: joinSegments(true), Delete: joinSegments(false) }),
+    keymap({
+      Backspace: joinSegments(true), Delete: joinSegments(false),
+      'Mod-Home': moveToEdge(false), 'Mod-End': moveToEdge(true),
+      'Mod-Shift-Home': moveToEdge(false, true), 'Mod-Shift-End': moveToEdge(true, true)
+    }),
     keymap(baseKeymap),
     history({ newGroupDelay: 650 }),
     integrityPlugin,
