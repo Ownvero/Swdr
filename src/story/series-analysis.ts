@@ -196,7 +196,11 @@ export function characterConnections(
   personId: string,
   documentId?: string
 ): PairConnection[] {
-  const pairs = connectionIndex(project, data, documentId).byCharacter.get(personId) ?? [];
+  return connectionsFor(connectionIndex(project, data, documentId), personId);
+}
+
+export function connectionsFor(network: StoryNetwork, personId: string): PairConnection[] {
+  const pairs = network.byCharacter.get(personId) ?? [];
   const connections = pairs.map(pair => {
     const fromA = pair.a.id === personId;
     const outgoing = fromA ? pair.aToB : pair.bToA;
@@ -242,11 +246,20 @@ export interface CastPairSummary {
   asymmetric: boolean;
 }
 
-interface ConnectionIndex {
-  project: Project;
-  documentId?: string;
+export interface StoryNetwork {
   list: CastPairSummary[];
   byCharacter: Map<string, CastPairSummary[]>;
+}
+
+interface ConnectionIndex extends StoryNetwork {
+  project: Project;
+  documentId?: string;
+}
+
+export function storyNetwork(project: Project, data: StoryState): StoryNetwork {
+  const { list, byCharacter } = connectionIndex(project, data);
+  // The private WeakMap entry retains the project. Never clone it into a response.
+  return { list, byCharacter };
 }
 
 // One index per immutable query result. New scope, canon or script revisions invalidate it.

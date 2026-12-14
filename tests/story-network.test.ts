@@ -2,7 +2,10 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { newBlock, newDocument, sourceFor } from '../src/model';
 import { channels, collides, graphBounds, labelPositions, nextNode, placeCast } from '../src/story/relationship-layout';
-import { allPairConnections, characterConnections } from '../src/story/series-analysis';
+import { analyseStory, workerRequest, type StoryAnalysis } from '../src/story/background-analysis';
+import { startStoryAnalysis } from '../src/story/start-analysis';
+import { storyStructure } from '../src/story/story-profile';
+import { allPairConnections, characterConnections, connectionsFor } from '../src/story/series-analysis';
 import { queryStory } from '../src/story/series-model';
 import type { StoryState } from '../src/story/series-model';
 import { createProject } from '../src/workspace/project';
@@ -98,4 +101,54 @@ test('opposite directed and mutual states remain individually selectable on the 
   assert.equal(lines[2].from.person.id, 'Tara');
   assert.equal(channels(nodes, pairs, 'Pressure').length, 1);
   assert.equal(labelPositions(nodes, lines, graphBounds(nodes)).size, 3);
+});
+
+test('a worker request carries exact scope through structured clone and omits unrelated files, drafts and casting', () => {
+  const { project, data, intro } = fixture();
+  data.characters[0].notes = 'PRIVATE NOTE';
+  project.assets.push({ id: 'photo', dataUrl: 'PRIVATE PHOTO', mime: 'image/png', addedAt: '', name: 'actor' });
+  project.modules.production = { secret: 'PRIVATE PLAN' };
+  const audience = queryStory(project, data, { asOfId: intro.episodeId });
+  assert.equal(structuredClone(audience).scope, undefined);
+  const request = { project, data: audience, units: storyStructure(project).units.slice(0, 1) };
+  const message = structuredClone(workerRequest(request));
+  assert.deepEqual(message.data.scope, audience.scope);
+  assert.deepEqual(analyseStory(message), analyseStory(request));
+  assert.equal(analyseStory(message).network.list.length, 0);
+  const writer = workerRequest({ ...request, data: queryStory(project, data, {}) });
+  assert.doesNotMatch(JSON.stringify(writer), /PRIVATE/);
+  assert.equal(analyseStory(writer).network.list.length, 1);
+});
+
+test('worker results rejoin current portraits, cancellation drops stale messages, and load failures fall back once', () => {
+  const { project, data } = fixture();
+  data.characters[0].photoAssetId = 'local';
+  const request = { project, data, units: storyStructure(project).units };
+  const results: StoryAnalysis[] = [];
+  const receive = (result: StoryAnalysis) => results.push(result);
+  let terminated = 0;
+  function channel() {
+    return { postMessage() {}, terminate() { terminated++; } } as unknown as Worker;
+  }
+  const event = () => new MessageEvent('message', { data: structuredClone(analyseStory(workerRequest(request))) });
+  const stale = channel();
+  const cancel = startStoryAnalysis(request, receive, () => stale);
+  cancel();
+  stale.onmessage!(event());
+  stale.onmessageerror!(event());
+  assert.equal(results.length, 0);
+  const current = channel();
+  startStoryAnalysis(request, receive, () => current);
+  current.onmessage!(event());
+  current.onmessageerror!(event());
+  assert.equal(results.length, 1);
+  assert.equal(results[0].network.list[0].a, data.characters[0]);
+  assert.equal(connectionsFor(results[0].network, 'Tara')[0].other, data.characters[0]);
+  const denied = channel();
+  startStoryAnalysis(request, receive, () => denied);
+  denied.onmessageerror!(event());
+  denied.onmessage!(event());
+  assert.equal(terminated, 3);
+  startStoryAnalysis(request, receive, () => { throw new Error('Workers unavailable'); });
+  assert.deepEqual(results, [analyseStory(request), analyseStory(request), analyseStory(request)]);
 });
