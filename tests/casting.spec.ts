@@ -1,4 +1,4 @@
-import { choose, expect, loadDemo, test } from './support/browser';
+import { choose, expect, loadDemo, makeProject, openHome, test } from './support/browser';
 import { onePixelPng } from './support/fixtures';
 
 test('a writer can preview, cancel, save and redact local portraits and dream casting', async ({ page, pageFaults }, testInfo) => {
@@ -45,5 +45,34 @@ test('a writer can preview, cancel, save and redact local portraits and dream ca
   await choose(page, 'As of episode', 'As of S1E03');
   await expect(page.getByText(/Test photographer|Fictional Performer/)).toHaveCount(0);
   await expect(page.locator('[aria-label="Nora Vale"] img')).toHaveCount(0);
+  expect(pageFaults).toEqual([]);
+});
+
+test('Free keeps a preferred portrait and profile after reload and protects a direct relationship URL', async ({ page, pageFaults }) => {
+  await openHome(page);
+  await makeProject(page, 'Morning ferry');
+  const story = page.url().replace('/write/', '/story/').split('?')[0];
+  await page.goto(story + '?tab=characters');
+  await page.getByRole('button', { name: 'Add character', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Add character' });
+  await form.getByRole('textbox', { name: /^Name( Required)?$/ }).fill('Ari Jones');
+  await expect(form.getByRole('button', { name: 'Casting', exact: true })).toHaveCount(0);
+  await form.getByRole('button', { name: 'Portrait', exact: true }).click();
+  await choose(form, 'Image rights', 'Own work');
+  await form.locator('input[type="file"]').setInputFiles({
+    name: 'portrait.png', mimeType: 'image/png', buffer: Buffer.from(onePixelPng, 'base64')
+  });
+  await form.getByRole('button', { name: 'Use as preferred portrait' }).click();
+  await expect(form.getByRole('button', { name: 'Use automatic portrait' })).toBeVisible();
+  await form.getByRole('button', { name: 'Save character' }).click();
+  const profile = page.getByRole('button', { name: 'Open Ari Jones profile' });
+  await expect(profile.locator('img')).toBeVisible();
+  await profile.click();
+  await expect(page.getByRole('region', { name: 'Dialogue evidence' })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('[aria-label="Ari Jones"] img')).toBeVisible();
+  await page.goto(story + '?tab=relationships');
+  await expect(page.getByRole('region', { name: 'SWDR Pro', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Relationship web' })).toHaveCount(0);
   expect(pageFaults).toEqual([]);
 });
