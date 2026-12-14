@@ -12,8 +12,8 @@ import { sortStory } from './series-model';
 import type { StoryCheck } from './series-analysis';
 import type { StoryStructure, StoryUnit } from './story-profile';
 
-export function StoryOverview({ project, data, structure, units, checks, conflicts, onOpen, onDossier, onTab }: {
-  project: Project; data: StoryState; structure: StoryStructure; units: StoryUnit[];
+export function StoryOverview({ advanced, project, data, structure, units, checks, conflicts, onOpen, onDossier, onTab }: {
+  advanced: boolean; project: Project; data: StoryState; structure: StoryStructure; units: StoryUnit[];
   checks: StoryCheck[]; conflicts: number; onOpen: WorkspaceViewProps['onOpenSource'];
   onDossier: (id: string) => void;
   onTab: (name: 'Characters' | 'Event ledger' | 'Story map' | 'Arcs and continuity') => void;
@@ -48,15 +48,17 @@ export function StoryOverview({ project, data, structure, units, checks, conflic
         <SourceButton project={project} source={opening.source} onOpen={onOpen} />
       </>}
       {!opening && !premise && <Text color="secondary">{ensemble.length
-        ? 'Switch to the working draft to record the first turning point.'
+        ? 'Choose a character to explore their introduction and dialogue.'
         : 'Write a scene with a speaking character, then scan the script to review the cast. You can also add a record by hand.'}</Text>}
     </VStack>} side={<VStack className="story-progress" gap={3} hAlign="start">
       <Text type="label">{units.length} {units.length === 1 ? structure.terms.unitSingular : chapters} in view{end ? ' · Through ' + end.code : ''}</Text>
       {units.length > 0 && <svg className="story-track" aria-hidden="true" viewBox={`0 0 ${units.length * 10} 12`} preserveAspectRatio="none">
         {units.map((unit,index) => <rect key={unit.id} x={index*10} width="9" y="0" height="12" fill={unit.groupNumber%2 ? 'var(--color-accent)' : 'var(--color-info)'} />)}
       </svg>}
-      <Text color="secondary">{events.length} recorded events · {questions.length} open questions</Text>
-      <Button label={conflicts ? `Review ${conflicts} potential conflict${conflicts === 1 ? '' : 's'}` : 'Review continuity'} size="sm" onClick={() => onTab('Arcs and continuity')} endContent={more}/>
+      {advanced ? <>
+        <Text color="secondary">{events.length} recorded events · {questions.length} open questions</Text>
+        <Button label={conflicts ? `Review ${conflicts} potential conflict${conflicts === 1 ? '' : 's'}` : 'Review continuity'} size="sm" onClick={() => onTab('Arcs and continuity')} endContent={more}/>
+      </> : <Text color="secondary">{data.characters.length} characters · {events.length} recorded events</Text>}
     </VStack>} />
     {!!ensemble.length && <VStack gap={3}>
       <HStack align="center" justify="between" wrap="wrap">
@@ -71,7 +73,7 @@ export function StoryOverview({ project, data, structure, units, checks, conflic
         </button>)}
       </section>
     </VStack>}
-    <Split ratio={[7,5]} main={<VStack gap={2}>
+    {advanced && <Split ratio={[7,5]} main={<VStack gap={2}>
       <HStack justify="between" align="center"><Heading level={2}>Recent events</Heading>
         <Button size="sm" label="Full timeline" variant="ghost" endContent={more} onClick={() => onTab('Event ledger')}/></HStack>
       {events.slice(-4).reverse().map(point => <VStack key={point.id} className="evidence-line" gap={1} hAlign="start">
@@ -93,6 +95,6 @@ export function StoryOverview({ project, data, structure, units, checks, conflic
         {check.records.map(row => <SourceButton key={row.id} project={project} source={row.source} onOpen={onOpen}/>)}
       </VStack>)}
       {!questions.length && <Text color="secondary">A belief or an unresolved fact will appear here until the story answers it.</Text>}
-    </VStack>}/>
+    </VStack>}/>}
   </VStack>;
 }

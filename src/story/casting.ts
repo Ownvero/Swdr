@@ -1,7 +1,7 @@
 import type { Project } from '../model';
 import type { Character } from './series-model';
 
-export const castingStatuses = ['Provisional', 'Confirmed', 'Dream', 'Former'] as const;
+export const castingStatuses = ['Provisional', 'Shortlisted', 'Confirmed', 'Dream', 'Former'] as const;
 export const portraitRights = ['Own work', 'Licensed', 'Permission granted'] as const;
 export const biographyFields = [
   'Goal', 'Fear', 'Flaw', 'Internal conflict', 'External conflict', 'Secret', 'Backstory', 'Stakes', 'Development'
@@ -28,6 +28,7 @@ export interface Portrait {
   sourceUrl: string;
   credit: string;
   selectedAt: string;
+  preferred?: boolean;
   crop: { x: number; y: number; zoom: number };
 }
 /** Stored with its character so approved snapshots never resolve to a recast performer. */
@@ -70,10 +71,14 @@ export function selectedPortrait(project: Project, character: PortraitSource) {
   const legacy = asset(character.photoAssetId) || localImage(character.portraitUrl);
   const portraits = character.casting?.portraits ?? [];
   const assigned = credits(character);
+  const usable = (portrait: Portrait) => portraitRights.includes(portrait.rights)
+    && (portrait.kind !== 'Headshot' || assigned.some(a => a.performerId === portrait.performerId && a.status !== 'Former'));
+  const preferred = portraits.find(portrait => portrait.preferred && usable(portrait));
+  const preferredUrl = asset(preferred?.assetId);
+  if (preferred && preferredUrl) return { url: preferredUrl, portrait: preferred };
   for (const kind of ['Character', 'Headshot', 'Reference'] as const) {
     for (const portrait of portraits) {
-      if (portrait.kind !== kind || !portraitRights.includes(portrait.rights)) continue;
-      if (kind === 'Headshot' && !assigned.some(a => a.performerId === portrait.performerId && a.status !== 'Former')) continue;
+      if (portrait.kind !== kind || !usable(portrait)) continue;
       const url = asset(portrait.assetId);
       if (url) return { url, portrait };
     }
@@ -113,8 +118,9 @@ export function validateCharacterAdditions(character: Character, assets: Readonl
       || !castingStatuses.includes(link.status) || typeof link.part !== 'string') invalid();
     links.add(link.id);
   }
+  if (casting.portraits.filter(item => item?.preferred).length > 1) invalid();
   for (const photo of casting.portraits) {
-    if (!photo || !assets.has(photo.assetId) || !portraitRights.includes(photo.rights)
+    if (!photo || (photo.preferred !== undefined && typeof photo.preferred !== 'boolean') || !assets.has(photo.assetId) || !portraitRights.includes(photo.rights)
       || !['Character', 'Headshot', 'Reference'].includes(photo.kind) || (photo.kind === 'Headshot' && !ids.has(photo.performerId ?? ''))
       || typeof photo.sourceUrl !== 'string' || !validCreditUrl(photo.sourceUrl) || typeof photo.credit !== 'string'
       || typeof photo.selectedAt !== 'string' || !Number.isFinite(Date.parse(photo.selectedAt)) || !photo.crop

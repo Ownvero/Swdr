@@ -11,6 +11,7 @@ import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useState } from 'react';
+import { ProPrompt, useAccess } from '../workspace/access';
 import { newId } from '../model';
 import type { Asset, DocumentModel, Project } from '../model';
 import { PhotoDrop } from '../production/media';
@@ -89,6 +90,8 @@ export function CharacterFormDialog({ project, document, character, save, onDele
   onDelete: (characterId: string) => void;
   close: () => void;
 }) {
+  const access = useAccess();
+  const manageCasting = access.has('casting');
   const billings = storyBillings(project.kind);
   const [draft, setDraft] = useState<Character>(() => character ?? {
     id: newId(), name: '', role: '', aliases: [], motivation: '', conflict: '', status: 'Active', billing: billings[0],
@@ -114,7 +117,8 @@ export function CharacterFormDialog({ project, document, character, save, onDele
   const duplicates = getStory(project).draft.characters.filter(item => item.id !== draft.id && [item.name, ...item.aliases].some(name =>
     [draft.name, ...fields(aliases)].some(value => name.toLocaleLowerCase('en-GB') === value.trim().toLocaleLowerCase('en-GB'))));
   function setPhoto(next?: Portrait) {
-    const others = casting.portraits.filter(item => item !== photo);
+    const others = casting.portraits.filter(item => item !== photo)
+      .map(item => next?.preferred && item.preferred ? { ...item, preferred: false } : item);
     patch({ casting: { ...casting, portraits: next ? [next, ...others] : others },
       ...kind === 'Character' ? { photoAssetId: undefined, portraitUrl: undefined } : {} });
   }
@@ -122,7 +126,7 @@ export function CharacterFormDialog({ project, document, character, save, onDele
     const asset = assets[0];
     if (!asset || !authorised || (kind === 'Headshot' && !actor)) return;
     if (upload) setAdded(prev => [...prev, asset]);
-    setPhoto({ assetId: asset.id, kind, performerId: kind === 'Headshot' ? actor?.performerId : undefined,
+    setPhoto({ assetId: asset.id, kind, preferred: photo?.preferred, performerId: kind === 'Headshot' ? actor?.performerId : undefined,
       rights: authorised as Portrait['rights'], credit: '', sourceUrl: '', selectedAt: new Date().toISOString(), crop: { x: 50, y: 50, zoom: 1 } });
     setRights('');
   }
@@ -149,7 +153,7 @@ export function CharacterFormDialog({ project, document, character, save, onDele
       </HStack>
     </HStack>}>
     <TabList value={page} onChange={setPage} aria-label="Character details" hasDivider>
-      {['Profile', 'Biography', 'Casting', 'Portrait', 'Notes & files'].map(tab => <Tab key={tab} value={tab} label={tab} />)}
+      {['Profile', ...(manageCasting ? ['Biography', 'Casting'] : []), 'Portrait', 'Notes & files'].map(tab => <Tab key={tab} value={tab} label={tab} />)}
     </TabList>
     <FormError>{error}</FormError>
     <HStack gap={5} align="start" wrap="wrap">
@@ -182,7 +186,7 @@ export function CharacterFormDialog({ project, document, character, save, onDele
           {duplicates.length > 0 && <Text size="sm">Also used by {duplicates.map(item => item.name).join(', ')}. Remove an alias to separate the dialogue counts.</Text>}
           <SourceFields project={project} value={draft.source} onChange={source => { if (source) patch({ source }); }} />
         </>}
-        {page === 'Biography' && <>
+        {manageCasting && page === 'Biography' && <>
           <TextArea label="Core motivation" value={draft.motivation} onChange={motivation => patch({ motivation })} rows={2} />
           <TextArea label="Conflict" value={draft.conflict} onChange={conflict => patch({ conflict })} rows={2} />
           <Grid columns={{ minWidth: 174, repeat: 'fit' }} gap={3}>
@@ -190,11 +194,11 @@ export function CharacterFormDialog({ project, document, character, save, onDele
               onChange={value => patch({ biography: { ...draft.biography, [field]: value } })} />)}
           </Grid>
         </>}
-        {page === 'Casting' && <CastingEditor project={project} casting={casting} update={value => patch({ casting: value })} />}
+        {manageCasting && page === 'Casting' && <CastingEditor project={project} casting={casting} update={value => patch({ casting: value })} />}
         {page === 'Portrait' && <>
-          <Text size="sm" color="secondary">A character portrait takes priority, followed by the last selected headshot, then a visual reference. Use images you have permission to share with this project.</Text>
+          <Text size="sm" color="secondary">Your preferred image appears in the gallery, profile and relationship map. Without a preference, a character portrait takes priority. Use images you have permission to share.</Text>
           <Choice label="Image type" value={kind} onChange={value => { setKind(value as Portrait['kind']); setRights(''); }}
-            options={[{ value: 'Character', label: 'Character portrait' }, { value: 'Headshot', label: 'Performer headshot', isDisabled: !actors.length },
+            options={[{ value: 'Character', label: 'Character portrait' }, { value: 'Headshot', label: 'Performer headshot', isDisabled: !actors.length || !manageCasting },
               { value: 'Reference', label: 'Visual reference' }]} />
           {kind === 'Headshot' && <Choice label="Performer" value={actor?.performerId ?? ''} onChange={value => { setPerformerId(value); setRights(''); }}
             options={actors.map(item => ({ value: item.performerId, label: [item.performer.name, item.status, item.part].filter(Boolean).join(' · ') }))} />}
@@ -210,9 +214,14 @@ export function CharacterFormDialog({ project, document, character, save, onDele
           <PhotoDrop label={photo || legacy ? 'Replace portrait' : 'Upload portrait'} description="Stored in this project at up to 512 pixels."
             disabled={!authorised} onAssets={assets => selectAsset(assets, true)} />
           {photo && <>
+            <HStack>
+              <Button size="sm" label={photo.preferred ? 'Use automatic portrait' : 'Use as preferred portrait'}
+                onClick={() => setPhoto({ ...photo, preferred: !photo.preferred })} />
+            </HStack>
             <TextInput label="Attribution" value={photo.credit} onChange={credit => setPhoto({ ...photo, credit })} />
             <TextInput label="Source URL" value={photo.sourceUrl} onChange={sourceUrl => setPhoto({ ...photo, sourceUrl })} />
           </>}
+          {!manageCasting && <ProPrompt feature="casting" compact />}
           {(photo || legacy) && <Button label="Remove portrait" size="sm" onClick={() => { setPhoto(); setRights(''); }} />}
         </>}
         {page === 'Notes & files' && <>

@@ -22,9 +22,9 @@ import {
 import { useMemo, useState } from 'react';
 import type { Project, WorkspaceViewProps } from '../model';
 import {
-  allPairConnections, characterConnections, characterSummaryStats, findCastMatch, pairKey
+  connectionsFor, characterSummaryStats, findCastMatch, pairKey
 } from './series-analysis';
-import type { CastPairSummary, PairConnection } from './series-analysis';
+import type { CastPairSummary, PairConnection, StoryNetwork } from './series-analysis';
 import { RELATIONSHIPS, sortStory } from './series-model';
 import type { Character, RelationshipState, StoryPoint, StoryScope } from './series-model';
 import type { StoryStructure, StoryUnit } from './story-profile';
@@ -44,6 +44,7 @@ function shortName(name: string): string {
 
 export function RelationshipWeb({
   project,
+  network,
   structure,
   scope,
   units = structure.units,
@@ -61,6 +62,7 @@ export function RelationshipWeb({
   states
 }: {
   project: Project;
+  network?: StoryNetwork;
   structure: StoryStructure;
   scope?: StoryScope;
   units?: StoryUnit[];
@@ -84,14 +86,8 @@ export function RelationshipWeb({
   const [limit, setLimit] = useState(32);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('Connections');
   const dataSnapshot = useMemo(() => ({ characters, points, scope, exceptions: [] }), [characters, points, scope]);
-  const allPairs = useMemo(
-    () => allPairConnections(project, dataSnapshot, structure.document?.id),
-    [project, dataSnapshot, structure.document?.id]
-  );
-  const connections = useMemo(
-    () => person ? characterConnections(project, dataSnapshot, person.id, structure.document?.id) : [],
-    [project, dataSnapshot, person, structure.document?.id]
-  );
+  const allPairs = useMemo(() => network?.list ?? [], [network]);
+  const connections = useMemo(() => person && network ? connectionsFor(network, person.id) : [], [network, person]);
   const bonds = useMemo(() => [...new Set(edges.map(item => item.bond).filter((bond): bond is string => Boolean(bond)))].sort(), [edges]);
   const filter = category.startsWith('bond:') && !bonds.includes(category.slice(5)) ? '' : category;
   const focused = mode === 'focus';
@@ -203,7 +199,7 @@ export function RelationshipWeb({
           </VStack>)}
           {filteredPairs.length > limit && <Button label="Show more pairs" size="sm" onClick={() => setLimit(limit + 32)} />}
         </VStack>}
-      {!filteredPairs.length && <Text type="supporting" color="secondary">
+      {network && !filteredPairs.length && <Text type="supporting" color="secondary">
         {filter ? 'No connections match this filter.' : 'No connections yet. Add a relationship or include scene partners.'}
       </Text>}
       {visibleFormalEdges.length > 0 && <Collapsible
@@ -559,7 +555,7 @@ export function RelationshipWeb({
                 />
               )}
             </HStack>
-            {connections.length > 0 ? (
+            {!network ? <Text type="supporting">Indexing scene partners…</Text> : connections.length > 0 ? (
               <VStack as="ul" gap={0} style={{ margin: 0, padding: 0, listStyle: 'none' }}>
                 {connections.map((conn, idx) => renderConnectionRow(conn, idx))}
               </VStack>

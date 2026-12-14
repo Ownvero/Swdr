@@ -19,9 +19,9 @@ import { characterDialogue } from './dialogue';
 import { biographyFields, credits, selectedPortrait } from './casting';
 import type { Project, WorkspaceViewProps } from '../model';
 import {
-  cellKey, characterArcStages, characterConnections, characterSummaryStats, storyMap
+  cellKey, characterArcStages, connectionsFor, characterSummaryStats, storyMap
 } from './series-analysis';
-import type { ArcStageNode } from './series-analysis';
+import type { ArcStageNode, StoryNetwork } from './series-analysis';
 import { knowledgeStates, sortStory } from './series-model';
 import type { Character, StoryPoint, StoryState } from './series-model';
 import type { StoryStructure, StoryUnit } from './story-profile';
@@ -160,6 +160,7 @@ export function CharacterDossier({
   person,
   data,
   states,
+  network,
   active,
   setActive,
   onOpen,
@@ -175,6 +176,7 @@ export function CharacterDossier({
   person: Character;
   data: StoryState;
   states: StoryPoint[];
+  network: StoryNetwork;
   active: DossierPane;
   units: StoryUnit[];
   setActive: (value: DossierPane) => void;
@@ -191,8 +193,8 @@ export function CharacterDossier({
     [project, data.points, person.id]
   );
   const connections = useMemo(
-    () => characterConnections(project, data, person.id, structure.document?.id),
-    [project, data, person.id, structure.document?.id]
+    () => connectionsFor(network, person.id),
+    [network, person.id]
   );
   const cells = useMemo(
     () => storyMap(project, { ...data, points }, structure.document?.id),

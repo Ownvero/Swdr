@@ -21,7 +21,8 @@ import type { CanonLookup } from './StoryParts';
 import type { StoryState } from './series-model';
 import type { StoryStructure } from './story-profile';
 
-export function CharacterLibrary({ project, data, structure, connections, canon, open, focus }: {
+export function CharacterLibrary({ advanced, project, data, structure, connections, canon, open, focus }: {
+  advanced: boolean;
   project: Project;
   data: StoryState;
   structure: StoryStructure;
@@ -36,14 +37,14 @@ export function CharacterLibrary({ project, data, structure, connections, canon,
   const [sort, setSort] = useState('First appearance');
   const [layout, setLayout] = useState('grid');
   const audience = Boolean(data.scope?.asOfId);
-  const showCasting = !audience && data.characters.some(item => item.casting?.assignments.length);
+  const showCasting = advanced && !audience && data.characters.some(item => item.casting?.assignments.length);
   const counts = new Map<string, number>();
   for (const point of data.points) {
     for (const id of point.participants) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   const needle = search.trim().toLocaleLowerCase('en-GB');
   const filtered = data.characters.filter(person => {
-    const cast = credits(person);
+    const cast = advanced ? credits(person) : [];
     if (filter && filter !== person.billing && !(audience ? false : filter === 'Uncast'
       ? !cast.some(item => item.status !== 'Former')
       : cast.some(item => item.status === filter))) return false;
@@ -56,19 +57,19 @@ export function CharacterLibrary({ project, data, structure, connections, canon,
     return structure.unitIndexOfSource(a.source) - structure.unitIndexOfSource(b.source);
   });
   const filters = [...new Set(data.characters.flatMap(item => item.billing ? [item.billing] : [])),
-    ...(audience ? [] : ['Uncast', ...castingStatuses])];
-  const focusButton = (id: string, name: string) => <IconButton label={'Focus on ' + name + ' in Relationships'}
+    ...(!advanced || audience ? [] : ['Uncast', ...castingStatuses])];
+  const focusButton = (id: string, name: string) => advanced && <IconButton label={'Focus on ' + name + ' in Relationships'}
     icon={<Glyph icon={Network} />} onClick={() => focus(id)} size="sm" variant="ghost" />;
   return <VStack as="section" aria-label="Character library" gap={4}>
     <HStack align="center" justify="between" wrap="wrap" gap={3}>
       <Heading level={2}>{filtered.length} {filtered.length === 1 ? 'character' : 'characters'}</Heading>
       <HStack align="center" justify="end" wrap="wrap" gap={2} style={{ flex: '1 1 42rem', minWidth: 0 }}>
         <TextInput label="Search characters" isLabelHidden type="search" size="sm" width="min(14rem,100%)"
-          placeholder={audience ? 'Search characters' : 'Character, alias or performer'} hasClear value={search} onChange={setSearch} />
+          placeholder={!advanced || audience ? 'Search characters' : 'Character, alias or performer'} hasClear value={search} onChange={setSearch} />
         <Choice label="Filter cast" isLabelHidden size="sm" width="9rem" value={filter} onChange={setFilter}
           options={[{ value: '', label: 'All characters' }, ...filters.map(value => ({ value, label: value }))]} />
         <Choice label="Sort characters" isLabelHidden size="sm" width="11rem" value={sort} onChange={setSort}
-          options={['First appearance', 'Name', 'Most links', 'Most records'].map(value => ({ value, label: value }))} />
+          options={['First appearance', 'Name', ...(advanced ? ['Most links'] : []), 'Most records'].map(value => ({ value, label: value }))} />
         <SegmentedControl label="Character layout" size="sm" value={layout} onChange={setLayout}>
           <SegmentedControlItem value="grid" label="Grid" icon={<Glyph icon={LayoutGrid} size="xsm" />} />
           <SegmentedControlItem value="list" label="List" icon={<Glyph icon={List} size="xsm" />} />
@@ -83,7 +84,7 @@ export function CharacterLibrary({ project, data, structure, connections, canon,
         const links = connections.get(person.id) ?? 0;
         const credit = showCasting ? castingLabel(person) : '';
         const meta = [person.role, person.billing, person.status !== 'Active' && person.status].filter(Boolean).join(' · ');
-        const facts = [intro, count + (count === 1 ? ' record' : ' records'), links + (links === 1 ? ' link' : ' links')].join(' · ');
+        const facts = [intro, count + (count === 1 ? ' record' : ' records'), ...(advanced ? [links + (links === 1 ? ' link' : ' links')] : [])].join(' · ');
         const title = <Link onClick={() => open(person.id)}><Text weight="semibold">{person.name}</Text></Link>;
         return layout === 'list' ? <VStack key={person.id} gap={0}>
           {index > 0 && <Divider />}
@@ -92,10 +93,10 @@ export function CharacterLibrary({ project, data, structure, connections, canon,
             description={[credit, facts].filter(Boolean).join(' · ')}
             endContent={<HStack gap={2} align="center">
               {focusButton(person.id, person.name)}
-              <Button size="sm" label="Open dossier" onClick={() => open(person.id)} />
+              <Button size="sm" label={advanced ? "Open dossier" : "Open profile"} onClick={() => open(person.id)} />
             </HStack>} />
         </VStack> : <VStack as="article" aria-label={person.name} key={person.id} gap={2} style={{overflowWrap:'anywhere'}}>
-          <button type="button" aria-label={'Open ' + person.name + ' dossier'} onClick={() => open(person.id)}
+          <button type="button" aria-label={'Open ' + person.name + (advanced ? ' dossier' : ' profile')} onClick={() => open(person.id)}
             style={{ background: 'none', cursor: 'pointer', width: '100%', padding: 0, border: 0, lineHeight: 0, borderRadius: 'var(--radius-container)' }}>
             <CharacterAvatar project={project} character={person} size="fill" shape="rounded" decorative />
           </button>

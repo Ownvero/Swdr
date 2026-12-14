@@ -116,3 +116,24 @@ test('pre-casting archives, later edits and historical portraits keep separate n
   assert.deepEqual(draft.characters[0].assetIds, [project.assets[2].id]);
   assert.equal(restored.assets.length, 3);
 });
+
+test('a shortlisted headshot can be preferred, restored and retained in canon after recasting', () => {
+  const { project, person, intro } = castFixture();
+  person.casting!.assignments[0].status = 'Shortlisted';
+  person.casting!.portraits[0].preferred = true;
+  const restored = importArchive(exportArchive(approveCanon(saveCharacter(project, person))));
+  const { draft, canon } = getStory(restored);
+  const current = draft.characters[0];
+  const historical = canon[0].data.characters[0];
+  assert.match(castingLabel(current), /Shortlisted/);
+  assert.equal(selectedPortrait(restored, current)?.portrait?.kind, 'Headshot');
+  assert.deepEqual(selectedPortrait(restored, current)?.portrait?.crop, { zoom: 1.6, x: 34, y: 70 });
+  assert.equal(selectedPortrait(restored, queryStory(restored, draft, { asOfId: intro.episodeId }).characters[0]), undefined);
+  current.casting!.assignments[0].status = 'Former';
+  assert.equal(selectedPortrait(restored, current)?.portrait?.kind, 'Character');
+  assert.equal(selectedPortrait(restored, historical)?.portrait?.kind, 'Headshot');
+  current.casting!.portraits[1].preferred = true;
+  assert.throws(() => saveCharacter(restored, current), /Invalid casting/);
+  current.casting!.portraits[0].preferred = false;
+  assert.equal(selectedPortrait(restored, current)?.portrait?.kind, 'Reference');
+});
