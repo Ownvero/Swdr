@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { arch, cpus, loadavg, platform, release } from 'node:os';
 import type { Page } from '@playwright/test';
 import { createProject, issueDocument } from '../src/workspace/project';
@@ -187,10 +189,11 @@ test.describe(() => {
       }
       return result.frames;
     };
-    const percentile95 = (samples: number[]) => {
+    const percentile = (samples: number[], q: number) => {
       const sorted = samples.slice().sort((a, b) => a - b);
-      return sorted[Math.ceil(sorted.length * .95) - 1];
+      return sorted[Math.ceil(sorted.length * q) - 1];
     };
+    const percentile95 = (samples: number[]) => percentile(samples, .95);
     const round = (value: number) => Number(value.toFixed(2));
 
     // A shared machine makes one 64-sample p95 noisy (identical builds ranged ~41–56 ms), so warm up the editor's
@@ -202,7 +205,9 @@ test.describe(() => {
     const runP95s = runs.map(percentile95);
     const medianP95 = runP95s.slice().sort((a, b) => a - b)[1];
     const summary = (samples: number[][]) => ({
+      p50Ms: round(samples.map(run => percentile(run, .50)).sort((a,b) => a - b)[1]),
       p95Ms: round(samples.map(percentile95).sort((a,b) => a - b)[1]),
+      p99Ms: round(samples.map(run => percentile(run, .99)).sort((a,b) => a - b)[1]),
       runP95Ms: samples.map(percentile95).map(round),
       samplesMs: samples.map(run => run.map(round))
     });
@@ -210,6 +215,8 @@ test.describe(() => {
       keydownToPostInputMessageTask: summary(nextTasks),
       keydownToFirstFrame: summary(firstFrames),
       stretchTargetMs: 16.7,
+      stretchTargetMet: summary(firstFrames).p95Ms < 16.7,
+      p50Ms: summary(runs).p50Ms, p99Ms: summary(runs).p99Ms, cpu: cpus()[0]?.model, node: process.version,
       metric: 'Trusted keydown to the second animation frame callback after its input event',
       method: 'Warm-up of 16 discarded keystrokes, then 3 runs × 64 sequential keystrokes; assert the median of the per-run p95s',
       pages: actualPages, sampleCount: runs.flat().length, p95Ms: round(medianP95),
@@ -219,6 +226,13 @@ test.describe(() => {
       viewport: page.viewportSize(), scope: 'Foreground local writing',
       samplesMs: { warmup: warmup.map(round), runs: runs.map(samples => samples.map(round)) }
     };
+    const output = process.env.SWDR_PROFILE_DIR;
+    if (output) {
+      await mkdir(output, { recursive: true });
+      const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+      const name = `${testInfo.project.name}-historical-${actualPages}-attempt-${testInfo.retry + 1}.json`;
+      await writeFile(join(output, name), JSON.stringify({ source, ...evidence }, null, 2) + '\n');
+    }
     await testInfo.attach('typing-performance', { body: JSON.stringify(evidence, null, 2), contentType: 'application/json' });
     console.log(JSON.stringify({ ...evidence, samplesMs: undefined, keydownToFirstFrame: evidence.keydownToFirstFrame.p95Ms, keydownToPostInputMessageTask: evidence.keydownToPostInputMessageTask.p95Ms }));
     expect(medianP95, `median of per-run p95s ${evidence.runP95Ms.join(', ')} ms; raw samples are in the typing-performance attachment`).toBeLessThan(50);
