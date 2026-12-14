@@ -1,27 +1,45 @@
 # Plans, payments, password reset and the connector
 
-## Plans
+## Internal review
 
-| | Free | SWDR Pro (lifetime, £99 once) |
+£99 is the proposed one-time software price, pending owner approval. Keep checkout closed until owner approval and separate Stripe test credentials are available. Optional hosting, storage and model inference have their own limits and costs. Never promise lifetime paid services.
+
+| Capability | Free | Pro |
 | --- | --- | --- |
-| Writing, story, production, Creator studio, imports and exports on your device | ✓ | ✓ |
-| Cloud team projects with live co-writing | 1 | Unlimited |
-| AI partner on the workspace model | 10 a day | 150 a day |
-| AI partner with your own key or OpenRouter | ✓ | ✓ |
-| Claude and ChatGPT connector | — | ✓ |
+| Local writing, portraits, basic planning, PDF, Fountain, project backups and access to your work | Included | Included |
+| Advanced intelligence, production tools and specialist workflows | Isolated sample projects | Included |
+| Team projects owned on a configured workspace | One | Unlimited |
+| Workspace AI requests per day by default | 10 | 150 |
+| Hosted AI specialists and Claude or ChatGPT connector | Unavailable | Included with configured services |
 
-While Stripe is not configured, every account has Pro limits. Change the limits with `SWDR_AI_DAILY_LIMIT` (free) and `SWDR_AI_PRO_LIMIT` (Pro), and the price with `SWDR_PRO_PRICE_PENCE` (default `9900`) and `SWDR_PRO_CURRENCY` (default `gbp`), or set `STRIPE_PRICE_ID` to a one-time price you created in Stripe.
+Preserve earlier Studio access on existing installations and previous Pro account grants. Local sample or legacy access cannot elevate a server role. [Local features](../src/workspace/features.ts) and [hosted limits](../src/workspace/entitlements.ts) share Free and Pro names. Operator overrides for the workspace AI allowance are `SWDR_AI_DAILY_LIMIT` and `SWDR_AI_PRO_LIMIT`. Set `NODE_ENV=production` on self-hosted installations. Non-Vercel development processes without Stripe retain historical unrestricted hosted limits. Development allowances cannot create signed local licences.
 
-## Stripe (lifetime upgrade)
+## Activation and restoration
 
-1. In the Stripe Dashboard, copy the **secret key** (use test mode first).
-2. **Developers → Webhooks → Add endpoint**: URL `https://<your-domain>/api/stripe-webhook`, events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Copy the **signing secret**.
-3. In Vercel → Settings → Environment Variables add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (sensitive), then redeploy.
-4. Test with card `4242 4242 4242 4242` in test mode: the account menu shows **Pro for life** within a minute.
+1. Generate a separate ECDSA P-256 key pair for each environment. Run the following in an empty, private operator directory outside the checkout. Keep the private file in the approved secret store. Avoid build logs and shell history containing keys.
 
-The signed webhook grants Pro after SWDR matches the original Checkout Session ID and account. It verifies the product and one-time payment mode, then records fulfillment once. Owner-configured promotion codes still apply to the £99 checkout, including a 100% discount. [Stripe Checkout Sessions](https://docs.stripe.com/api/checkout/sessions/object) · [Stripe no-cost orders](https://docs.stripe.com/payments/checkout/no-cost-orders)
+   ```sh
+   umask 077
+   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out signing.pem
+   openssl pkcs8 -topk8 -nocrypt -in signing.pem -outform DER | openssl base64 -A > private.b64
+   openssl pkey -in signing.pem -pubout -outform DER | openssl base64 -A > public.b64
+   ```
 
-Existing Pro entitlements carry over. Ask customers with unpaid links created before this migration to start a new checkout. For a completed older checkout that did not grant Pro, use the signed Stripe records and reconcile the account through support. Refunds and chargebacks currently require manual entitlement reconciliation.
+2. Set `SWDR_LICENCE_PRIVATE_KEY` to the base64 PKCS#8 private value on the server only. Set `VITE_SWDR_LICENCE_PUBLIC_KEY` to the base64 SPKI public value for both server and client build. Verify the keys match with test accounts before opening checkout. Rebuild the client and coordinate server changes when rotating. Older offline proofs require restoration after a public key change.
+3. Sign into the purchasing account and choose **Restore purchase** in Plans. Recovery uses the authenticated account's stored Pro grant, including legacy grants. Forgotten passwords use the account recovery mechanism below. For an unrecognised charge or inaccessible email, verify the receipt and account through approved support before any manual action. Never collect payment card details or passwords.
+4. The browser verifies the signed proof against the pinned public key. This candidate caches proof for 90 days from issuance. Opening the app with a cached proof, signing in and reconnecting trigger renewal attempts. A signed-in Free response, successful sign-out or expiry removes access. An expired session may require signing in again. Renewal never charges the user. The offline period is an engineering default subject to owner review. Local files and backups stay available.
+5. Protect the browser profile. A copied proof can grant local software access until expiry. It cannot authorise a team request, hosted AI, connector or payment. Revocation on an offline device takes effect at the next authenticated check or proof expiry. A standalone package without the verifier or an account service cannot activate a purchase.
+
+## Stripe test procedure
+
+1. Use an isolated workspace, synthetic accounts, a dedicated Stripe sandbox and the test secret key. Configure an endpoint for `https://<test-host>/api/stripe-webhook` receiving `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`. Set `STRIPE_SECRET_KEY` and the matching `STRIPE_WEBHOOK_SECRET` on that server. Preview rejects live checkout keys.
+2. Check the approved one-off amount, currency and promotion settings in Stripe before submitting a test payment. Existing defaults are `SWDR_PRO_PRICE_PENCE=9900`, `SWDR_PRO_CURRENCY=gbp`. An existing `STRIPE_PRICE_ID` overrides inline pricing. Leave live keys, prices and deployments untouched.
+3. Open Plans from a Free test account, continue to Stripe, cancel once, then retry with a [Stripe test payment](https://docs.stripe.com/testing). Verify cancellation stays Free. Confirm delayed payment, a completed payment and any enabled zero-cost promotion separately. Match the signed webhook to the locally recorded session, account, product, payment mode, original subtotal and currency. The return URL alone cannot activate Pro.
+4. Verify restoration in a clean profile and after password recovery. Disconnect the origin, reload and inspect the manuscript and production tools. Reconnect and resend the same webhook. Verify one receipt, one grant and stable activation time. Confirm an unrelated account cannot restore the purchase.
+5. In the sandbox issue a partial refund followed by a full refund. The full refund matches a payment intent. An independent paid receipt keeps the account active. On the last refund, verify lost connector access, Free status and retained access to writing and project export. A refund delivered before the purchase prevents later activation of that receipt. Verify recovery through a subsequent distinct purchase.
+6. For missing delivery, replay the verified event in the Stripe dashboard after confirming the original session exists. Reconcile older receipts missing payment intents, disputed payments, chargebacks and failed refunds through audited operator review. No payment is initiated by the webhook handler.
+
+Run `node --import tsx tests/support/team-postgres.ts node --import tsx --test server/team-plans-postgres.test.ts server/team-licence.test.ts` for local regression coverage. Run `node --import tsx scripts/verify-licence.ts` for the isolated Chromium proof and downgrade test. These use local fixtures and an embedded database. Record separate acceptance for Stripe, mail, the hosted database and provider accounts.
 
 ## Resend (password reset)
 
