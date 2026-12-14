@@ -16,7 +16,7 @@ assert.equal(process.platform, 'linux');
 assert.match(process.env.XAUTHORITY ?? '', /\/xvfb-run\.[^/]+\/Xauthority$/, 'Use xvfb-run to isolate the keyboard and display.');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-const zipPath = process.argv[2] ?? join(root, '.swdr', 'releases', 'swdr-' + version + '-portable-pwa.zip');
+const zipPath = process.argv[2] ?? join(root, '.swdr', 'releases', 'swdr-' + version + '-local-rc-portable-pwa.zip');
 const output = resolve(process.argv[3] ?? join(root, '.swdr', 'installed'));
 const zip = await readFile(zipPath);
 const files = unzipSync(zip);
@@ -73,7 +73,7 @@ async function inspectZoom(page, session) {
 }
 
 async function writeOffline(page) {
-  const probe = () => page.evaluate(() => fetch('/uncached?' + globalThis.crypto.randomUUID(),
+  const probe = () => page.evaluate(() => globalThis.fetch('/uncached?' + globalThis.crypto.randomUUID(),
     { cache: 'no-store' }).then(() => true, () => false));
   await page.getByRole('button', { name: 'New project', exact: true }).click();
   await page.getByPlaceholder('Project title').fill('Signal at Dawn');

@@ -33,7 +33,7 @@ const ExportActions = lazy(() => import('./interchange').then(module => ({ defau
 const WritingView = lazy(() => import('./writing/editor').then(module => ({ default: module.WritingView })));
 const OutlineView = lazy(() => import('./writing/outline').then(module => ({ default: module.OutlineView })));
 const AVView = lazy(() => import('./writing/av').then(module => ({ default: module.AVView })));
-const CommandMenu = lazy(() => import('./shell/CommandMenu').then(module => ({ default: module.CommandMenu })));
+import { CommandMenu } from './shell/CommandMenu';
 const ShortcutsDialog = lazy(() => import('./shell/ShortcutsDialog').then(module => ({ default: module.ShortcutsDialog })));
 const PlansLoader = lazy(() => import('./workspace/plans').then(module => ({ default: module.PlansLoader })));
 const ProductionView = lazy(() => import('./production/ProductionView').then(module => ({ default: module.ProductionView })));
