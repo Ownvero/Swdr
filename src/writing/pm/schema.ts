@@ -7,7 +7,14 @@ import { BLOCK_KINDS, type BlockKind } from '../../model';
 // and copy/paste of a range keeps each paragraph's element (no per-type nodes to lose).
 export const schema = new Schema({
   nodes: {
-    doc: { content: '(element | dual)+' },
+    doc: { content: '(element | dual | segment)+' },
+    // Editor-only grouping keeps a long script's unaffected siblings out of
+    // ProseMirror's decoration diff and the browser's paragraph layout.
+    segment: {
+      content: '(element | dual)+',
+      toDOM: () => ['section', { class: 'swdr-segment' }, 0],
+      parseDOM: [{ tag: 'section.swdr-segment' }]
+    },
     element: {
       group: 'flow',
       content: 'text*',

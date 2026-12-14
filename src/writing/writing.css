@@ -484,7 +484,18 @@
   min-height: 12pt;
   line-height: 12pt;
 }
-.swdr-pm > .swdr-el:first-child, .swdr-pm > .swdr-dual:first-child, .swdr-el.swdr-page-top { margin-top: 0; }
+.swdr-segment { display: flow-root; contain: layout style; }
+/* Offscreen sections keep their measured height. Continuous and compact
+   layout reflow freely, so they keep browser layout active everywhere. */
+@media screen {
+  .swdr-manuscript-scroll:not(.swdr-compact):not(.swdr-continuous) .swdr-pm[data-measured] > .swdr-segment {
+    content-visibility: auto;
+    overflow-clip-margin: 1em;
+  }
+}
+.swdr-pm > :is(.swdr-el, .swdr-dual):first-child,
+.swdr-pm > .swdr-segment:first-child > :is(.swdr-el, .swdr-dual):first-child,
+.swdr-el.swdr-page-top { margin-top: 0; }
 .swdr-el-scene, .swdr-el-character, .swdr-el-transition, .swdr-el-shot, .swdr-el-act { text-transform: uppercase; }
 .swdr-el-scene, .swdr-el-act { font-weight: 700; }
 .swdr-el-character { --x: 252pt; width: calc(var(--avail) - 144pt + .6px); }
@@ -671,7 +682,8 @@
 .swdr-compact .swdr-el-character { --cx: 34%; }
 .swdr-compact .swdr-el-parenthetical { --cx: 24%; --cw: 60%; margin-top: 0; }
 .swdr-compact .swdr-el-dialogue { --cx: 14%; --cw: 76%; margin-top: 0; }
-.swdr-compact .swdr-pm > .swdr-el:first-child { margin-top: 0; }
+.swdr-compact .swdr-pm > .swdr-el:first-child,
+.swdr-compact .swdr-pm > .swdr-segment:first-child > .swdr-el:first-child { margin-top: 0; }
 .swdr-compact .swdr-el[data-scene-number]::before { left: auto; right: calc(100% + 4px); width: auto; font-size: 11px; }
 .swdr-compact .swdr-el[data-scene-number]::after,
 .swdr-compact .swdr-el[data-revision]::after { display: none; }

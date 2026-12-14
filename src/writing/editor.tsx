@@ -9,6 +9,7 @@ import { closeHistory, history, redo, redoDepth, undo, undoDepth } from 'prosemi
 import { keymap } from 'prosemirror-keymap';
 import { EditorState, Plugin, Selection, TextSelection } from 'prosemirror-state';
 import { DecorationSet, EditorView } from 'prosemirror-view';
+import { profile } from './profile';
 import { useWritingDisplay } from './display';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
@@ -28,7 +29,7 @@ import { blocksToDoc, docToBlocks } from './pm/convert';
 import { ELEMENTS, ELEMENT_ORDER } from './pm/elements';
 import { getWritingSettings, ignoreKey, keyChord, platformLabel, useWritingSettings, writerCommandEvent, type WritingCommand } from './commands';
 import {
-  bracketPlugin, clipboardProps, cycleAlternate, commentAnchors, commentDecorations, commentsKey, commentsPlugin, currentElement, enterCommand, integrityPlugin, measurePages, pageDecorations, pagesKey,
+  bracketPlugin, clipboardProps, cycleAlternate, commentAnchors, commentDecorations, commentsKey, commentsPlugin, currentElement, enterCommand, inlineEdit, integrityPlugin, joinSegments, measurePages, pageDecorations, pagesKey,
   pagesPlugin, presentationPlugin, searchKey, searchPlugin, searchTransaction, setKind, tabCommand
 } from './pm/plugins';
 import { suggest } from './pm/smarttype';
@@ -80,7 +81,7 @@ export function WritingView(props: WritingProps) {
   const [pendingDraft, setPendingDraft] = useState(false);
   const saveLabel = pendingDraft ? 'Saving…' : props.saveLabel;
   const deferred = useDeferredValue(document);
-  const layout = useMemo(() => paginateDocument(deferred, { includeNotes: true }), [deferred]);
+  const layout = useMemo(() => profile('pagination', () => paginateDocument(deferred, { includeNotes: true })), [deferred]);
   const scenes = useMemo(() => sceneList(deferred), [deferred]);
   const print = useScriptPrint(document);
   const { bindings } = useWritingSettings();
@@ -147,7 +148,7 @@ export function WritingView(props: WritingProps) {
   }, [readOnly, setPopover]);
 
   const project = useDeferredValue(props.project);
-  const scriptIndex = useMemo(() => indexProject(project, deferred, active.id, props.storyAsOf, props.storyScope),
+  const scriptIndex = useMemo(() => profile('indexing', () => indexProject(project, deferred, active.id, props.storyAsOf, props.storyScope)),
     [project, deferred, active.id, props.storyAsOf, props.storyScope]);
   const indexRef = useRef(scriptIndex);
   indexRef.current = scriptIndex;
@@ -165,7 +166,7 @@ export function WritingView(props: WritingProps) {
         const editor = view.current;
         if (!editor || compactRef.current || displayRef.current.continuous) return;
         const contentHeight = (geometry.height - geometry.top - geometry.bottom) * PT;
-        pageStarts.current = measurePages(editor, contentHeight, geometry.top * PT, zoomRef.current / 100);
+        pageStarts.current = profile('pageGeometry', () => measurePages(editor, contentHeight, geometry.top * PT, zoomRef.current / 100));
       });
     };
     if (immediate) run();
@@ -230,6 +231,7 @@ export function WritingView(props: WritingProps) {
       }
     } }),
     keymap({ Enter: enterCommand, 'Shift-Enter': enterCommand, Tab: tabCommand(false), 'Shift-Tab': tabCommand(true) }),
+    keymap({ Backspace: joinSegments(true), Delete: joinSegments(false) }),
     keymap(baseKeymap),
     history({ newGroupDelay: 650 }),
     integrityPlugin,
@@ -305,7 +307,7 @@ export function WritingView(props: WritingProps) {
 
   useEffect(() => {
     if (!mount.current) return;
-    const state = EditorState.create({ doc: blocksToDoc(latest.current.document.blocks), plugins });
+    const state = EditorState.create({ doc: blocksToDoc(latest.current.document.blocks, true), plugins });
     let emitTimer: number | undefined;
     let dirty = false;
     const flushEmit = (ed: EditorView) => {
@@ -314,7 +316,7 @@ export function WritingView(props: WritingProps) {
       emitTimer = undefined;
       dirty = false;
       const { document: current, onDocumentChange: emit } = latest.current;
-      const blocks = docToBlocks(ed.state.doc, emitted.current, current.revisionLabel);
+      const blocks = profile('conversion', () => docToBlocks(ed.state.doc, emitted.current, current.revisionLabel));
       emitted.current = blocks;
       const comments = reanchor(current.comments, commentAnchors(ed.state));
       emittedComments.current = comments;
@@ -339,15 +341,25 @@ export function WritingView(props: WritingProps) {
         spellcheck: 'true'
       },
       ...clipboardProps,
+      nodeViews: {
+        segment() {
+          const dom = globalThis.document.createElement('section');
+          dom.className = 'swdr-segment';
+          return {
+            dom, contentDOM: dom,
+            // Only the reserved geometry style on the wrapper is ours.
+            ignoreMutation: mutation => mutation.target === dom && mutation.type === 'attributes' && mutation.attributeName === 'style'
+          };
+        }
+      },
       dispatchTransaction(tr) {
         if (latest.current.readOnly && tr.docChanged && !tr.getMeta('swdr-external')) return;
         // Paste, cut and drop are always their own undo step.
         if (['paste', 'cut', 'drop'].includes(tr.getMeta('uiEvent'))) closeHistory(tr);
-        const prevChildCount = editor.state.doc.childCount;
-        const next = editor.state.apply(tr);
-        editor.updateState(next);
+        const next = profile('applyTransaction', () => editor.state.apply(tr));
+        profile('updateView', () => editor.updateState(next));
         if (tr.docChanged && !tr.getMeta('swdr-external')) {
-          const structural = next.doc.childCount !== prevChildCount
+          const structural = !inlineEdit(tr)
             || Boolean(tr.getMeta('uiEvent'))
             || Boolean(tr.getMeta('history$'))
             || Boolean(tr.getMeta('swdr-kind'));
@@ -436,7 +448,7 @@ export function WritingView(props: WritingProps) {
     if (!editor || document.blocks === emitted.current) return;
     emitted.current = document.blocks;
     const anchor = editor.state.selection.from;
-    const doc = blocksToDoc(document.blocks);
+    const doc = blocksToDoc(document.blocks, true);
     const remote = onPendingDraft && remoteTextUpdate(editor.state, doc);
     if (remote) {
       if (remote.docChanged) editor.dispatch(remote);
@@ -446,7 +458,7 @@ export function WritingView(props: WritingProps) {
     const selection = Selection.near(state.doc.resolve(Math.min(anchor, state.doc.content.size - 1)));
     state = state.apply(state.tr.setSelection(selection).setMeta('swdr-external', true));
     editor.updateState(state);
-    editor.dispatch(editor.state.tr.setMeta(pagesKey, display.continuous ? DecorationSet.empty : pageDecorations(editor.state.doc, layout.pages))
+    editor.dispatch(editor.state.tr.setMeta(pagesKey, display.continuous ? DecorationSet.empty : profile('pageDecorations', () => pageDecorations(editor.state.doc, layout.pages)))
       .setMeta(commentsKey, commentDecorations(editor.state.doc, document.comments ?? [], activeComment)).setMeta('swdr-external', true).setMeta('addToHistory', false));
     refreshUi(editor.state, editor);
   }, [document.blocks, plugins, refreshUi, layout.pages, onPendingDraft]);
@@ -470,7 +482,7 @@ export function WritingView(props: WritingProps) {
     const signature = display.continuous ? 'continuous' : pageSignature(layout.pages);
     if (signature === breakSignature.current) return;
     breakSignature.current = signature;
-    editor.dispatch(editor.state.tr.setMeta(pagesKey, display.continuous ? DecorationSet.empty : pageDecorations(editor.state.doc, layout.pages)).setMeta('swdr-external', true).setMeta('addToHistory', false));
+    editor.dispatch(editor.state.tr.setMeta(pagesKey, display.continuous ? DecorationSet.empty : profile('pageDecorations', () => pageDecorations(editor.state.doc, layout.pages))).setMeta('swdr-external', true).setMeta('addToHistory', false));
   }, [layout.pages, compact, display.continuous]);
 
   // Re-render decorations that read document settings (scene numbering).
@@ -734,7 +746,7 @@ export function WritingView(props: WritingProps) {
 
   function shellKeys(event: ReactKeyboardEvent<HTMLElement>) {
     // ProseMirror claims Escape on keydown even with no popup. Let the shell dismiss its own panels.
-    if ((event.key !== 'Escape' && ignoreKey(event.nativeEvent)) || event.nativeEvent.isComposing || view.current?.composing) return;
+    if ((event.key !== 'Escape' && ignoreKey(event.nativeEvent)) || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || view.current?.composing) return;
     const chord = keyChord(event.nativeEvent);
     const command = chord && getWritingSettings().byKey.get(chord);
     const target = event.target as HTMLElement;

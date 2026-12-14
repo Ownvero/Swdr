@@ -22,7 +22,9 @@ export function insertReviewedBlocks(documentId: string, blocks: Block[], anchor
   if (anchor) state.doc.descendants((node, pos) => {
     if (node.attrs.id !== anchor.id || node.textContent !== anchor.text || node.attrs.kind !== anchor.kind) return;
     const start = state.doc.resolve(pos);
-    at = start.depth ? start.after(1) : pos + node.nodeSize;
+    // Normal blocks can be inside a segment. A column always has the
+    // complete dual dialogue pair as its immediate parent.
+    at = start.parent.type.name === 'column' ? start.after(start.depth - 1) : pos + node.nodeSize;
   });
   if (at < 0) return 'stale';
   const content = blocksToDoc(blocks).content;

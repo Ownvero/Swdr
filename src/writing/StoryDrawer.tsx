@@ -12,7 +12,8 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { ArrowUpRight, BookOpen, HelpCircle, ScanSearch, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { DocumentModel, Project, SourceRef } from '../model';
-import { characterConnections, scriptDiscoveryPreview } from '../story/series-analysis';
+import { useStoryAnalysis } from '../story/use-story-analysis';
+import { connectionsFor, scriptDiscoveryPreview } from '../story/series-analysis';
 import { openQuestion, getStory, knowledgeStates, queryStory, sortStory } from '../story/series-model';
 import { episodeCode, exactSource, orderedEpisodes } from '../story/source';
 import { storyStructure } from '../story/story-profile';
@@ -94,9 +95,10 @@ export function StoryDrawer({ project, document, activeBlockId, storyAsOf, story
     [scoped.characters, inCurrent]
   );
 
+  const analysis = useStoryAnalysis(project, scoped, structure.units, sortedChars.length > 1);
   const connectionsByChar = useMemo(() => new Map(
-    sortedChars.map(person => [person.id, characterConnections(project, scoped, person.id, document.id)] as const)
-  ), [project, scoped, sortedChars, document.id]);
+    analysis ? sortedChars.map(person => [person.id, connectionsFor(analysis.network, person.id)] as const) : []
+  ), [analysis, sortedChars]);
 
   const needle = search.trim().toLocaleLowerCase('en-GB');
   const visibleChars = needle
@@ -159,6 +161,7 @@ export function StoryDrawer({ project, document, activeBlockId, storyAsOf, story
           </HStack>
           <Badge variant="neutral" label={String(sortedChars.length)} />
         </HStack>
+        {sortedChars.length > 1 && !analysis && <Text type="supporting" size="xsm">Checking relationships…</Text>}
         {sortedChars.length > 4 && (
           <TextInput
             label="Filter characters"
