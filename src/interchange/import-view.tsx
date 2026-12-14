@@ -121,6 +121,7 @@ async function readBytes(file: File, signal: AbortSignal): Promise<Uint8Array> {
 
 function patchBlock(block: Block, text: string, kind: BlockKind): Block {
   const next = { ...block, kind, text };
+  if (block.text !== text || block.kind !== kind) delete next.fdxRuns;
   if (kind === 'scene') next.sceneId ??= newId();
   else {
     delete next.sceneId;
