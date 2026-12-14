@@ -22,7 +22,7 @@ import {
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { DocumentKind, DocumentModel, Project, ScriptFolder } from './model';
-import { newDocument, newId, sceneList } from './model';
+import { newDocument, newId } from './model';
 import { Cover } from './Cover';
 import { PROJECT_LABELS } from './Home';
 import { episodeLabel } from './workspace/project';
@@ -304,8 +304,10 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
   const [pitch, setPitch] = useState(false);
   const pulse = useMemo(() => projectPulse(project, current), [project, current]);
   const [search, setSearch] = useState('');
-  const seasons = [...new Set(project.episodes.map(episode => episode.season))].sort((a, b) => a - b);
-  const currentEpisode = project.episodes.find(episode => episode.id === current?.episodeId);
+  const seasons = useMemo(() => [...new Set(project.episodes.map(episode => episode.season))].sort((a, b) => a - b), [project.episodes]);
+  const episodes = useMemo(() => new Map(project.episodes.map(episode => [episode.id, episode])), [project.episodes]);
+  const episodeOf = (document: DocumentModel) => document.episodeId ? episodes.get(document.episodeId) : undefined;
+  const currentEpisode = current && episodeOf(current);
   const [season, setSeason] = useState('all');
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
   const sections = sectionsFor(project);
@@ -316,7 +318,6 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
     : undefined;
   const effectiveFolderFilter = selectedFolder === 'all' || selectedFolder === 'unfiled' || activeFolder ? selectedFolder : 'all';
 
-  const episodeOf = (document: DocumentModel) => project.episodes.find(item => item.id === document.episodeId);
   const indexOfDoc = new Map(project.documents.map((doc, idx) => [doc.id, idx]));
 
   const filtered = project.documents
@@ -338,7 +339,10 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
     });
 
   const plan = current && getProductionPlan(project, current.id);
-  const scenes = current ? sceneList(current).length : 0;
+  const sceneCounts = useMemo(() => new Map(project.documents.map(doc => [
+    doc.id, doc.blocks.reduce((count, block) => block.kind === 'scene' ? count + 1 : count, 0)
+  ])), [project.documents]);
+  const scenes = current ? sceneCounts.get(current.id) ?? 0 : 0;
   const isEpisodicKind = project.kind === 'series' || project.kind === 'documentary';
   const unfiledCount = project.documents.filter(doc => !doc.folderId || !folderById.has(doc.folderId)).length;
   const selectedSeasonNumber = season !== 'all' ? Number(season) : undefined;
@@ -399,17 +403,11 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
     }
   }
 
-  function canMoveRow(doc: DocumentModel, direction: -1 | 1): boolean {
-    if (search.trim()) return false;
-    const ep = episodeOf(doc);
-    if (ep) {
-      const peers = filtered.filter(item => episodeOf(item)?.season === ep.season);
-      const pos = peers.findIndex(item => item.id === doc.id);
-      return pos >= 0 && pos + direction >= 0 && pos + direction < peers.length;
-    }
-    const peers = filtered.filter(item => !episodeOf(item));
-    const pos = peers.findIndex(item => item.id === doc.id);
-    return pos >= 0 && pos + direction >= 0 && pos + direction < peers.length;
+  // Episodes are sorted by season, followed by the unassigned scripts.
+  // A move is available exactly when the adjacent visible row belongs to the same group.
+  function canMoveRow(index: number, direction: -1 | 1): boolean {
+    const adjacent = filtered[index + direction];
+    return !search.trim() && Boolean(adjacent) && episodeOf(filtered[index])?.season === episodeOf(adjacent)?.season;
   }
 
   const storyStore = sections.story ? getStory(project) : undefined;
@@ -635,14 +633,14 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
           </TableRow>
         </TableHeader>
         <TableBody>
-          {filtered.map(document => {
+          {filtered.map((document, index) => {
             const episode = episodeOf(document);
             const folder = document.folderId ? folderById.get(document.folderId) : undefined;
             const destination = project.kind === 'documentary' && episode ? 'editorial' : document.kind === 'av' ? 'av' : 'write';
-            const docScenes = sceneList(document).length;
+            const docScenes = sceneCounts.get(document.id) ?? 0;
             const count = document.kind === 'av' ? `${document.avRows.length} cue${document.avRows.length === 1 ? '' : 's'}` : `${docScenes} scene${docScenes === 1 ? '' : 's'} · ${document.beats.length} beat${document.beats.length === 1 ? '' : 's'}`;
-            const upAllowed = canMoveRow(document, -1);
-            const downAllowed = canMoveRow(document, 1);
+            const upAllowed = canMoveRow(index, -1);
+            const downAllowed = canMoveRow(index, 1);
             return <TableRow className={`document-row${document.id === current?.id ? ' is-current' : ''}`} key={document.id}>
               <TableCell>
                 <span className="project-cell">

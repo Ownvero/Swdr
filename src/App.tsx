@@ -117,7 +117,10 @@ export function App() {
       // A link followed by the browser itself (or a typed hash) adds an entry without a depth.
       const state = window.history.state as { swdrDepth?: number } | null;
       if (typeof state?.swdrDepth !== 'number') window.history.replaceState({ swdrDepth: 1 }, '');
-      setRoute(parseRoute());
+      // Back and Forward may report the same destination through both events.
+      // Preserve the route identity so the second event cannot rebuild the whole workspace.
+      const next = parseRoute();
+      setRoute(current => encodeRoute(current) === encodeRoute(next) ? current : next);
       setFocus(false);
     }
     window.addEventListener('hashchange', onHistory);

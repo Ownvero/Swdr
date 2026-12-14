@@ -21,22 +21,36 @@ test('every page has a trail and a working Back, Home and project link', async (
     ['Breakdown', 'Script breakdown'], ['Shots & storyboard', 'Shots and storyboard'], ['Sides', 'Shooting sides'],
     ['Call sheets', 'Call sheets'], ['Reports', 'Production reports'], ['Budget', 'Budget'], ['Files', 'Files & media'], ['Import', 'Import script']
   ];
+  const projectLink = trail(page).getByRole('button', { name: 'The North Shore', exact: true });
+  const overview = page.getByRole('heading', { name: 'The North Shore', level: 1 });
   for (const [link, heading] of pages) {
-    if (['Schedule', 'Breakdown', 'Shots & storyboard', 'Sides', 'Call sheets', 'Reports', 'Budget'].includes(link)) await productionLinks(page);
-    await sections(page).getByRole('link', { name: link, exact: true }).click();
-    if (heading) await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
-    else await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
-    await expect(sections(page).getByRole('link', { name: link, exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(trail(page).getByRole('button', { name: 'The North Shore', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'The North Shore', level: 1 })).toBeVisible();
-    await page.goForward();
-    await trail(page).getByRole('button', { name: 'The North Shore', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'The North Shore', level: 1 })).toBeVisible();
+    await test.step(`Back and Forward through ${link}`, async () => {
+      if (['Schedule', 'Breakdown', 'Shots & storyboard', 'Sides', 'Call sheets', 'Reports', 'Budget'].includes(link)) await productionLinks(page);
+      const section = sections(page).getByRole('link', { name: link, exact: true });
+      const destination = heading
+        ? page.getByRole('heading', { name: heading, level: 1 })
+        : page.getByRole('region', { name: 'Manuscript editor' });
+      await section.click();
+      await Promise.all([
+        expect(destination).toBeVisible(),
+        expect(section).toHaveAttribute('aria-current', 'page'),
+        expect(projectLink).toBeVisible()
+      ]);
+      const target = page.url();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await expect(overview).toBeVisible();
+      // Forward changes the hash inside the same document. Wait for this section's
+      // content before clicking the breadcrumb that is also present on Overview.
+      await page.goForward({ waitUntil: 'commit' });
+      await Promise.all([expect(page).toHaveURL(target), expect(destination).toBeVisible()]);
+      await projectLink.click();
+      await expect(overview).toBeVisible();
+    });
   }
 
   // A page opened directly (a shared link in a new tab) has no history to return to: Back goes to its parent.
   const shared = await page.context().newPage();
+  shared.on('pageerror', error => pageFaults.push(error));
   await shared.goto(page.url().replace('/project/', '/production/') + '?tab=sides');
   await expect(shared.getByRole('heading', { name: 'Shooting sides', level: 1 })).toBeVisible();
   await shared.getByRole('button', { name: 'Back', exact: true }).click();

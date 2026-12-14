@@ -84,9 +84,13 @@ test('scaffolds a series, builds Season 2 with custom titles, and reorders episo
   await expect(s2Rows.nth(0)).toContainText('Low Tide');
   await expect(s2Rows.nth(1)).toContainText('High Water');
 
+  await expect(page.getByRole('button', { name: 'Move Low Tide up' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Move High Water down' })).toBeDisabled();
   await page.getByRole('button', { name: 'Move High Water up' }).click();
   await expect(s2Rows.nth(0)).toContainText('High Water');
   await expect(s2Rows.nth(1)).toContainText('Low Tide');
+  await expect(page.getByRole('button', { name: 'Move High Water up' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Move Low Tide down' })).toBeDisabled();
   expect(pageFaults).toEqual([]);
 });
 
