@@ -7,6 +7,13 @@
 * Six worktrees cover licensing, security, editor, story, interchange and workflow research. Local Playwright uses its pinned engines. The missing WebKit runtime libraries were taken from signed Debian 13 repositories into the user's local browser runtime. No paid services, live price changes or deployment are part of this checkpoint.
 * Neon refused the new project because Vercel manages the organisation. The dedicated preview still has authentication on all deployments. Keep the build local until a separate empty database can be attached as described in [the runbook](docs/release-runbook.md).
 
+## Implementation and candidate selection
+
+* Recovered the editor and Studio data model in place. The six workstreams contributed independent commits. See [the reference audit](docs/research/v1-workflows.md), [editor method](docs/editor-benchmark.md), [access policy](docs/plans.md), [team review](docs/team-release-security.md) and [interchange scope](docs/interchange.md).
+* `37c0b48847ea4c349cddb6b0188645de4f57ab0b` passed 219 tests with a disposable database, the two historical typing assertions, the strengthened 12-destination history exercise in all three engines and a standalone Linux installation. The broad regression run exposed five lost-input failures in Chromium and Firefox. Stopped that run for correction. Initial lint also reported an unqualified browser global in the new verification script.
+* `6f6159d2da4d51c4a2b6e19ca1ce2a8b19f0f2bf` restores synchronous command search and fixes script lint. A separate Git archive of this revision supplies the final browser build. Keep this exact application source unless a release blocker requires another build. No changes to assertions, navigation timeouts or benchmark limits for the retry.
+* Populate the package SBOM with the licence IDs from matching installed dependencies. Gitleaks reported an ARIA keyboard shortcut as a generic API key in the Outline source and its matching compiled asset. Checked the actual strings. They describe Shift plus the arrow keys.
+
 # SWDR studio candidate · 12 December 2026
 
 Integration branch `codex/swdr-story-studio-rc` starts at the audited `release/swdr-v1.0.0` commit `df41684568cb0081b2b9d9b3220acca30f30188b`. No production promotion is part of this work.

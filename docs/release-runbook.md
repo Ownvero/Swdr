@@ -1,5 +1,11 @@
 # SWDR release preview and rollback
 
+## 14 December 2026 decision
+
+Keep 1.0.0 local. The connected Neon organisation again rejected standalone project creation because Vercel manages it. The Vercel connector can inspect the protected project and its integration but cannot create the separate Neon Marketplace resource. The CLI has no authenticated owner session here and the Cloud browser failed at startup. No candidate was deployed and no live secret or deployment was changed. The 10 December deployment receipts below refer to earlier builds.
+
+Resume only in the dedicated project. Record the candidate SHA from [the build report](../FINAL_BUILD_REPORT.md), verify that its application source still matches the chosen branch commit and use a separate sandbox key pair. Complete [account, signing and Stripe checks](plans.md), [team security checks](team-release-security.md) and [provider review](ai.md). Install no paid plan and keep live checkout disabled. A successful database configuration probe alone does not clear any of those gates.
+
 ## Isolated preview
 
 The protected Vercel project is `swdr-v1-rc-preview` (`prj_wznVLqPSigKoJB5eAtANnZg59lFd`) under `kierantrestain-9646s-projects`. Vercel Authentication covers all deployment URLs. The release project was created without a Git link, deployment, or production domain alias. The live `swdr` project has database credentials assigned to both Production and Preview. Keep preview development and release smoke tests on the dedicated project.
@@ -16,7 +22,7 @@ The protected Vercel project is `swdr-v1-rc-preview` (`prj_wznVLqPSigKoJB5eAtANn
    ```
 
 2. Set `SWDR_PREVIEW_DATABASE_URL` as a sensitive Vercel variable for Preview only on `swdr-v1-rc-preview`, using the new Neon project's pooled endpoint. If the Marketplace connection can inject that exact key, connect only the dedicated Vercel project and select Preview only. Otherwise provision without linking and transfer the credential from the provider into the Vercel secret field. Keep the connection string out of Git, commands, evidence and screenshots. Confirm sensitive keys and targets with `decrypt=false` or the dashboard. Enable `SWDR_TEAM_SIGNUP=open` on Preview only while running controlled test accounts. Omit hosted AI, Resend, recovery and Stripe credentials unless dedicated test credentials are available. [Environment variables](https://vercel.com/docs/environment-variables)
-3. Push the exact verified release commit to `release/swdr-v1.0.0`. The release branch's Git deployment configuration disables automatic deployment. Create the Preview explicitly through the Vercel deployment API after verifying the team, project, repository, remote ref and commit. On a project with an existing deployment record, omit `target` to select Preview. Vercel treats a new project’s first deployment as Production regardless of the requested target. A canceled first deployment counts, so retain the canceled record on the dedicated project. Use `forceNew=1` if retrying the same candidate after a canceled build. Confirm the provider returns the built-in Preview target, represented by `null`. The request shape is below. Pass the SHA as a full Git object ID. [Deployment environments](https://vercel.com/docs/deployments/environments#first-deployment) · [Create a deployment](https://vercel.com/docs/rest-api/reference/endpoints/deployments/create-a-new-deployment)
+3. Verify the pushed commit on `codex/swdr-story-studio-rc`. Its Git deployment configuration disables automatic deployment. Leave the protected branches untouched. Create the Preview explicitly through the Vercel deployment API after verifying the team, project, repository, remote ref and commit. On a project with an existing deployment record, omit `target` to select Preview. Vercel treats a new project’s first deployment as Production regardless of the requested target. A canceled first deployment counts, so retain the canceled record on the dedicated project. Use `forceNew=1` if retrying the same candidate after a canceled build. Confirm the provider returns the built-in Preview target, represented by `null`. The request shape is below. Pass the SHA as a full Git object ID. [Deployment environments](https://vercel.com/docs/deployments/environments#first-deployment) · [Create a deployment](https://vercel.com/docs/rest-api/reference/endpoints/deployments/create-a-new-deployment)
 
    ```json
    {
@@ -24,7 +30,7 @@ The protected Vercel project is `swdr-v1-rc-preview` (`prj_wznVLqPSigKoJB5eAtANn
      "project": "prj_wznVLqPSigKoJB5eAtANnZg59lFd",
      "gitSource": {
        "type": "github",
-       "ref": "release/swdr-v1.0.0",
+       "ref": "codex/swdr-story-studio-rc",
        "sha": "RELEASE_COMMIT_SHA",
        "repoId": 1460833653
      },

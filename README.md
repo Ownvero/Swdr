@@ -8,7 +8,9 @@ It works offline in the browser, keeps your projects on your device by default, 
 
 ---
 
-## Review the studio candidate
+## SWDR 1.0.0 · private local candidate
+
+**Ready for internal testing.** Commercial release and public distribution remain closed. This branch continues the Studio candidate. The static packages have no account server, payment service or signing keys. See the [build report](FINAL_BUILD_REPORT.md), [installation guide](INSTALLATION_GUIDE.md), [founder checks](INTERNAL_TESTING_GUIDE.md) and [acceptance results](ACCEPTANCE_MATRIX.md).
 
 [Release report](RELEASE_STATUS.md) · [Visual comparisons](docs/release-evidence/studio/README.md) · [Keyboard guide](SHORTCUT_GUIDE.md) · [Capability register](FEATURE_REGISTER.md) · [Open issues](DEFECT_REGISTER.md)
 
@@ -21,15 +23,17 @@ For private review, use Node 22 or newer and run `npm ci`, `npm run build`, then
 Choose one of five editorial perspectives and review the exact excerpts before sending a request. Compare proposed lines with the draft and insert only what you want. Hosted options depend on the operator’s configuration. See [connections, privacy and spending](docs/ai.md) for customer keys, compatible endpoints and limits. Local writing and story analysis work without a provider.
 
 ### Plans
-- **Free forever** on your device: every writing, story, production and Creator studio feature, plus one cloud team project and 10 AI requests a day.
-- **SWDR Pro — £99 once, for life**: unlimited team projects, 150 AI requests a day and the Claude and ChatGPT connector. Payments by Stripe. See [docs/plans.md](docs/plans.md).
+
+- **SWDR Free** includes unlimited local writing, screenplay formatting, character profiles and photos, basic planning, PDF, Fountain and native backups. Writing needs no account, subscription, advertising or AI provider.
+- **SWDR Pro** adds advanced intelligence, casting, revision controls, FDX, production, documentary and Creator tools. £99 once is a proposal pending owner approval. Free users can try these tools on separate sample projects. Existing Studio installations retain local functionality.
+- Teams, hosted models, storage and connectors depend on configured services. Review [plan limits and activation](docs/plans.md) before testing. The candidate includes no promise of funded hosting or inference.
 
 ### Claude and ChatGPT connector
 - Create a read-only link for one cloud team project. Use the connector in supported Claude and ChatGPT workspaces to read permitted scenes and outlines. Links expire after 30 days.
 
 ### Smart, on your device
 - **Project pulse**: the Overview shows words written, today's goal, script health, how much of the shoot is scheduled, the next shoot day, budget spent, videos live and the next publish date. A **Next up** list ranks what needs attention — formatting problems, schedule conflicts, unscheduled scenes, budget overruns, videos publishing soon with problems — with one click to each.
-- **Search every line**: press `Ctrl/⌘+K` and type three letters to search the text of every script in the project, alongside sections, scenes, episodes and projects.
+- **Search every line**: press `Ctrl/⌘+K` and type three letters to search lines within the current story scope, alongside sections, scenes, episodes and projects.
 - **Pitch one-sheet**: a printable one-page pitch built from the project — logline, key characters with their share of dialogue, length, scenes, locations, interior/exterior split, comparable titles and contact. Print, save as PDF or copy as text.
 - **Files & media**: every photo, storyboard frame, recce image, imported script and reference file in one library, with where each is used, storage size, drag-and-drop upload, download and safe deletion of unused files.
 

@@ -161,6 +161,14 @@ for (const [file, contents] of archives) {
 // Inventory each shipped byte, including launch scripts, manifests and notices.
 const bundled = JSON.parse(site.get('bundled-packages.json').toString());
 const modules = inventory.components.filter(component => component.properties.some(prop => bundled.includes(prop.value)));
+for (const component of modules) {
+  const path = component.properties.find(prop => bundled.includes(prop.value)).value;
+  const pkg = await json(path + '/package.json');
+  if (pkg.name !== component.name || pkg.version !== component.version || !['MIT', 'ISC', 'OFL-1.1', 'BSD-3-Clause'].includes(pkg.license)) {
+    throw new Error('Review package version and licence for ' + path);
+  }
+  component.licenses = [{ license: { id: pkg.license } }];
+}
 for (const path of bundled) if (!modules.some(component => component.properties.some(prop => prop.value === path))) {
   throw new Error('Missing SBOM entry for ' + path);
 }
