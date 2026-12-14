@@ -2,7 +2,11 @@
 
 14 December 2026. Local component review on Linux x64, Intel Xeon Platinum 8573C with a four-CPU quota and 16 GiB memory limit. Playwright 1.60.0, WebKit 26.4, Firefox 150.0.2 and Chromium 148.0.7778.96. All runs used the built client, a loopback Vite preview on port 4195 and a fresh browser context. These checks concern the isolated research branch. The integrated release matrix takes precedence.
 
-## D-31 · Continuous history tour
+## Final D-31 verification
+
+On the frozen app `6f6159d` the strengthened 12-destination test passed in Chromium, Firefox and WebKit. WebKit completed in 23.8 seconds serially and 34.4 seconds with all three engines active. Both runs used the existing 60-second limit with trace capture off. [Full timing and original outcomes](../../ACCEPTANCE_MATRIX.md). The diagnostic failures below remain in the record.
+
+## D-31 · Continuous history tour during development
 
 **PARTIAL.** The original [Studio run](../release-evidence/studio/browsers.json) exceeded its 60-second test budget near Import. The repeated failures below implicate cumulative time under CPU contention. There was no consistent failing link. The old test also clicked a project breadcrumb present on both pages without checking the restored content after browser Forward.
 

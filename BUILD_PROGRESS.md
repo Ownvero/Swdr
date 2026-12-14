@@ -14,6 +14,19 @@
 * `6f6159d2da4d51c4a2b6e19ca1ce2a8b19f0f2bf` restores synchronous command search and fixes script lint. A separate Git archive of this revision supplies the final browser build. Keep this exact application source unless a release blocker requires another build. No changes to assertions, navigation timeouts or benchmark limits for the retry.
 * Populate the package SBOM with the licence IDs from matching installed dependencies. Gitleaks reported an ARIA keyboard shortcut as a generic API key in the Outline source and its matching compiled asset. Checked the actual strings. They describe Shift plus the arrow keys.
 
+## Final local results
+
+The independent archive and working checkout built identical site trees. Packaging change `b7243f3` added licence IDs to the SBOMs. The signed installed Pro rehearsal, Free install, two-way upgrade and backup exercise and 219 local tests passed. The three-engine sweep passed 209/210 first attempts. Firefox attempted a graph move while only one node was present. Reproduced under a delayed worker and required all five nodes before movement in `3bcada5`. The stronger test passed six times. The 12-section tour passed separately in every engine under both worker counts. WebKit took 23.8 and 34.4 seconds. The typing profiles ran from `64b0f89` with the frozen client. Three of ten first-frame workloads met target and both historical second-frame p95s were 32.5 ms. See [the final report](FINAL_BUILD_REPORT.md). Leave approval and external checks open.
+
+## Reopen the 1.0.0 candidate
+
+1. Run `git fetch origin` and `git switch codex/swdr-story-studio-rc`. Compare `git rev-parse HEAD` with `git rev-parse origin/codex/swdr-story-studio-rc` and inspect `git status --short`. Preserve any newer changes. Use the complete branch tip, including test and packaging corrections.
+2. Frozen app `6f6159d2da4d51c4a2b6e19ca1ce2a8b19f0f2bf`, packaging inventory `b7243f3d79c049c73185aa70085dd9206313abb3`, integrated verification `3bcada5507de2d8d5502f4bee9ec89d0811a28bf`. Check `git diff 6f6159d HEAD -- src server api public index.html package.json package-lock.json vite.config.ts vercel.json scripts/portable-launch.mjs`. Empty output identifies unchanged runtime inputs. Any change requires another build and new evidence.
+3. Use the [commands and original outcomes](ACCEPTANCE_MATRIX.md), [gallery, rollback and secret verification](docs/release-evidence/v1/README.md) and [performance method](docs/editor-benchmark.md). Keep failed attempts. Extract to a fresh folder. Preserve the browser origin and profile, native backups and exported originals.
+4. Address [D-25](DEFECT_REGISTER.md) and preserve the six successful D-31 history checks for each new app build. Verify accessibility and keyboard hardware, vendor files, physical printing and founder scenarios before broader use. Keep the checkout private and the earlier release branches unchanged.
+5. When the Marketplace owner can create an isolated project, continue from [the protected preview instructions](docs/release-runbook.md). Confirm an empty database, scoped credentials and authentication before synthetic testing. Run [team checks](docs/team-release-security.md), [Stripe test and recovery](docs/plans.md) and [provider validation](docs/ai.md). Retain separate results for each service.
+6. Require owner and legal approval of distribution, existing promises, the proposed price and activation policy. A fresh explicit release instruction is required before any production change, protected merge or stable publication.
+
 # SWDR studio candidate · 12 December 2026
 
 Integration branch `codex/swdr-story-studio-rc` starts at the audited `release/swdr-v1.0.0` commit `df41684568cb0081b2b9d9b3220acca30f30188b`. No production promotion is part of this work.

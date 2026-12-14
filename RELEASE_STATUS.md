@@ -1,3 +1,31 @@
+# SWDR 1.0.0 · Local release candidate
+
+14 December 2026 • **Internal review only** • [Application commit](https://github.com/kierantrestain/Swdr/commit/6f6159d2da4d51c4a2b6e19ca1ce2a8b19f0f2bf) • [Branch](https://github.com/kierantrestain/Swdr/tree/codex/swdr-story-studio-rc)
+
+| Decision | Status | Basis |
+| --- | --- | --- |
+| ENGINEERING VERIFIED | PARTIAL | 219/219 local tests. 209/210 on the broad three-engine run. The Firefox graph check passed six cross-engine repetitions after strengthening its setup. Further device, performance and service work remains. |
+| READY FOR INTERNAL TESTING | VERIFIED | The two local archives, four samples, 188-image gallery, rollback receipts, checksums and founder scenarios are ready for authorised review. Use synthetic or backed-up local work. |
+| READY FOR LOCAL RELEASE | BLOCKED | Typing, hardware, accessibility, vendor interchange, owner review and distribution rights must clear before broad local distribution. |
+| COMMERCIAL RELEASE APPROVED | BLOCKED | No approval of licence terms, price or sale. No live Stripe, hosted workspace, email, provider or connector acceptance. |
+
+## Start here
+
+Use the [installation guide](INSTALLATION_GUIDE.md) with the portable ZIP. Keep the same loopback origin and browser profile. Follow the [founder scenarios](INTERNAL_TESTING_GUIDE.md). For private engineering checks use the [acceptance matrix](ACCEPTANCE_MATRIX.md), [security report](SECURITY_REPORT.md) and [release evidence](docs/release-evidence/v1/README.md).
+
+Free works with local projects and requires no account. Try Pro tools on separate sample copies. Existing unmarked Studio databases keep local access. The packaged edition has no payment service, licence activation keys or hosted database. Only the separate local verifier uses a temporary signing key and a disposable Pro grant. £99 once is a proposal for software only. Hosted storage, model use and collaboration services require separate operating decisions.
+
+## Before any promotion
+
+1. Resolve [open defects](DEFECT_REGISTER.md), including the [typing target](PERFORMANCE_REPORT.md), physical international and assistive input, installed Windows and macOS, print and native interchange checks. Obtain founder acceptance on representative projects.
+2. Review [ownership and obligations](LICENCE_REGISTER.md). Approve price, prior access policy, activation and renewal duration, key custody, refunds, service allowances, privacy, data retention and support. Do not activate live checkout on the strength of a local test.
+3. Use the [dedicated preview runbook](docs/release-runbook.md) only with separate infrastructure. Complete account, migration, collaboration, mail, backup, recovery, connector, AI and Stripe sandbox checks with separate credentials.
+4. Rebuild and recheck any provider-enabled candidate. Record a separate explicit release decision. This work leaves protected branches, production aliases, live pricing and customer databases unchanged.
+
+[Build and packaging](FINAL_BUILD_REPORT.md) · [Requirement decisions](FEATURE_REGISTER.md) · [Continuation](BUILD_PROGRESS.md) · [File digests](SHA256SUMS)
+
+---
+
 # SWDR 1.0.0-rc.2 · 12 December 2026
 
 **Ready for private review. Production remains blocked.** The branch `codex/swdr-story-studio-rc` starts from [the audited release](https://github.com/kierantrestain/Swdr/commit/df41684568cb0081b2b9d9b3220acca30f30188b). Packages use [6bd8f707603b0d31a0153b16a611707c1c56de21](https://github.com/kierantrestain/Swdr/commit/6bd8f707603b0d31a0153b16a611707c1c56de21). Later register and evidence commits leave the application unchanged. The PR targets `release/swdr-v1.0.0`. Main and production were left alone. No new licence terms, service purchase, payments or public distribution.

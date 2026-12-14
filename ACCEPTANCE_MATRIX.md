@@ -1,3 +1,83 @@
+# 1.0.0 local candidate acceptance · 14 December 2026
+
+**Approved scope for internal checks** • Local drafts and synthetic projects only. The scope column limits what each result establishes. No entry authorises a public launch, paid transaction or production deployment.
+
+## Revisions and executable evidence
+
+- Studio baseline `f999de01133de17a64e586ef2d178bcaf25572c0`. The original 191/192 browser report remains in [Studio evidence](docs/release-evidence/studio/browsers.json).
+- Integration build `37c0b48847ea4c349cddb6b0188645de4f57ab0b`. Stopped the broad run after 74 passes and five command input failures. The remaining 131 cases were unfinished. The initial 219 local tests, installed PWA and isolated navigation passed. Lint identified one unqualified browser global.
+- Frozen application `6f6159d2da4d51c4a2b6e19ca1ce2a8b19f0f2bf`. Two builds, one from a fresh Git archive, matched recursively across `dist`. HTML SHA-256 `2bde98db30b4561aaf058af59b0343783bf09ada1ea327e9fed0411300b43496`. The browser matrix used the archived production build over loopback. Team tests served the matching app with a real local HTTP or HTTPS server and disposable PostgreSQL. The inventory script gained licence IDs in `b7243f3` without changing application files.
+- Test updates through `3bcada5507de2d8d5502f4bee9ec89d0811a28bf` added two assertions to the graph test. The application, server and bundler inputs stayed frozen. The first lint pass after importing the gallery script found eight unqualified globals. They were qualified. Final TypeScript and lint commands both exited zero.
+
+## Local acceptance
+
+| Scope | Result | Evidence and residual risk |
+| --- | --- | --- |
+| Locked dependencies and disposable PostgreSQL 18 | VERIFIED | [Baseline 190/190 and final 219/219](docs/release-evidence/v1/local.json), zero skipped, cancelled or pending. |
+| Compilation and UI tooling | VERIFIED | TypeScript and ESLint pass. Astryx 0.7.16 on dist recorded 22 passes, no warnings or failures. Source separately reported 22 passes and one warning with 1,980 findings. Vite still warns on bundle size. |
+| Free, Studio preservation and sandboxed samples | VERIFIED | New profile, previous database, saved portrait, advanced URLs, sample IDs, return to earlier draft and offline startup. |
+| Installed Free, portable launcher and shortcuts | VERIFIED | [Chrome for Testing 148](docs/release-evidence/v1/installed.json), isolated Linux X11 display, install, native 200% zoom, selection and all ten Ctrl digits, undo and redo, stopped server, offline reloads and uninstall. Managed desktop Chrome policies can differ. |
+| Installed Pro licence | VERIFIED | [Installed exercise](docs/release-evidence/v1/installed-pro.json) used a separate production-mode client with ephemeral key and seeded grant. Denied Free restoration, authenticated Pro restore, issue, offline schedule reload, modified proof rejection, downgrade, continued edit, reload and uninstall. The separate headless test also passed its checks, then logged one pool connection diagnostic after the last assertion. No checkout or production access. |
+| Same-origin update and rollback | VERIFIED | [Ten checks](docs/release-evidence/v1/rollback.json) across Studio, candidate, rollback and re-upgrade. Old tab loaded its earlier media chunk while disconnected. Checked saved text, IDs, photo bytes, crop, attribution, backup reminder, bidirectional encrypted restore, earlier access and fresh Free after re-upgrade. |
+| Interchange | PARTIAL | [46 targeted checks, Poppler, exact offline PDF hashes, 20 independent examples and large archive](docs/release-evidence/v1/interchange/README.md). The 46 overlap the local suite. Final 24-document test restored 20,971,520 random bytes from four media files and rejected interrupted restoration. Physical print and native vendor applications unavailable. |
+| Themes and responsive design | VERIFIED | [Manifest](docs/release-evidence/v1/visual-manifest.json) identifies 47 views × two appearances × two builds. All 188 new PNGs decoded. All 190 gallery content checksums passed. The ZIP compares Studio with this candidate. The earlier private ZIP was unavailable. |
+| Accessibility | PARTIAL | [axe-core 4.11.1](docs/release-evidence/v1/access/axe.json), Chromium, WCAG 2 A/AA tags through 2.2, 1400 × 900 and 390 × 844. Home, Plans and a typed draft had zero page-width overflow and zero violations. Incomplete checks include contrast. No screen-reader certification. |
+| Security and dependencies | PARTIAL | [Review](SECURITY_REPORT.md) records API, AI, file handling, closure, revocation and offline limits. Two npm audits clean at test time. Redacted Gitleaks results reviewed, including false positives. Independent assessment and hosted acceptance pending. |
+| Hosted service journeys | BLOCKED | Dedicated PostgreSQL, signed preview, mail, live providers, MCP clients and Stripe sandbox delivery still require [operator setup](docs/release-runbook.md). Local events and streaming fixtures do not count as service acceptance. |
+| Ownership, price and distribution | BLOCKED | [Licence register](LICENCE_REGISTER.md). No release signing, legal or owner decision supplied. |
+
+## Browser and timing receipts
+
+[Machine-readable case results](docs/release-evidence/v1/browsers.json) • Playwright 1.60.0 • no retry allowance • local built client.
+
+| Engine | Broad first run | Graph after added indexing assertions | History with one worker | History with three workers |
+| --- | ---: | ---: | ---: | ---: |
+| Chromium 148.0.7778.96 | 70/70 | 2/2 | pass 11.8s | pass 17.1s |
+| Firefox 150.0.2 | 69/70 | 2/2 | pass 18.9s | pass 30.4s |
+| WebKit 26.4 | 70/70 | 2/2 | pass 23.8s | pass 34.4s |
+
+**209/210 broad checks passed on the first run**, with zero skipped. Firefox pinned the only visible graph node while the index was pending. A diagnostic with the worker request delayed by 1.2 seconds showed one node and the indexing message, then five nodes and successful movement to Mara Quinn. The strengthened test now asserts all five visible nodes and a completed reveal projection. It keeps the original focus and spoiler checks. Two fresh runs per browser passed, with no change to application code.
+
+The continuous 12-section navigation test ran separately, first one engine at a time, then with all three engines active. It retains the original 60-second limit and checks the destination after every Forward. The two runs are reported separately from the 210 cases. [Historical contention evidence](docs/research/v1-navigation.md) remains relevant when heavy build or trace capture jobs compete for the same host.
+
+[First-frame percentiles, editor phases, missed goals and historical second-callback assertion](PERFORMANCE_REPORT.md). Only Chromium runs the historical performance assertion. The five profiling scenarios and the 285-page variant are additional checks. They are not added to the functional browser pass count.
+
+## Repeat the local checks
+
+Use Node 24.22.3, npm 11.19.1, Playwright 1.60.0 and the checked-in lock. Use a clean checkout without production credentials, a working Linux browser runtime and no external test database. The PostgreSQL harness must own its disposable cluster. This runner used the Playwright WebKit libraries from signed Debian packages in user-local storage, with the runtime validation probe skipped after loading the missing libraries.
+
+```bash
+npm ci
+npx playwright install chromium firefox webkit
+npm run typecheck
+npm run lint
+node --import tsx tests/support/team-postgres.ts node --import tsx --test --test-concurrency=2 tests/*.test.ts server/*.test.ts src/interchange/*.test.ts
+npm run build
+npx astryx doctor --built dist --json
+npx astryx doctor --built . --json
+npm run package:release
+node --import tsx scripts/verify-licence.ts
+npm audit --json
+npm audit --omit=dev --json
+npm sbom --sbom-format=cyclonedx --package-lock-only
+npx vite preview --host 127.0.0.1 --port 4188 --strictPort
+```
+
+Use a second terminal. Record raw results, including failed attempts.
+
+```bash
+export SWDR_BROWSER_MATRIX=1 SWDR_BROWSER_URL=http://127.0.0.1:4188
+npx playwright test --workers=3 --trace off --fail-on-flaky-tests --grep-invert 'completed-frame proxy|every page has a trail'
+npx playwright test tests/story-network.spec.ts --workers=1 --repeat-each=2 --trace off
+npx playwright test -g 'every page has a trail' --workers=1 --trace off
+npx playwright test -g 'every page has a trail' --workers=3 --trace off
+unset SWDR_BROWSER_MATRIX
+```
+
+Follow the [performance procedure](docs/editor-benchmark.md) with the matching URL on an idle host. For installation and backup use the [tester guide](INTERNAL_TESTING_GUIDE.md). See the [PDF reproduction](docs/release-evidence/v1/interchange/README.md) and [evidence index](docs/release-evidence/v1/README.md) for the remaining commands.
+
+---
+
 # SWDR acceptance matrix
 
 ## Studio candidate · 12 December 2026
