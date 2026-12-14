@@ -54,9 +54,9 @@ async function tour(page, revision, mode) {
     await page.mouse.move(0, 0);
     await page.waitForTimeout(180);
     const overflow = await page.evaluate(async () => {
-      await document.fonts.ready;
-      await Promise.all([...document.images].filter(i => i.complete).map(i => i.decode().catch(() => {})));
-      return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      await globalThis.document.fonts.ready;
+      await Promise.all([...globalThis.document.images].filter(i => i.complete).map(i => i.decode().catch(() => {})));
+      return globalThis.document.documentElement.scrollWidth - globalThis.document.documentElement.clientWidth;
     });
     assert.ok(overflow <= 2, name + ' overflow ' + overflow);
     assert.deepEqual(problems, []);
@@ -199,7 +199,7 @@ async function tour(page, revision, mode) {
 async function fingerprint(baseURL) {
   const signatures = {};
   for (const asset of ['index.html', 'sw.js']) {
-    const response = await fetch(new URL(asset, baseURL));
+    const response = await globalThis.fetch(new URL(asset, baseURL));
     assert.ok(response.ok, asset + ' not served');
     signatures[asset] = digest(Buffer.from(await response.arrayBuffer()));
   }
@@ -399,8 +399,8 @@ async function publish(browser, studio, current) {
   await page.locator('select').selectOption('47');
   await page.setViewportSize(phone);
   assert.equal(await page.locator('h1').textContent(), studio.dark[46].name);
-  await page.evaluate(() => Promise.all([...document.images].map(i => i.decode())));
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.evaluate(() => Promise.all([...globalThis.document.images].map(i => i.decode())));
+  assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth));
   assert.deepEqual(errors, []);
   await page.close();
 

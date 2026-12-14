@@ -13,6 +13,9 @@ test('explores the relationship canvas, scrubs reveals and follows a bond throug
   await node.focus();
   await page.keyboard.press('p');
   await expect(node).toHaveAttribute('data-pinned', 'true');
+  // The focused character can be pinned while the scoped worker is still
+  // indexing. Assert the four neighbours exist before moving to one.
+  await expect(graph.locator('[data-story-node]')).toHaveCount(5);
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('[data-story-node]:focus')).toHaveCount(1);
   await expect(node).not.toBeFocused();
@@ -37,6 +40,7 @@ test('explores the relationship canvas, scrubs reveals and follows a bond throug
   const reveal = region.getByRole('slider');
   await reveal.focus();
   await page.keyboard.press('ArrowLeft');
+  await expect(page.getByText('Checking story evidence…', { exact: true })).toHaveCount(0);
   await expect(graph).not.toContainText('Elias');
   await expect(page.getByRole('complementary', { name: 'Selected character' })).not.toContainText('Elias');
   await reveal.focus();

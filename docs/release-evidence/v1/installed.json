@@ -1,0 +1,96 @@
+{
+  "version": "1.0.0",
+  "origin": "http://127.0.0.1:17444/",
+  "sha256": "fad3cce127d1e274c48fa8ac4f8dd23dcdfb3bf02fc69e6f8f45c29bb61a2bce",
+  "platform": "Linux x64, Xvfb, fresh profile, CDP installation, X11 browser zoom and Playwright editor input",
+  "browser": "Chrome/148.0.7778.96",
+  "manifest": {
+    "url": "http://127.0.0.1:17444/manifest.webmanifest",
+    "errors": []
+  },
+  "installability": {
+    "installabilityErrors": []
+  },
+  "osState": {
+    "badgeCount": 0,
+    "fileHandlers": []
+  },
+  "installed": true,
+  "targetType": "tab",
+  "standalone": true,
+  "zoom": {
+    "baseline": {
+      "ratio": 1,
+      "width": 1432,
+      "height": 928,
+      "overflow": 0
+    },
+    "doubled": {
+      "ratio": 2,
+      "width": 716,
+      "height": 464,
+      "overflow": 0
+    },
+    "restored": {
+      "ratio": 1,
+      "width": 1432,
+      "height": 928,
+      "overflow": 0
+    }
+  },
+  "keys": [
+    {
+      "digit": 0,
+      "kind": "general",
+      "selection": "un"
+    },
+    {
+      "digit": 1,
+      "kind": "scene",
+      "selection": "un"
+    },
+    {
+      "digit": 2,
+      "kind": "action",
+      "selection": "un"
+    },
+    {
+      "digit": 3,
+      "kind": "character",
+      "selection": "un"
+    },
+    {
+      "digit": 4,
+      "kind": "parenthetical",
+      "selection": "un"
+    },
+    {
+      "digit": 5,
+      "kind": "dialogue",
+      "selection": "un"
+    },
+    {
+      "digit": 6,
+      "kind": "transition",
+      "selection": "un"
+    },
+    {
+      "digit": 7,
+      "kind": "shot",
+      "selection": "un"
+    },
+    {
+      "digit": 8,
+      "kind": "castList",
+      "selection": "un"
+    },
+    {
+      "digit": 9,
+      "kind": "act",
+      "selection": "un"
+    }
+  ],
+  "undoRedo": true,
+  "offlineReload": true,
+  "uninstalled": true
+}
