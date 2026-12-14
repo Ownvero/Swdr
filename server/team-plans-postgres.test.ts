@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { createServer, request as sendHttp } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import test from 'node:test';
@@ -10,6 +10,7 @@ import team from '../api/team';
 import { newDocument, newBlock } from '../src/model';
 import { createProject } from '../src/workspace/project';
 import type { TeamConnectorLink, TeamConnectorStatus, TeamInviteIssued, TeamProject } from '../src/workspace/team-contract';
+import { verifyLicence } from '../src/workspace/licence-proof';
 import { tokenDigest } from './team-auth';
 import { verifyStripeSignature } from './team-billing';
 import { schemaStatements } from './team-migrate';
@@ -66,7 +67,7 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
       if (request.url === '/v1/checkout/sessions') {
         sent.checkout = new URLSearchParams(body);
         const id = `cs_${++checkoutCount}`;
-        response.end(JSON.stringify({ id, url: `https://checkout.stripe.test/${id}` }));
+        response.end(JSON.stringify({ id, currency: 'gbp', amount_subtotal: 9900, url: `https://checkout.stripe.test/${id}` }));
         return;
       }
       if (request.url === '/emails') { sent.emails.push(JSON.parse(body)); response.end(JSON.stringify({ id: 'em_1' })); return; }
@@ -76,11 +77,15 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
   await new Promise<void>(resolve => fakes.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise<void>(resolve => fakes.close(() => resolve())));
   const fake = `http://127.0.0.1:${(fakes.address() as { port: number }).port}`;
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const verifier = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
   Object.assign(process.env, {
+    VITE_SWDR_LICENCE_PUBLIC_KEY: verifier,
+    SWDR_LICENCE_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
     SWDR_TEAM_DATABASE_URL: databaseUrl, SWDR_TEAM_SIGNUP: 'open', STRIPE_SECRET_KEY: 'sk_test_x', SWDR_STRIPE_API: fake, STRIPE_WEBHOOK_SECRET: 'whsec_test',
     RESEND_API_KEY: 're_test', RESEND_FROM: 'SWDR <hello@swdr.test>', SWDR_RESEND_API: fake, SWDR_RECOVERY_KEY: 'owner-recovery-key-0123456789abcdef'
   });
-  t.after(() => { for (const key of ['SWDR_TEAM_DATABASE_URL', 'SWDR_TEAM_SIGNUP', 'STRIPE_SECRET_KEY', 'SWDR_STRIPE_API', 'STRIPE_WEBHOOK_SECRET', 'RESEND_API_KEY', 'RESEND_FROM', 'SWDR_RESEND_API', 'SWDR_RECOVERY_KEY']) delete process.env[key]; });
+  t.after(() => { for (const key of ['VITE_SWDR_LICENCE_PUBLIC_KEY', 'SWDR_LICENCE_PRIVATE_KEY', 'SWDR_TEAM_DATABASE_URL', 'SWDR_TEAM_SIGNUP', 'STRIPE_SECRET_KEY', 'SWDR_STRIPE_API', 'STRIPE_WEBHOOK_SECRET', 'RESEND_API_KEY', 'RESEND_FROM', 'SWDR_RESEND_API', 'SWDR_RECOVERY_KEY']) delete process.env[key]; });
 
   const app = createServer((request: IncomingMessage, response: ServerResponse) => {
     if (request.url === '/api/team') void team(request, response);
@@ -105,6 +110,9 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
   cookie = signed.cookie!;
   const session = await call<{ plan: string; billing: boolean }>('session');
   assert.deepEqual([session.data?.plan, session.data?.billing], ['free', true]);
+
+  assert.equal((await call('licence', {}, '')).status, 401);
+  assert.deepEqual((await call('licence', { plan: 'pro', email: 'another@plans.test' })).data, { plan: 'free' });
 
   // Free: one cloud team project.
   const project = (title: string) => {
@@ -138,8 +146,8 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
   assert.equal(sent.checkout?.get('allow_promotion_codes'), 'true');
   assert.equal(sent.checkout?.get('metadata[swdr_product]'), 'lifetime-pro');
   const payment = { id: 'cs_1', mode: 'payment', payment_status: 'paid', client_reference_id: email,
-    customer_email: email, amount_total: 9900, metadata: { plan: 'pro', swdr_product: 'lifetime-pro' } };
-  const eventBody = (object: Record<string, unknown>, type = 'checkout.session.completed') => JSON.stringify({ type, data: { object } });
+    customer_email: email, amount_total: 9900, currency: 'gbp', payment_intent: 'pi_first', amount_subtotal: 9900, metadata: { plan: 'pro', swdr_product: 'lifetime-pro' } };
+  const eventBody = (object: Record<string, unknown>, type = 'checkout.session.completed') => JSON.stringify({ type, livemode: false, data: { object } });
   const deliver = async (object: Record<string, unknown>, type?: string) => {
     const event = eventBody(object, type);
     const time = Math.floor(Date.now() / 1000);
@@ -150,6 +158,9 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
   };
   const forged = await fetch(`${origin}/api/stripe-webhook`, { method: 'POST', headers: { 'stripe-signature': 't=1,v1=00' }, body: eventBody(payment) });
   assert.equal(forged.status, 400);
+  assert.equal(await deliver({ ...payment, currency: 'usd' }), 'ignored');
+  assert.equal(await deliver({ ...payment, amount_subtotal: 1 }), 'ignored');
+  assert.equal(await deliver({ ...payment, payment_intent: null }), 'ignored');
   assert.equal(await deliver({ ...payment, id: 'cs_unrelated' }), 'ignored');
   assert.equal(await deliver({ ...payment, mode: 'subscription' }), 'ignored');
   assert.equal(await deliver({ ...payment, metadata: { plan: 'pro', swdr_product: 'another-product' } }), 'ignored');
@@ -161,7 +172,7 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
 
   // Two recorded checkouts can complete out of order. The first entitlement and its receipt stay stable.
   assert.equal((await call<{ url: string }>('checkout')).data?.url, 'https://checkout.stripe.test/cs_2');
-  const newerPayment = { ...payment, id: 'cs_2' };
+  const newerPayment = { ...payment, id: 'cs_2', payment_intent: 'pi_second' };
   const delivered = await Promise.all([deliver(newerPayment, 'checkout.session.async_payment_succeeded'), deliver(newerPayment)]);
   assert.deepEqual(delivered.sort(), ['ignored', 'upgraded']);
   const receipt = async () => (await db.query('SELECT plan, pro_since, stripe_session FROM swdr_team_users WHERE email = $1', [email])).rows[0];
@@ -172,6 +183,9 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
   assert.deepEqual(await receipt(), upgraded);
   assert.equal((await call<{ plan: string }>('session')).data?.plan, 'pro');
   assert.equal((await call('checkout')).status, 409);
+  const restored = await call<{ plan: string; licence: string }>('licence');
+  assert.equal(restored.data?.plan, 'pro');
+  assert.ok(await verifyLicence(restored.data!.licence, verifier));
   assert.equal((await call('create', { project: secondProject })).status, 200);
 
   // An owner-configured 100% promotion remains a valid one-off checkout.
@@ -180,9 +194,25 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
   assert.equal(promoAccount.status, 200, promoAccount.error);
   const promoCheckout = await call<{ url: string }>('checkout', {}, promoAccount.cookie);
   assert.equal(promoCheckout.data?.url, 'https://checkout.stripe.test/cs_3');
-  assert.equal(await deliver({ ...payment, id: 'cs_3', payment_status: 'no_payment_required', amount_total: 0,
+  assert.equal(await deliver({ ...payment, id: 'cs_3', payment_intent: null, payment_status: 'no_payment_required', amount_total: 0,
     client_reference_id: promoEmail, customer_email: null, customer_details: { email: promoEmail } }), 'upgraded');
   assert.equal((await call<{ plan: string }>('session', {}, promoAccount.cookie)).data?.plan, 'pro');
+
+  // A racing pair of requests cannot grant Free two project slots.
+  const raceEmail = `race-${randomBytes(3).toString('hex')}@plans.test`;
+  const race = await call('sign-up', { name: 'Writer', email: raceEmail, password: 'another ticket please 123' }, '');
+  assert.equal(race.status, 200, race.error);
+  const attempts = await Promise.all(['North', 'South'].map(title => call('create', { project: project(title) }, race.cookie)));
+  assert.deepEqual(attempts.map(result => result.status).sort(), [200, 402]);
+
+  // A refund received before its payment cannot allow a later grant or a replay.
+  assert.equal((await call('checkout', {}, race.cookie)).status, 200);
+  const charge = { payment_intent: 'pi_early', refunded: true, amount: 9900, amount_refunded: 9900 };
+  assert.equal(await deliver(charge, 'charge.refunded'), 'recorded');
+  const latePayment = { ...payment, id: 'cs_4', client_reference_id: raceEmail, customer_email: raceEmail, payment_intent: 'pi_early' };
+  assert.equal(await deliver(latePayment), 'ignored');
+  assert.equal(await deliver(latePayment, 'checkout.session.async_payment_succeeded'), 'ignored');
+  assert.deepEqual((await call('licence', { email }, race.cookie)).data, { plan: 'free' });
 
   // A link gives read-only access to the selected project, even for a writer with access to both projects.
   assert.equal((await call('connector-create')).status, 400);
@@ -285,4 +315,24 @@ test('plans, Stripe checkout and webhook, password reset by email and the MCP co
   assert.deepEqual((await call('recovery-reset', { email, key: 'owner-recovery-key-0123456789abcdef', password: 'the harbour at night' }, '')).data, { email });
   assert.equal((await call('sign-in', { email, password: 'the harbour at night' }, '')).status, 200);
   assert.equal((await call<{ reset: string }>('config', {}, '')).data?.reset, 'email');
+
+  // Account recovery also restores the lifetime licence. Partial refunds do not cancel software.
+  const login = await call('sign-in', { email, password: 'the harbour at night' }, '');
+  const renewed = await call<{ licence: string }>('licence', {}, login.cookie);
+  assert.ok(await verifyLicence(renewed.data!.licence, verifier));
+  const active = await call<TeamConnectorLink>('connector-create', { projectId: first.id }, login.cookie);
+  assert.equal(active.status, 200, active.error);
+  assert.equal(await deliver({ ...charge, payment_intent: 'pi_second', amount_refunded: 250, refunded: false }, 'charge.refunded'), 'ignored');
+  assert.deepEqual(await receipt(), upgraded);
+  assert.equal(await deliver({ ...charge, payment_intent: 'pi_second' }, 'charge.refunded'), 'retained');
+  assert.equal((await receipt()).stripe_session, 'cs_1');
+  const refund = { ...charge, payment_intent: 'pi_first' };
+  assert.deepEqual((await Promise.all([deliver(refund, 'charge.refunded'), deliver(refund, 'charge.refunded')])).sort(), ['ignored', 'refunded']);
+  assert.deepEqual(await receipt(), { plan: 'free', pro_since: null, stripe_session: null });
+  assert.equal(await deliver(payment), 'ignored');
+  assert.equal(await deliver(newerPayment), 'ignored');
+  assert.deepEqual((await call('licence', {}, login.cookie)).data, { plan: 'free' });
+  assert.equal((await rpc('tools/list', {}, 1, active.data!.url)).status, 404);
+  assert.equal((await call('open', { projectId: secondProject.id }, login.cookie)).status, 200);
+  assert.equal((await call<{ plan: string }>('session', {}, promoAccount.cookie)).data?.plan, 'pro');
 });

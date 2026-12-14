@@ -1,3 +1,4 @@
+import { clearLicence } from './licence';
 import { teamRequest } from './team-client';
 import type {
   TeamAccount, TeamConfig, TeamGrant, TeamInvitation, TeamInvitePreview, TeamInviteIssued, TeamMember, TeamRole,
@@ -23,7 +24,16 @@ export const accountApi = {
   signInWithKey: (email: string, key: string) => teamRequest<{ email: string }>('login', { email, key }),
   signUp: (fields: { name: string; email: string; password: string; invite?: string }) =>
     teamRequest<TeamSignedIn>('sign-up', fields),
-  signOut: () => teamRequest<null>('logout'),
+  signOut: async () => {
+    const result = await teamRequest<null>('logout');
+    clearLicence();
+    return result;
+  },
+  deleteAccount: async (email: string, password: string) => {
+    const result = await teamRequest<null>('delete-account', { email, password });
+    clearLicence();
+    return result;
+  },
   requestReset: (email: string) => teamRequest<{ sent: true }>('request-reset', { email }),
   recoverWithKey: (email: string, key: string, password: string) => teamRequest<{ email: string }>('recovery-reset', { email, key, password }),
   resetPassword: (token: string, password: string) => teamRequest<{ email: string }>('reset-password', { token, password }),

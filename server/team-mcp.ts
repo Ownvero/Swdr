@@ -5,7 +5,7 @@
 import type { Pool, PoolClient } from 'pg';
 import type { TeamAccount, TeamConnectorLink, TeamConnectorStatus } from '../src/workspace/team-contract.js';
 import { newToken, TOKEN, tokenDigest } from './team-auth.js';
-import { effectivePlan } from './team-billing.js';
+import { effectivePlan, LIMITS } from './team-billing.js';
 import { asObject, TeamFault } from './team-model.js';
 import { CONNECTOR_TOOLS, runConnectorTool } from './team-service.js';
 import type { TeamAccounts } from './team-service.js';
@@ -93,7 +93,7 @@ async function activeConnector(db: Pool, accounts: TeamAccounts, email: string |
     [email, digest]
   );
   const row = result.rows[0];
-  if (!row || !row.auth_version || effectivePlan(row.plan) !== 'pro') return undefined;
+  if (!row || !row.auth_version || !LIMITS[effectivePlan(row.plan)].connector) return undefined;
   const current = row.auth_method === 'password' ? row.password_version : accessKeyVersion(accounts, row.email);
   return current === row.auth_version ? row : undefined;
 }

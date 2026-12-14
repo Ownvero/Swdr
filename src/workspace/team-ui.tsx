@@ -5,6 +5,7 @@ import { sourceFor } from '../model';
 import type { DocumentModel, Project, SourceRef, WorkspaceViewProps } from '../model';
 import { issueDocument, resolveSource } from './project';
 import { accountApi, clearInviteToken, readInviteToken } from './account-api';
+import { clearLicence, refreshLicence, restorePurchase } from './licence';
 import { AccountMenu, InvitationPrompt, TeamAuthPage } from './account-ui';
 import type { AuthResult } from './account-ui';
 import { errorMessage, TeamRequestError, teamRequest, useTeamDraft } from './team-client';
@@ -115,6 +116,8 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
   const draft = useTeamDraft();
   const { state, resume, forget } = draft;
   const [account, setAccount] = useState<TeamAccount>();
+  const [checkingPayment, setCheckingPayment] = useState(() =>
+    new URLSearchParams(window.location.hash.split('?')[1]).get('upgraded') === '1');
   const email = account?.email;
   const [config, setConfig] = useState<TeamConfig>();
   const [inviteToken, setInviteToken] = useState(readInviteToken);
@@ -136,7 +139,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
     let cancelled = false;
     const start = async () => {
       if (/[?&]upgraded=1/.test(window.location.hash)) {
-        setMessage('Payment received — thank you. SWDR Pro unlocks within a minute.');
+        setMessage('Checking your purchase with SWDR…');
         window.history.replaceState(window.history.state, '', '#team');
       }
       void accountApi.config().then(value => { if (!cancelled) setConfig(value); }, () => undefined);
@@ -149,6 +152,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
         const session = await accountApi.session();
         if (cancelled) return;
         setAccount(session);
+        refreshLicence();
         const list = await teamRequest<TeamListing[]>('list');
         if (cancelled) return;
         setProjects(list);
@@ -170,6 +174,33 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
     void start();
     return () => { cancelled = true; };
   }, [forget, resume]);
+
+  useEffect(() => {
+    if (!email || !checkingPayment) return;
+    let cancelled = false;
+    let timer: number;
+    const check = async (attempts: number) => {
+      try {
+        const session = await accountApi.session();
+        if (cancelled || session.email !== email) return;
+        if (session.billing && session.plan === 'pro') {
+          setAccount(session);
+          const restored = await restorePurchase();
+          if (!cancelled) setMessage(restored ? 'SWDR Pro is ready on this device.' : 'No active purchase was found.');
+        } else if (attempts > 1) {
+          timer = window.setTimeout(() => { void check(attempts - 1); }, 5000);
+          return;
+        } else {
+          setMessage('Payment has not been confirmed. Try Restore purchase in Plans later before paying again.');
+        }
+      } catch (error) {
+        if (!cancelled) setMessage(errorMessage(error));
+      }
+      if (!cancelled) setCheckingPayment(false);
+    };
+    void check(12);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [checkingPayment, email]);
 
   const handle = async <T,>(work: () => Promise<T>): Promise<T | undefined> => {
     setBusy(true);
@@ -193,7 +224,10 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
 
   const onSignedIn = async (result: AuthResult) => {
     await forget();
-    setAccount(result.account);
+    clearLicence();
+    refreshLicence();
+    const signed = await accountApi.session().catch(() => result.account);
+    setAccount(signed);
     setMessage(undefined);
     if (result.inviteUsed) finishInvite();
     setProjects(await teamRequest<TeamListing[]>('list').catch(() => []));

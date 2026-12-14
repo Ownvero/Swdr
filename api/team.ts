@@ -3,7 +3,8 @@ import { readSignupMode } from '../server/team-auth.js';
 import { ensureSchema } from '../server/team-migrate.js';
 import { getPool } from '../server/team-db.js';
 import { asObject, idField, TeamFault } from '../server/team-model.js';
-import { aiAllowance, createCheckout, requirePro } from '../server/team-billing.js';
+import { aiAllowance, createCheckout, LIMITS, upgradeRequired } from '../server/team-billing.js';
+import { purchaseLicence } from '../server/team-licence.js';
 import { connectorStatus, createConnectorLink, revokeConnectorLinks } from '../server/team-mcp.js';
 import { completeReset, recoverWithKey, requestReset } from '../server/team-reset.js';
 import { aiBudget, aiModels, chargeAi, openRouterKey, readAiRequest, readKeys, streamAi } from '../server/team-ai.js';
@@ -100,13 +101,14 @@ export default async function handler(req: TeamRequest, res: ServerResponse): Pr
       res.end(JSON.stringify({ data: { email } }));
       return;
     }
-    if (request.action === 'checkout' || request.action === 'connector' || request.action === 'connector-create' || request.action === 'connector-revoke') {
+    if (request.action === 'licence' || request.action === 'checkout' || request.action === 'connector' || request.action === 'connector-create' || request.action === 'connector-revoke') {
       const account = await requireAccount(database, accounts, cookie);
       let data: unknown;
-      if (request.action === 'checkout') data = await createCheckout(database, account, origin);
-      else if (request.action === 'connector') data = { ...await connectorStatus(database, account.email, accounts), allowed: account.plan === 'pro' };
+      if (request.action === 'licence') data = await purchaseLicence(database, account.email);
+      else if (request.action === 'checkout') data = await createCheckout(database, account, origin);
+      else if (request.action === 'connector') data = { ...await connectorStatus(database, account.email, accounts), allowed: LIMITS[account.plan ?? 'free'].connector };
       else if (request.action === 'connector-create') {
-        requirePro(account.plan ?? 'free', 'The Claude and ChatGPT connector');
+        if (!LIMITS[account.plan ?? 'free'].connector) upgradeRequired('The Claude and ChatGPT connector');
         data = await createConnectorLink(database, account, accounts, idField(request.projectId, 'project ID'), origin);
       }
       else { await revokeConnectorLinks(database, account.email); data = { active: false }; }

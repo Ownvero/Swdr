@@ -161,6 +161,20 @@ CREATE TABLE IF NOT EXISTS swdr_stripe_checkouts (
   fulfilled_at timestamptz
 );
 
+-- Keep old checkouts and manual Pro grants intact. Never use email alone to apply a refund.
+ALTER TABLE swdr_stripe_checkouts ADD COLUMN IF NOT EXISTS payment_intent text;
+ALTER TABLE swdr_stripe_checkouts ADD COLUMN IF NOT EXISTS refunded_at timestamptz;
+ALTER TABLE swdr_stripe_checkouts ADD COLUMN IF NOT EXISTS subtotal integer;
+ALTER TABLE swdr_stripe_checkouts ADD COLUMN IF NOT EXISTS currency text;
+CREATE UNIQUE INDEX IF NOT EXISTS swdr_stripe_payment ON swdr_stripe_checkouts (payment_intent);
+CREATE INDEX IF NOT EXISTS swdr_stripe_customer ON swdr_stripe_checkouts (email);
+
+-- Stripe can deliver a full refund before the corresponding completed session.
+CREATE TABLE IF NOT EXISTS swdr_stripe_refunds (
+  payment_intent text PRIMARY KEY,
+  refunded_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Password reset links (digest only), single use, one hour.
 CREATE TABLE IF NOT EXISTS swdr_team_resets (
   digest text PRIMARY KEY,

@@ -13,7 +13,7 @@ import {
   acceptInvitation, createInvitation, episodeScope, listInvitations, listMembers, lockInvitation, previewInvitation,
   reissueInvitation, revokeInvitation, roleField, validateOwnerScope
 } from './team-invitations.js';
-import { billingEnabled, effectivePlan, LIMITS, requirePro } from './team-billing.js';
+import { billingEnabled, effectivePlan, LIMITS, upgradeRequired } from './team-billing.js';
 import { transaction } from './team-db.js';
 import { recoveryEnabled, resetEnabled } from './team-reset.js';
 import {
@@ -701,15 +701,23 @@ export async function runTeamAction(
       };
     case 'list':
       return { data: await listProjects(pool, email) };
-    case 'create': {
-      // Free accounts keep one cloud team project; Pro is unlimited.
-      if (account.plan === 'free') {
-        const owned = await pool.query<{ count: string }>("SELECT count(*) FROM swdr_team_grants WHERE email = $1 AND role = 'owner'", [email]);
-        const existing = await pool.query('SELECT 1 FROM swdr_team_projects WHERE id = $1', [asObject(request.project, 'project').id]);
-        if (Number(owned.rows[0].count) >= LIMITS.free.teamProjects && !existing.rows[0]) requirePro('free', 'More than one cloud team project');
-      }
-      return { data: await transaction(pool, db => createProject(db, email, request)) };
-    }
+    case 'create':
+      return { data: await transaction(pool, async db => {
+        // Serialise the limit check with the insert, including legacy accounts that lack a user row.
+        await db.query('SELECT pg_advisory_xact_lock($1, hashtext($2))', [0x5344_5203, email]);
+        const user = await db.query('SELECT plan FROM swdr_team_users WHERE email = $1 FOR SHARE', [email]);
+        if (account.method === 'password' && !user.rowCount) throw new TeamFault(401, 'Sign in again.');
+        const plan = effectivePlan(user.rows[0]?.plan);
+        const limit = LIMITS[plan].teamProjects;
+        if (Number.isFinite(limit)) {
+          const owned = await db.query<{ count: string }>(
+            "SELECT count(*) FROM swdr_team_grants WHERE email = $1 AND role = 'owner' AND project_id <> $2",
+            [email, idField(asObject(request.project, 'project').id, 'project ID')]
+          );
+          if (Number(owned.rows[0].count) >= limit) upgradeRequired('More than one cloud team project');
+        }
+        return createProject(db, email, request);
+      }) };
   }
   if (request.action === 'presence') return { data: await presence(pool, email, request) };
   const id = idField(request.projectId, 'project ID');
