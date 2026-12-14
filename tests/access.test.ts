@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canUse, FEATURES, type Feature } from '../src/workspace/features';
-import { HOSTED_LIMITS } from '../src/workspace/entitlements';
+import { canUse, FEATURES, type Feature, HOSTED_LIMITS } from '../src/workspace/entitlements';
 
 test('writing and recovery remain accessible with any local licence, including after a downgrade', () => {
   for (const mode of ['free', 'pro', 'demo', 'studio'] as const) {

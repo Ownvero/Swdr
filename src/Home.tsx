@@ -1,21 +1,14 @@
 import { Button } from '@astryxdesign/core/Button';
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Kbd } from '@astryxdesign/core/Kbd';
-import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import { Selector } from '@astryxdesign/core/Selector';
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
-import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Clapperboard, FileText, FolderOpen, Layers, Mic, Plus, ShieldCheck, Theater, Tv, Video } from 'lucide-react';
-import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { PROJECT_KINDS } from './model';
 import type { DocumentModel, Project, ProjectKind } from './model';
 import { episodeLabel } from './workspace/project';
@@ -25,11 +18,13 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { useAccess } from './workspace/access';
 import type { SeriesScaffoldOptions } from './workspace/project';
 
+const NewProjectDialog = lazy(() => import('./NewProjectDialog'));
+
 export const PROJECT_LABELS: Record<ProjectKind, string> = {
   film: 'Film', series: 'Television', stage: 'Stage', documentary: 'Documentary', commercial: 'Commercial / AV', creator: 'Social & YouTube'
 };
 
-const TEMPLATES: Record<ProjectKind, string> = {
+export const TEMPLATES: Record<ProjectKind, string> = {
   film: 'Write a feature or short screenplay.',
   series: 'Plan a season and write episodes.',
   stage: 'Build a play with acts and cues.',
@@ -44,7 +39,7 @@ const KIND_ICONS: Record<ProjectKind, typeof FileText> = {
 
 type LibraryTab = 'recent' | 'all' | 'templates' | 'archive';
 
-interface HomeProps {
+export interface HomeProps {
   projects: Project[];
   recent?: { project: Project; document: DocumentModel };
   open: (project: Project) => void;
@@ -77,73 +72,6 @@ function formatEdited(date: string): string {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(updated);
 }
 
-function NewProjectDialog({ initialKind, onClose, create }: { initialKind: ProjectKind; onClose: () => void; create: HomeProps['create'] }) {
-  const [title, setTitle] = useState('');
-  const [kind, setKind] = useState<ProjectKind>(initialKind);
-  const [synopsis, setSynopsis] = useState('');
-  const [seasons, setSeasons] = useState(1);
-  const [episodesPerSeason, setEpisodesPerSeason] = useState(1);
-  const [folderPerSeason, setFolderPerSeason] = useState(false);
-  const episodicKind = kind === 'series' || kind === 'documentary';
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!title.trim()) return;
-    create(
-      title.trim(),
-      kind,
-      synopsis.trim(),
-      episodicKind ? { seasons, episodesPerSeason, folderPerSeason } : undefined
-    );
-    onClose();
-  }
-  return <Dialog isOpen onOpenChange={open => { if (!open) onClose(); }} width={500} maxHeight="88dvh" purpose="form">
-    <form onSubmit={submit} className="home-dialog-form">
-      <Layout
-        header={<DialogHeader title="New project" subtitle="Choose a format. You can add seasons, episodes and folders at any time." onOpenChange={open => { if (!open) onClose(); }} />}
-        content={<LayoutContent>
-          <div className="shell-form-stack">
-            <TextInput label="Title" value={title} onChange={setTitle} placeholder="Project title" isRequired />
-            <Selector label="Format" value={kind} onChange={value => setKind(value as ProjectKind)}
-              options={PROJECT_KINDS.map(item => ({ value: item, label: PROJECT_LABELS[item], description: TEMPLATES[item] }))} />
-            {episodicKind && <>
-              <HStack gap={3} wrap="wrap">
-                <NumberInput label="Seasons" value={seasons} min={1} max={10} onChange={value => setSeasons(Math.max(1, Number(value) || 1))} />
-                <NumberInput label="Episodes per season" value={episodesPerSeason} min={1} max={24} onChange={value => setEpisodesPerSeason(Math.max(1, Number(value) || 1))} />
-              </HStack>
-              <HStack gap={1} align="center" wrap="wrap">
-                <Text type="supporting" color="secondary" size="xsm">Quick season size:</Text>
-                {[1, 6, 8, 10, 12].map(preset => (
-                  <Button
-                    key={preset}
-                    size="sm"
-                    variant={episodesPerSeason === preset ? 'secondary' : 'ghost'}
-                    label={preset === 1 ? '1 ep' : `${preset} eps`}
-                    onClick={() => setEpisodesPerSeason(preset)}
-                  />
-                ))}
-              </HStack>
-              <CheckboxInput
-                label="Create a folder for each season"
-                description={`Keeps ${seasons > 1 ? `Season 1–${seasons}` : 'Season 1'} scripts grouped cleanly in your project binder.`}
-                value={folderPerSeason}
-                onChange={setFolderPerSeason}
-              />
-            </>}
-            <TextArea label="Synopsis" value={synopsis} onChange={setSynopsis} isOptional />
-          </div>
-        </LayoutContent>}
-        footer={<LayoutFooter>
-          <div className="shell-dialog-actions">
-            <Button label="Cancel" variant="secondary" onClick={onClose} />
-            <Button label="Create project" variant="primary" type="submit" isDisabled={!title.trim()} />
-          </div>
-        </LayoutFooter>}
-      />
-    </form>
-  </Dialog>;
-}
-
 export function Home({ projects, recent, open, resume, create, importScript, uploadSeries, loadDemo, restoreArchived, openTeam, openRecovery }: HomeProps) {
   const [tab, setTab] = useState<LibraryTab>('recent');
   const [query, setQuery] = useState('');
@@ -170,7 +98,7 @@ export function Home({ projects, recent, open, resume, create, importScript, upl
       </div>
     </header>
     {tour && <Welcome onDone={() => setTour(false)} onPlans={access.plans} />}
-    {newKind && <NewProjectDialog initialKind={newKind} onClose={() => setNewKind(undefined)} create={create} />}
+    {newKind && <Suspense fallback={null}><NewProjectDialog initialKind={newKind} onClose={() => setNewKind(undefined)} create={create} /></Suspense>}
 
     <section className="project-jacket" aria-labelledby="continue-title">
       <Cover kind={recent?.project.kind} seed={recent?.project.title} />

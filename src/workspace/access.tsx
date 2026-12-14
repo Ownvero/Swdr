@@ -2,7 +2,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { createContext, useContext } from 'react';
-import { FEATURES, type Feature, type LocalAccess } from './features';
+import { FEATURES, type Feature, type LocalAccess } from './entitlements';
 
 export interface Access {
   mode: LocalAccess;

@@ -1,3 +1,4 @@
+import { teamRequest } from './team-client';
 import { useEffect, useSyncExternalStore } from 'react';
 import { verifyLicence } from './licence-proof';
 
@@ -30,7 +31,6 @@ export function clearLicence(): void {
 /** A logged-in, same-origin check. A network error or expired session does not erase valid offline proof. */
 export async function restorePurchase(): Promise<boolean> {
   const stamp = ++generation;
-  const { teamRequest } = await import('./team-client');
   const result = await teamRequest<{ plan: 'free' | 'pro'; licence?: string }>('licence');
   if (stamp !== generation) return expires > Date.now();
   if (result.plan === 'free') {

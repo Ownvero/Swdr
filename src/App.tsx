@@ -13,8 +13,8 @@ import { sourceFor } from './model';
 import { createProject, resolveSource, snapshotDocument, useWorkspace } from './workspace';
 import type { SeriesScaffoldOptions } from './workspace/project';
 import { applyBatchImport, assignDocumentEpisode, createFolder, moveDocumentToFolder, orderedFolders } from './workspace/organize';
-import { AccessContext, ProPrompt, type Access } from './workspace/access';
-import { canUse } from './workspace/features';
+import { AccessContext, ProPrompt, useAccess, type Access } from './workspace/access';
+import { canUse } from './workspace/entitlements';
 import { useProLicence } from './workspace/licence';
 import { rememberSamples } from './workspace/database';
 import '@fontsource/courier-prime/400.css';
@@ -568,6 +568,7 @@ const teamDestinations: { id: TeamView; label: string }[] = [
 ];
 
 function TeamDocument({ view }: { view: TeamRenderProps }) {
+  const access = useAccess();
   const [mode, setMode] = useState<TeamView>('write');
   const stage = useRef<HTMLDivElement>(null);
   const peers = usePresence(view.project.id, view.document.id, stage, view.setPace);
@@ -593,7 +594,9 @@ function TeamDocument({ view }: { view: TeamRenderProps }) {
           view.onOpenSource(sourceFor(view.project, doc, { blockId: peer.blockId }));
         }} />
     </nav>
-    {currentMode === 'outline' ? <OutlineView key={view.document.id} {...props} onOpenSeries={fullScope && isStoryProject(view.project) ? () => setMode('story') : undefined} />
+    {(currentMode === 'production' || currentMode === 'creator' || currentMode === 'editorial') && !access.has(currentMode)
+      ? <ProPrompt feature={currentMode} />
+      : currentMode === 'outline' ? <OutlineView key={view.document.id} {...props} onOpenSeries={fullScope && isStoryProject(view.project) ? () => setMode('story') : undefined} />
       : currentMode === 'story' ? <SeriesView {...props} />
       : currentMode === 'editorial' ? <EditorialView key={view.document.id} {...props} />
       : currentMode === 'production' ? <ProductionView key={view.document.id} {...props} onOpenSeries={fullScope && isStoryProject(view.project) ? () => setMode('story') : undefined} />

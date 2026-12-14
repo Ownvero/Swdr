@@ -12,7 +12,7 @@
 | Workspace AI requests per day by default | 10 | 150 |
 | Hosted AI specialists and Claude or ChatGPT connector | Unavailable | Included with configured services |
 
-Preserve earlier Studio access on existing installations and previous Pro account grants. Local sample or legacy access cannot elevate a server role. [Local features](../src/workspace/features.ts) and [hosted limits](../src/workspace/entitlements.ts) share Free and Pro names. Operator overrides for the workspace AI allowance are `SWDR_AI_DAILY_LIMIT` and `SWDR_AI_PRO_LIMIT`. Set `NODE_ENV=production` on self-hosted installations. Non-Vercel development processes without Stripe retain historical unrestricted hosted limits. Development allowances cannot create signed local licences.
+Preserve earlier Studio access on existing installations and previous Pro account grants. Local sample or legacy access cannot elevate a server role. [Local features](../src/workspace/entitlements.ts) and [hosted limits](../src/workspace/entitlements.ts) share Free and Pro names. Operator overrides for the workspace AI allowance are `SWDR_AI_DAILY_LIMIT` and `SWDR_AI_PRO_LIMIT`. Set `NODE_ENV=production` on self-hosted installations. Non-Vercel development processes without Stripe retain historical unrestricted hosted limits. Development allowances cannot create signed local licences.
 
 ## Activation and restoration
 
