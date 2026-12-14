@@ -1,0 +1,19 @@
+{
+  "source": "2cb87ff6e1365356cef04a51665ddb24b8117277",
+  "browser": "Chrome/148.0.7778.96",
+  "platform": "Linux Xvfb",
+  "fixture": "Temporary local build, ephemeral P-256 pair, seeded embedded PostgreSQL grant",
+  "checkout": "not exercised",
+  "installed": true,
+  "standalone": true,
+  "freeRestoreDenied": true,
+  "signedProRestored": true,
+  "productionDraftIssued": true,
+  "originUnreachable": true,
+  "offlineProductionReload": true,
+  "tamperedProofDenied": true,
+  "downgraded": true,
+  "editedAfterDowngrade": true,
+  "draftReloaded": true,
+  "uninstalled": true
+}
