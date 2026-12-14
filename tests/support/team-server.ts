@@ -28,6 +28,7 @@ export interface TeamServer {
   origin: string;
   databaseUrl: string;
   database: Pool;
+  setOffline: (value: boolean) => void;
   stop: () => Promise<void>;
 }
 
@@ -41,8 +42,8 @@ function createLoopbackServer() {
   return createSecureServer({ key: pem, cert: pem });
 }
 
-export async function startTeamServer(options: { port?: number; signup?: 'open' | 'invite'; tls?: boolean } = {}): Promise<TeamServer> {
-  const dist = resolve(root, 'dist');
+export async function startTeamServer(options: { port?: number; signup?: 'open' | 'invite'; tls?: boolean; dist?: string } = {}): Promise<TeamServer> {
+  const dist = resolve(root, options.dist ?? 'dist');
   await stat(resolve(dist, 'index.html')).catch(() => {
     throw new Error('Run `npm run build` before starting the team test server.');
   });
@@ -53,7 +54,9 @@ export async function startTeamServer(options: { port?: number; signup?: 'open' 
   process.env.SWDR_TEAM_DATABASE_URL = db.url;
   if (options.signup) process.env.SWDR_TEAM_SIGNUP = options.signup;
 
+  let offline = false;
   server.on('request', (request, response) => {
+    if (offline) { request.destroy(); return; }
     const url = new URL(request.url ?? '/', 'http://localhost');
     if (url.pathname === '/api/team') {
       void handler(request, response);
@@ -88,6 +91,7 @@ export async function startTeamServer(options: { port?: number; signup?: 'open' 
   return {
     origin: `${options.tls ? 'https' : 'http'}://127.0.0.1:${port}`,
     databaseUrl: db.url,
+    setOffline: value => { offline = value; },
     database,
     stop: async () => {
       const closed = new Promise<void>(done => server.close(() => done()));
