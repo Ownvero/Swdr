@@ -1,3 +1,12 @@
+# SWDR 1.0.0 • 14 December 2026
+
+## Integration log
+
+* Continued `codex/swdr-story-studio-rc` at `f999de01133de17a64e586ef2d178bcaf25572c0` after checking all remote heads. No branch contained a later revision of Studio. This branch now opts out of automatic Vercel Git deploys. Leave the live database, main, release branch and production alias alone.
+* Installed the lock and ran the disposable PostgreSQL 18 suite at that exact revision. All 190 tests passed with no skips. The committed rc.2 receipts record 191/192 browsers and two isolated WebKit repeats. Git contains 11 Studio comparisons and the standalone capture. The separate 188-image ZIP has a recorded digest, but neither the checkout nor the connected Drive supplied the archive. Retain all originals.
+* Six worktrees cover licensing, security, editor, story, interchange and workflow research. Local Playwright uses its pinned engines. The missing WebKit runtime libraries were taken from signed Debian 13 repositories into the user's local browser runtime. No paid services, live price changes or deployment are part of this checkpoint.
+* Neon refused the new project because Vercel manages the organisation. The dedicated preview still has authentication on all deployments. Keep the build local until a separate empty database can be attached as described in [the runbook](docs/release-runbook.md).
+
 # SWDR studio candidate · 12 December 2026
 
 Integration branch `codex/swdr-story-studio-rc` starts at the audited `release/swdr-v1.0.0` commit `df41684568cb0081b2b9d9b3220acca30f30188b`. No production promotion is part of this work.
