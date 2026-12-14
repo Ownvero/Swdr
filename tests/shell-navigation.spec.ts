@@ -128,12 +128,19 @@ test('the command palette jumps to sections, visible episodes and scenes without
   const palette = page.getByRole('dialog', { name: 'Command palette' });
   await expect(palette).toBeVisible();
   await page.keyboard.type('Call sheets');
+  const search = palette.getByRole('combobox', { name: 'Search commands' });
+  await expect(palette.getByRole('option', { name: /Call sheets/ }).first()).toBeVisible();
+  // Enter may accept an IME candidate before the browser reports isComposing.
+  for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
+    await search.dispatchEvent('keydown', { key: 'Enter', code: 'Enter', ...composition });
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('Call sheets');
+  }
   await page.keyboard.press('Enter');
   await expect(palette).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Call sheets', level: 1 })).toBeVisible();
 
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  const search = palette.getByRole('combobox', { name: 'Search commands' });
   await search.fill('S1E09');
   await expect(palette.getByText('No results', { exact: true })).toBeVisible();
   await expect(palette.getByRole('option', { name: /Rising Tide/ })).toHaveCount(0);

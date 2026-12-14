@@ -11,7 +11,7 @@ import { isStoryProject, storyStructure } from '../story/story-profile';
 import { projectNavigation, workspaceTabs } from './navigation';
 import { documentForEpisode, episodeCode, orderedEpisodes } from './routes';
 import type { Route } from './routes';
-import { getWritingSettings, writerCommandEvent } from '../writing/commands';
+import { getWritingSettings, ignoreKey, writerCommandEvent } from '../writing/commands';
 
 export interface CommandAction {
   id: string;
@@ -154,7 +154,7 @@ export function CommandMenu({ isOpen, onOpenChange, projects, project, document,
     if (!isOpen) return;
     function onKey(event: KeyboardEvent) {
       const input = event.target;
-      if (event.key !== 'Enter' || event.isComposing || !(input instanceof HTMLInputElement) || input.getAttribute('role') !== 'combobox') return;
+      if (event.key !== 'Enter' || ignoreKey(event) || !(input instanceof HTMLInputElement) || input.getAttribute('role') !== 'combobox') return;
       if (input.getAttribute('aria-activedescendant')) return;
       const list = window.document.getElementById(input.getAttribute('aria-controls') ?? '');
       const first = list?.querySelector<HTMLElement>('[role="option"][data-value]:not([aria-disabled="true"])');
