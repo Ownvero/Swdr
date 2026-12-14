@@ -10,18 +10,31 @@ import { Check, Copy, Crown, Link2, Minus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { errorMessage, teamRequest } from './team-client';
 import type { TeamAccount, TeamConnectorLink, TeamConnectorStatus, TeamListing } from './team-contract';
+import { accountApi } from './account-api';
+import { FEATURES } from './features';
+import { HOSTED_LIMITS } from './entitlements';
+import { useAccess } from './access';
+import { restorePurchase } from './licence';
 import './plans.css';
 
 export const PRO_PRICE = '£99';
 
+export function PlansLoader({ onClose }: { onClose: () => void }) {
+  const [account, setAccount] = useState<TeamAccount>();
+  const [availability, setAvailability] = useState<'pending' | 'online' | 'unavailable'>('pending');
+  useEffect(() => {
+    let current = true;
+    void accountApi.session().then(result => {
+      if (current) { setAccount(result); setAvailability('online'); }
+    }, error => { if (current) setAvailability(error.status === 401 ? 'online' : 'unavailable'); });
+    return () => { current = false; };
+  }, []);
+  return <PlansDialog account={account} availability={availability} onClose={onClose} />;
+}
+
 const ROWS: Array<[string, boolean | string, boolean | string]> = [
-  ['Writing, story, production and Creator studio on your device', true, true],
-  ['Imports and exports (FDX, Fountain, Celtx, Fade In, PDF, Word…)', true, true],
-  ['Cloud team projects with live co-writing', '1 project', 'Unlimited'],
-  ['AI partner on the workspace model', '10 a day', '150 a day'],
-  ['AI partner with your own key or OpenRouter', true, true],
-  ['Claude and ChatGPT connector', false, true],
-  ['Future features', 'Most', 'All, for life']
+  ...Object.values(FEATURES).map(([tier, label]): [string, boolean, boolean] => [label, tier === 'free', true]),
+  ['Team projects on a configured workspace', String(HOSTED_LIMITS.free.teamProjects), 'Unlimited']
 ];
 
 function cell(value: boolean | string) {
@@ -34,6 +47,7 @@ function cell(value: boolean | string) {
 export async function upgrade(onError: (message: string) => void) {
   try {
     const { url } = await teamRequest<{ url: string }>('checkout');
+    if (new URL(url).origin !== 'https://checkout.stripe.com') throw new Error('Checkout address could not be verified.');
     window.location.assign(url);
   } catch (error) {
     if ((error as { status?: number }).status === 401) window.location.hash = '#team';
@@ -41,28 +55,55 @@ export async function upgrade(onError: (message: string) => void) {
   }
 }
 
-export function PlansDialog({ account, onClose }: { account?: TeamAccount; onClose: () => void }) {
+export function PlansDialog({ account, onClose, availability = 'online' }: {
+  account?: TeamAccount; onClose: () => void; availability?: 'pending' | 'online' | 'unavailable';
+}) {
+  const access = useAccess();
   const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const pro = account?.plan === 'pro' && account.billing;
-  return <Dialog isOpen onOpenChange={open => { if (!open) onClose(); }} width={680}>
-    <Layout header={<DialogHeader title="SWDR plans" subtitle="Free forever on your device. Pro is one payment, for life — no subscription." onOpenChange={open => { if (!open) onClose(); }} />}
+  const [notice, setNotice] = useState<string>();
+  const [busy, setBusy] = useState<'pay' | 'restore'>();
+  const active = access.mode === 'pro';
+  const purchase = account?.plan === 'pro' && account.billing;
+  const canActivate = !!import.meta.env.VITE_SWDR_LICENCE_PUBLIC_KEY;
+  const close = (open: boolean) => { if (!open) onClose(); };
+  async function restore() {
+    setError(undefined);
+    setNotice(undefined);
+    setBusy('restore');
+    try {
+      setNotice(await restorePurchase() ? 'Pro restored on this device.' : 'No completed purchase on this account. Check the email used at checkout.');
+    } catch (cause) {
+      if ((cause as { status?: number }).status === 401) { onClose(); window.location.hash = '#team'; }
+      else setError(errorMessage(cause));
+    } finally { setBusy(undefined); }
+  }
+  return <Dialog isOpen onOpenChange={close} width="44rem">
+    <Layout header={<DialogHeader title="SWDR plans" subtitle="Write for free, offline and without an account. Pro adds tools for development and production." onOpenChange={close} />}
       content={<LayoutContent>
-        <div className="plans">
+        <VStack gap={3}>
+          {active && <Text weight="semibold">SWDR Pro is active on this device.</Text>}
+          {access.mode === 'studio' && <Text>Existing Studio access is preserved on this device. You can keep using all your local tools.</Text>}
+          <HStack gap={2} wrap="wrap" align="center">
+            {account?.billing && !purchase && !active && canActivate && <Button label="Continue to Stripe" variant="primary"
+              icon={<Crown size={16} aria-hidden="true" />} isLoading={busy === 'pay'} isDisabled={!!busy}
+              onClick={() => { setBusy('pay'); void upgrade(message => { setError(message); setBusy(undefined); }); }} />}
+            {access.explore && !active && access.mode !== 'demo' && <Button label="Explore a Pro sample" onClick={() => { onClose(); access.explore?.(); }} />}
+            {availability === 'online' && canActivate && (account ?
+              <Button label="Restore purchase" onClick={() => void restore()} isDisabled={!!busy} isLoading={busy === 'restore'} />
+              : <Button label="Sign in to buy or restore" onClick={() => { onClose(); window.location.hash = '#team'; }} />)}
+          </HStack>
+          {availability === 'pending' ? <Text role="status">Checking this workspace…</Text> :
+            (!canActivate || availability === 'unavailable') ? <Text type="supporting">Local edition. Purchase and licence recovery require a connected SWDR workspace.</Text> :
+              account?.billing === false && <Text type="supporting">Checkout is closed on this workspace.</Text>}
+          {notice && <Text role="status">{notice}</Text>}
+          {error && <Banner status="error" title={error} collapsible={false} />}
           <table className="plans-table">
-            <thead><tr><th scope="col"><span className="sr-only">Feature</span></th><th scope="col">Free<small>£0</small></th>
-              <th scope="col" className="plans-pro">Pro<small>{PRO_PRICE} once</small></th></tr></thead>
+            <thead><tr><th scope="col">Included tools</th><th scope="col">Free<small>£0</small></th>
+              <th scope="col" className="plans-pro">Pro<small>{account?.billing ? 'One payment' : PRO_PRICE + ' proposed'}</small></th></tr></thead>
             <tbody>{ROWS.map(([label, free, paid]) => <tr key={label}><th scope="row">{label}</th><td>{cell(free)}</td><td className="plans-pro">{cell(paid)}</td></tr>)}</tbody>
           </table>
-          {pro ? <p className="plans-owned"><Crown size={16} aria-hidden="true" /> You have SWDR Pro for life. Thank you.</p>
-            : account?.billing === false ? <p className="plans-note">Upgrades are not open on this workspace yet, so every account has Pro limits for now.</p>
-            : <div className="plans-cta">
-              <Button label={account ? `Get Pro for life — ${PRO_PRICE}` : 'Sign in to get Pro'} variant="primary" icon={<Crown size={16} aria-hidden="true" />} isLoading={busy}
-                onClick={() => { setBusy(true); void upgrade(message => { setError(message); setBusy(false); }); }} />
-              <small>Secure payment by Stripe. Pro unlocks as soon as the payment clears.</small>
-            </div>}
-          {error && <p className="plans-error" role="alert">{error}</p>}
-        </div>
+          <Text type="supporting">Pro is a one-time software purchase. Hosting, cloud storage and AI usage may cost extra. Your files stay in the same project format.</Text>
+        </VStack>
       </LayoutContent>} />
   </Dialog>;
 }
@@ -70,6 +111,7 @@ export function PlansDialog({ account, onClose }: { account?: TeamAccount; onClo
 type ConnectorStatus = TeamConnectorStatus & { allowed: boolean };
 
 export function ConnectorDialog({ account, onClose }: { account: TeamAccount; onClose: () => void }) {
+  const access = useAccess();
   const [status, setStatus] = useState<ConnectorStatus>();
   const [projects, setProjects] = useState<TeamListing[]>([]);
   const [projectId, setProjectId] = useState<string>();
@@ -132,8 +174,8 @@ export function ConnectorDialog({ account, onClose }: { account: TeamAccount; on
         <VStack gap={4}>
           <Text>The connector shares read-only access to one cloud team project for 30 days. It includes scripts and outlines within the episode permissions you have when you create it.</Text>
           {status && !status.allowed ? <VStack gap={2} hAlign="start">
-            <Text>The connector is part of SWDR Pro ({PRO_PRICE} once, for life).</Text>
-            <Button label="Get Pro" variant="primary" size="sm" icon={<Crown size={14} aria-hidden="true" />} onClick={() => void upgrade(setError)} />
+            <Text>The connector is part of SWDR Pro.</Text>
+            <Button label="Compare plans" variant="primary" size="sm" onClick={() => { onClose(); access.plans(); }} />
           </VStack>
             : link ? <>
               <HStack gap={2} align="end">

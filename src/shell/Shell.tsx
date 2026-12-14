@@ -9,6 +9,7 @@ import { TopNav } from '@astryxdesign/core/TopNav';
 import { ArrowLeft, Clapperboard, History, ChevronLeft, ChevronRight, Home as HomeIcon, Keyboard, LogIn, Moon, Search, Share2, Sun, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
+import { useAccess } from '../workspace/access';
 import { accountApi } from '../workspace/account-api';
 import type { TeamAccount } from '../workspace/team-contract';
 import type { DocumentModel, Episode, Project } from '../model';
@@ -90,6 +91,7 @@ export function Shell(props: ShellProps) {
     sidebarCollapsed, onSidebarCollapsedChange, mode, onModeChange, children } = props;
   const isHome = route.view === 'home';
   const account = useSignedIn();
+  const access = useAccess();
   const episodes = project ? orderedEpisodes(project) : [];
   const index = episode ? episodes.findIndex(item => item.id === episode.id) : -1;
   const showEpisodes = Boolean(project && episodes.length && route.view !== 'import');
@@ -129,7 +131,9 @@ export function Shell(props: ShellProps) {
   </span>;
 
   const end = <span className="shell-actions">
-    <Button label="Search" variant="secondary" size="sm" icon={<Search size={15} aria-hidden="true" />} onClick={onPalette}
+    {isHome && <Button label={access.mode === 'pro' ? 'SWDR Pro' : access.mode === 'studio' ? 'Studio access' : 'SWDR Free'}
+      size="sm" variant="ghost" onClick={access.plans} />}
+    <Button label="Search"  variant="secondary" size="sm" icon={<Search size={15} aria-hidden="true" />} onClick={onPalette}
       endContent={undefined} tooltip="Command palette">
       <span className="shell-search-label">Search</span><span className="shell-search-kbd"><Kbd keys="mod+k" /></span>
     </Button>
@@ -158,12 +162,12 @@ export function Shell(props: ShellProps) {
     key={`${project.id}-${writing ? 'writing' : 'pages'}`}
     aria-label="Project sections"
     collapsible={{ isCollapsed: sidebarCollapsed, onCollapsedChange: onSidebarCollapsedChange, buttonLabel: sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar' }}
-    header={<SideNavHeading heading={project.title} subheading={`${PROJECT_LABELS[project.kind]}${project.episodes.length ? ` · ${project.episodes.length} episodes` : ''}`} />}
+    header={<SideNavHeading heading={project.title} subheading={`${access.mode === 'demo' ? 'Pro sample · ' : ''}${PROJECT_LABELS[project.kind]}${project.episodes.length ? ` · ${project.episodes.length} episodes` : ''}`} />}
   >
     <SideNavSection title="Workspace">
       {entries.filter(entry => entry.id === 'project').map(renderEntry)}
       {entries.filter(entry => ['script','outline','story','editorial','creator'].includes(entry.id)).map(renderEntry)}
-      {production.length > 0 && <SideNavItem icon={Clapperboard} label="Production" collapsible={{ defaultIsCollapsed: route.view !== 'production' }}>
+      {production.length > 0 && <SideNavItem icon={Clapperboard} label={access.has('production') ? 'Production' : 'Production · Pro'} collapsible={{ defaultIsCollapsed: route.view !== 'production' }}>
         {production.map(renderEntry)}
       </SideNavItem>}
       {entries.filter(entry => entry.id === 'media').map(renderEntry)}

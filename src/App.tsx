@@ -8,23 +8,34 @@ import { LoaderCircle } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { themes, defaultThemeSlug } from './astryx-themes';
 import { Home } from './Home';
-import { ProjectView } from './ProjectView';
-import { createDemoProjects } from './demo';
 import type { Asset, DocumentModel, Project, ProjectKind, SourceRef, WorkspaceViewProps } from './model';
 import { sourceFor } from './model';
 import { createProject, resolveSource, snapshotDocument, useWorkspace } from './workspace';
 import type { SeriesScaffoldOptions } from './workspace/project';
 import { applyBatchImport, assignDocumentEpisode, createFolder, moveDocumentToFolder, orderedFolders } from './workspace/organize';
-import { AVView, OutlineView, WritingView } from './writing';
+import { AccessContext, ProPrompt, type Access } from './workspace/access';
+import { canUse } from './workspace/features';
+import { useProLicence } from './workspace/licence';
+import { rememberSamples } from './workspace/database';
+import '@fontsource/courier-prime/400.css';
+import '@fontsource/courier-prime/700.css';
+import './writing/writing.css';
 import type { TeamRenderProps } from './workspace/team-ui';
 import { PresenceBar, RemoteCursors, usePresence } from './workspace/presence';
-import { ScriptTools } from './ScriptTools';
-import { AiPartner } from './ai/AiPartner';
-import { ExportActions } from './interchange';
 import type { SeriesBatchPayload, SingleImportOptions } from './interchange/import-view';
 
 // Pages people open less often load on demand, so the first screen arrives quickly. The service worker
 // still precaches every chunk, so they open offline too.
+const ProjectView = lazy(() => import('./ProjectView').then(module => ({ default: module.ProjectView })));
+const ScriptTools = lazy(() => import('./ScriptTools').then(module => ({ default: module.ScriptTools })));
+const AiPartner = lazy(() => import('./ai/AiPartner').then(module => ({ default: module.AiPartner })));
+const ExportActions = lazy(() => import('./interchange').then(module => ({ default: module.ExportActions })));
+const WritingView = lazy(() => import('./writing/editor').then(module => ({ default: module.WritingView })));
+const OutlineView = lazy(() => import('./writing/outline').then(module => ({ default: module.OutlineView })));
+const AVView = lazy(() => import('./writing/av').then(module => ({ default: module.AVView })));
+const CommandMenu = lazy(() => import('./shell/CommandMenu').then(module => ({ default: module.CommandMenu })));
+const ShortcutsDialog = lazy(() => import('./shell/ShortcutsDialog').then(module => ({ default: module.ShortcutsDialog })));
+const PlansLoader = lazy(() => import('./workspace/plans').then(module => ({ default: module.PlansLoader })));
 const ProductionView = lazy(() => import('./production/ProductionView').then(module => ({ default: module.ProductionView })));
 const SeriesView = lazy(() => import('./story/SeriesView').then(module => ({ default: module.SeriesView })));
 const EditorialView = lazy(() => import('./story/EditorialView').then(module => ({ default: module.EditorialView })));
@@ -34,11 +45,9 @@ const TeamWorkspace = lazy(() => import('./workspace/team-ui').then(module => ({
 const ReviewWorkspace = lazy(() => import('./workspace/team-ui').then(module => ({ default: module.ReviewWorkspace })));
 const ImportView = lazy(() => import('./interchange/import-view').then(module => ({ default: module.ImportView })));
 const RecoveryDialog = lazy(() => import('./workspace/RecoveryDialog').then(module => ({ default: module.RecoveryDialog })));
-import { CommandMenu } from './shell/CommandMenu';
 import type { CommandAction } from './shell/CommandMenu';
 import { Shell } from './shell/Shell';
 import type { ColorMode } from './shell/Shell';
-import { ShortcutsDialog } from './shell/ShortcutsDialog';
 import { useGlobalShortcuts } from './shell/shortcuts';
 import { projectNavigation } from './shell/navigation';
 import { documentForEpisode, encodeRoute, orderedEpisodes, parentRoute, parseRoute, scriptView, storyLabel } from './shell/routes';
@@ -73,7 +82,7 @@ function historyDepth(): number {
 }
 
 export function App() {
-  const { projects, ready, status, error, recovered, stranded, saveProject, updateProject, retrySave, hasLocalConflict } = useWorkspace();
+  const { projects, edition, ready, status, error, recovered, stranded, saveProject, updateProject, retrySave, hasLocalConflict } = useWorkspace();
   const [route, setRoute] = useState(() => parseRoute());
   const [focus, setFocus] = useState(false);
   const [message, setMessage] = useState('');
@@ -83,6 +92,9 @@ export function App() {
     const entries = readJson<unknown>(historyKey, []);
     return Array.isArray(entries) ? entries.filter((item): item is string => typeof item === 'string').slice(0, 12) : [];
   });
+  const pro = useProLicence();
+  const [plans, setPlans] = useState(false);
+  const [samples, setSamples] = useState<string[]>([]);
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [sidebar, setSidebar] = useState(() => readJson(sidebarKey, { writing: true, other: false }));
@@ -167,13 +179,17 @@ export function App() {
   }
 
   function resume(project: Project, document: DocumentModel) {
-    openProject(project, document.kind === 'av' ? 'av' : project.kind === 'documentary' && document.episodeId ? 'editorial' : 'write', document);
+    openProject(project, document.kind === 'av' ? 'av' : project.kind === 'documentary' && document.episodeId && (isSample(project.id) || access.has('editorial')) ? 'editorial' : 'write', document);
   }
 
   function create(title: string, kind: ProjectKind, synopsis: string, seriesPlan?: SeriesScaffoldOptions) {
     const project = saveProject(createProject(title, kind, synopsis, seriesPlan));
     const multiEpisode = project.documents.length > 1;
-    openProject(project, multiEpisode ? 'project' : kind === 'creator' ? 'creator' : kind === 'commercial' ? 'av' : kind === 'documentary' ? 'editorial' : 'write');
+    const destination: Destination = multiEpisode ? 'project'
+      : kind === 'creator' && access.has('creator') ? 'creator'
+      : kind === 'documentary' && access.has('editorial') ? 'editorial'
+      : project.documents[0].kind === 'av' ? 'av' : 'write';
+    openProject(project, destination);
   }
 
   const openSource = useCallback((source: SourceRef) => {
@@ -359,14 +375,38 @@ export function App() {
     if (!batch?.remaining && !updated.archivedAt) openProject(updated);
   }
 
-  function loadDemo() {
-    const examples = createDemoProjects();
+  async function loadDemo(explore = false) {
+    const kind = route.view === 'creator' ? 'creator'
+      : route.view === 'editorial' ? (active?.kind === 'commercial' ? 'commercial' : 'documentary') : 'series';
+    const view = ['creator', 'editorial', 'production', 'story'].includes(route.view) ? route.view : 'story';
+    const previous = projects.find(item => !item.archivedAt && item.kind === kind && isSample(item.id));
+    if (explore && previous) { openProject(previous, view); return; }
+    const { createDemoProjects } = await import('./demo');
+    const examples = createDemoProjects().filter(item => !explore || item.kind === kind);
+    const ids = examples.map(item => item.id);
+    // Keep the grant in this installation. Neither an imported project nor a
+    // matching title can request a sample flag through its own metadata.
+    await rememberSamples(ids);
+    setSamples(current => current.concat(ids));
     examples.forEach(saveProject);
     const series = examples.find(project => project.kind === 'series') ?? examples[0];
+    if (explore) { openProject(series, view); return; }
     setRecent({ projectId: series.id, documentId: series.documents[0].id });
     writeJson(recentKey, { projectId: series.id, documentId: series.documents[0].id });
   }
 
+  function isSample(id: string) {
+    return edition.samples.includes(id) || samples.includes(id);
+  }
+  function demo(explore = false) {
+    setPlans(false);
+    void loadDemo(explore).catch(() => setMessage('Unable to load samples. Check available device storage.'));
+  }
+  const modeForAccess = pro ? 'pro' : edition.studio ? 'studio' : active && isSample(active.id) ? 'demo' : 'free';
+  const access: Access = {
+    mode: modeForAccess, has: feature => canUse(modeForAccess, feature),
+    plans: () => setPlans(true), explore: () => demo(true)
+  };
   const recentProject = projects.find(project => project.id === recent?.projectId && !project.archivedAt)
     ?? projects.find(project => !project.archivedAt);
   const recentDocument = recentProject?.documents.find(document => document.id === recent?.documentId) ?? recentProject?.documents[0];
@@ -429,7 +469,7 @@ export function App() {
   </div>;
   else if (route.view === 'home') page = <Home projects={projects} recent={recentProject && recentDocument ? { project: recentProject, document: recentDocument } : undefined}
     open={openProject} resume={resume} create={create} importScript={() => go({ view: 'import' })}
-    uploadSeries={() => go({ view: 'import', tab: 'series' })} loadDemo={loadDemo}
+    uploadSeries={() => go({ view: 'import', tab: 'series' })} loadDemo={() => demo()}
     restoreArchived={id => { updateProject(id, project => ({ ...project, archivedAt: undefined })); setMessage('Project restored.'); }}
     openTeam={() => go({ view: 'team' })}
     openRecovery={recovered.length || stranded.length ? () => setShowRecovery(true) : undefined} />;
@@ -438,6 +478,12 @@ export function App() {
       <Text weight="semibold">This workspace includes material outside your story selection.</Text>
       <Button label="Clear scope and continue" onClick={clearScope} />
       <Button label="Return to story" variant="ghost" onClick={() => navigate({ ...route, view: 'story', tab: 'overview' })} />
+    </VStack>;
+  }
+  else if (active && (route.view === 'production' || route.view === 'creator' || route.view === 'editorial') && !access.has(route.view)) {
+    page = <VStack className="swdr-page" id="main-content" gap={2} hAlign="start">
+      <ProPrompt feature={route.view} />
+      {head && <Button label="Return to script" variant="ghost" onClick={() => openProject(active, head.kind === 'av' ? 'av' : 'write', head)} />}
     </VStack>;
   }
   else if (route.view === 'project' && active) page = <ProjectView key={active.id} project={active} current={head}
@@ -485,7 +531,7 @@ export function App() {
   // The manuscript stays paper-white in every appearance (writing.css); its chrome follows the theme.
 
   const loading = <div className="swdr-page page-loading" role="status"><LoaderCircle size={18} className="spinner" aria-hidden="true" /> Loading</div>;
-  return <InternationalizationProvider locale="en-GB"><Theme theme={themes[defaultThemeSlug]} mode={mode}>
+  return <AccessContext.Provider value={access}><InternationalizationProvider locale="en-GB"><Theme theme={themes[defaultThemeSlug]} mode={mode}>
     <div className={`app${focus ? ' is-focused' : ''}`} data-view={route.view}>
       {route.view === 'team' || route.view === 'review' ? <Suspense fallback={loading}>{page}</Suspense> : <Shell
         route={route} project={isProjectView ? active : undefined} document={head} episode={episode} navigate={navigate} onBack={back}
@@ -493,10 +539,13 @@ export function App() {
         recentIds={opened} sidebarCollapsed={collapsed} onSidebarCollapsedChange={setCollapsed} mode={mode} onModeChange={setMode}>
         <Suspense fallback={loading}>{page}</Suspense>
       </Shell>}
+      <Suspense fallback={null}>
+      {plans && <PlansLoader onClose={() => setPlans(false)} />}
       {palette && <CommandMenu isOpen={palette} onOpenChange={setPalette} projects={projects} project={isProjectView ? active : undefined} document={head}
         navigate={navigate} openScene={openScene} switchEpisode={switchEpisode} actions={actions} storyScope={route.storyScope} storyAsOf={route.storyAsOf} sceneId={route.sceneId}
         openLine={(documentId, blockId) => { const doc = active?.documents.find(item => item.id === documentId); if (active && doc) openSource(sourceFor(active, doc, { blockId })); }} />}
       {shortcuts && <ShortcutsDialog isOpen={shortcuts} onOpenChange={setShortcuts} />}
+      </Suspense>
       {showRecovery && <Suspense fallback={null}><RecoveryDialog recovered={recovered} stranded={stranded} onClose={() => setShowRecovery(false)} /></Suspense>}
       {error && ready && <aside className="save-error" role="alert">{error}<button onClick={retrySave}>Retry save</button></aside>}
       {!error && !message && activeSaveStatus === 'recovery' && <aside className="save-error" role="status">
@@ -504,7 +553,7 @@ export function App() {
       </aside>}
       {message && <div className="status-toast" role="status">{message}</div>}
     </div>
-  </Theme></InternationalizationProvider>;
+  </Theme></InternationalizationProvider></AccessContext.Provider>;
 }
 
 
@@ -523,7 +572,7 @@ function TeamDocument({ view }: { view: TeamRenderProps }) {
   const currentMode = fullScope || mode === 'outline' ? mode : 'write';
   const props = { ...view, onOpenSource: (source: SourceRef) => { setMode('write'); view.onOpenSource(source); } };
   const canExport = view.grant.role === 'owner' || view.grant.role === 'editor';
-  const exporter = <><AiPartner {...view} allowDatasetExport={canExport && fullScope} mode="continue" />{canExport && <ExportActions {...view} includeProject={fullScope} />}</>;
+  const exporter = <>{canExport && <AiPartner {...view} allowDatasetExport={fullScope} mode="continue" />}{canExport && <ExportActions {...view} includeProject={fullScope} />}</>;
 
   return <>
     <nav className="team-workspaces-nav" aria-label="Project workspaces">

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { productionLinks, choose, expect, loadDemo, openHome, test } from './support/browser';
+import { productionLinks, choose, expect, loadDemo, openStudioUpgrade, test } from './support/browser';
 import { expectPassage } from './story-passage';
 
 test('filters a 24-episode series, exports spoiler-safe data and traces a dossier interaction to its line', async ({ page, pageFaults }, testInfo) => {
@@ -174,7 +174,7 @@ test('corrects a claim in a 75-minute outline and downloads four files from the 
 });
 
 test('Film Intelligence maps a multi-act feature via scrollable Enter-to-import script scan, act filters and Film Intelligence sidebar across Script, Outline and Production', async ({ page, pageFaults }) => {
-  await openHome(page);
+  await openStudioUpgrade(page);
   await page.evaluate(async () => {
     const blocks: Array<{ id: string; kind: string; text: string; sceneId?: string }> = [];
     for (let i = 1; i <= 30; i += 1) {
@@ -307,7 +307,7 @@ test('Film Intelligence maps a multi-act feature via scrollable Enter-to-import 
 });
 
 test('Stage Intelligence honours explicit Act breaks, flags quick-change turnarounds and computes repertory doubling', async ({ page, pageFaults }) => {
-  await openHome(page);
+  await openStudioUpgrade(page);
   await page.evaluate(async () => {
     const blocks = [
       { id: 'act-1', kind: 'act', text: 'ACT I' },

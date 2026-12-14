@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { productionLinks, choose, expect, openHome, test } from './support/browser';
+import { productionLinks, choose, expect, openStudioUpgrade, test } from './support/browser';
 import { featureScript } from './support/feature-script';
 
 const SCREENSHOTS = process.env.SWDR_SCREENSHOT_DIR;
@@ -38,7 +38,7 @@ async function shot(page: Page, name: string, top = true) {
 
 test('builds production from an imported film script and preserves issued call-sheet portraits', async ({ page, pageFaults }) => {
   test.setTimeout(150_000);
-  await openHome(page);
+  await openStudioUpgrade(page);
   await page.getByRole('button', { name: 'Import script', exact: true }).click();
   await page.getByLabel('Choose script files').setInputFiles({
     name: 'Blind Spot.fountain', mimeType: 'text/plain', buffer: Buffer.from(featureScript())

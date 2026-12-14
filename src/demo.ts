@@ -131,7 +131,3 @@ function creatorDemo(): Project {
   live.beats = live.beats.map(beat => ({ ...beat, seconds: beat.kind === 'hook' ? 7 : beat.kind === 'chapter' ? 190 : 35, spoken: beat.spoken || `${beat.label}.` }));
   return withCreator(channel, { pieces: [video, short, lens, ...ideas, live] });
 }
-
-export function episodeLabel(episode: Episode | undefined): string {
-  return episode ? `S${episode.season}E${String(episode.number).padStart(2, '0')} · ${episode.title}` : '';
-}

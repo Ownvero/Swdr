@@ -1,3 +1,4 @@
+import { useAccess } from '../workspace/access';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -150,6 +151,12 @@ function UnlockBackup({ unlock }: { unlock: (phrase: string) => void }) {
 }
 
 export function ImportView({ project, projects = [], document, initialTab, onImportDocument, onImportBatch, onRestoreProject, onStatus, onCancel }: Props) {
+  const access = useAccess();
+  function checkFormat(file: File) {
+    if (pathExtension(file.name) === 'fdx' && !access.has('fdx')) {
+      throw new Error('Final Draft import requires Pro. You can import a Fountain or PDF copy in Free.');
+    }
+  }
   const chooser = useRef<HTMLInputElement>(null);
   const seriesChooser = useRef<HTMLInputElement>(null);
   const current = useRef<AbortController | undefined>(undefined);
@@ -272,6 +279,7 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
     setPending(true);
     try {
       if (pathExtension(next.name) === 'swdrx' && passphrase === undefined) return;
+      checkFormat(next);
       const bytes = await readBytes(next, controller.signal);
       const parsed = await readImport(next.name, bytes, as, controller.signal, passphrase);
       controller.signal.throwIfAborted();
@@ -331,6 +339,7 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
         setBatchReading({ done: i, total: capped.length, currentName: item.name });
         const parsedName = parseEpisodeFromFilename(item.name, startingEp + i, defaultSeason);
         try {
+          checkFormat(item);
           const bytes = await readBytes(item, controller.signal);
           const parsed = await readImport(item.name, bytes, mode, controller.signal);
           controller.signal.throwIfAborted();
@@ -654,6 +663,9 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
       if (picked.length) void loadSeriesFiles(picked, batchRows.length > 0);
     }} />
 
+    {!access.has('fdx') && <VStack hAlign="start">
+      <Button label="Final Draft interchange · Pro" variant="ghost" size="sm" onClick={access.plans} />
+    </VStack>}
     {showModeSwitch && <div className="import-mode-switch" role="tablist" aria-label="Import workflow">
       <button type="button" role="tab" aria-selected={intakeFlow === 'single'}
         className={intakeFlow === 'single' ? 'is-active' : ''}

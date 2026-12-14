@@ -25,7 +25,7 @@ import type { DocumentKind, DocumentModel, Project, ScriptFolder } from './model
 import { newDocument, newId, sceneList } from './model';
 import { Cover } from './Cover';
 import { PROJECT_LABELS } from './Home';
-import { episodeLabel } from './demo';
+import { episodeLabel } from './workspace/project';
 import { getProductionPlan } from './production/model';
 import { sectionsFor, storyLabel } from './shell/routes';
 import { PitchSheet } from './PitchSheet';

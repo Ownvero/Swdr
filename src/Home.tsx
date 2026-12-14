@@ -14,25 +14,16 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Clapperboard, FileText, FolderOpen, Layers, Mic, Plus, ShieldCheck, Theater, Tv, Video } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { PROJECT_KINDS } from './model';
 import type { DocumentModel, Project, ProjectKind } from './model';
-import { episodeLabel } from './demo';
+import { episodeLabel } from './workspace/project';
 import { Welcome } from './Welcome';
 import { Cover } from './Cover';
 import { VStack } from '@astryxdesign/core/VStack';
-import { PlansDialog, PRO_PRICE } from './workspace/plans';
-import { accountApi } from './workspace/account-api';
+import { useAccess } from './workspace/access';
 import type { SeriesScaffoldOptions } from './workspace/project';
-import type { TeamAccount } from './workspace/team-contract';
-
-/** The plans dialog with the visitor's account when they are signed in. */
-function PlansLoader({ onClose }: { onClose: () => void }) {
-  const [account, setAccount] = useState<TeamAccount | null>();
-  useEffect(() => { void accountApi.session().then(setAccount, () => setAccount(null)); }, []);
-  return account === undefined ? null : <PlansDialog account={account ?? undefined} onClose={onClose} />;
-}
 
 export const PROJECT_LABELS: Record<ProjectKind, string> = {
   film: 'Film', series: 'Television', stage: 'Stage', documentary: 'Documentary', commercial: 'Commercial / AV', creator: 'Social & YouTube'
@@ -158,7 +149,7 @@ export function Home({ projects, recent, open, resume, create, importScript, upl
   const [query, setQuery] = useState('');
   const [newKind, setNewKind] = useState<ProjectKind>();
   const [tour, setTour] = useState(false);
-  const [plans, setPlans] = useState(false);
+  const access = useAccess();
   const live = projects.filter(project => !project.archivedAt);
   const archived = projects.filter(project => project.archivedAt);
   const sorted = live.slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -178,15 +169,14 @@ export function Home({ projects, recent, open, resume, create, importScript, upl
         <Button label="New project" variant="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setNewKind('film')} />
       </div>
     </header>
-    {tour && <Welcome onDone={() => setTour(false)} onPlans={() => setPlans(true)} />}
-    {plans && <PlansLoader onClose={() => setPlans(false)} />}
+    {tour && <Welcome onDone={() => setTour(false)} onPlans={access.plans} />}
     {newKind && <NewProjectDialog initialKind={newKind} onClose={() => setNewKind(undefined)} create={create} />}
 
     <section className="project-jacket" aria-labelledby="continue-title">
       <Cover kind={recent?.project.kind} seed={recent?.project.title} />
       <VStack gap={3} hAlign="start" className="jacket-copy">
         <HStack align="center" gap={2}>
-          <Clapperboard size={16} aria-hidden="true" />{recent ? 'Continue writing' : 'Sample series · 2 seasons'}
+          <Clapperboard size={16} aria-hidden="true" />{recent ? 'Continue writing' : 'Pro sample · 2 seasons'}
         </HStack>
         <h2 id="continue-title">{recent?.project.title ?? 'The North Shore'}</h2>
         <p>{recent ? [episodeLabel(recentEpisode) || recent.document.title, PROJECT_LABELS[recent.project.kind], formatEdited(recent.project.updatedAt)].join(' · ')
@@ -277,7 +267,7 @@ export function Home({ projects, recent, open, resume, create, importScript, upl
       <span className="home-footer-links">
         {recent && !tour && <Button variant="ghost" label="Take the tour" onClick={() => setTour(true)} />}
         {live.length > 0 && !projects.some(item => item.title === 'The North Shore') && <Button variant="ghost" label="Load demo projects" onClick={loadDemo} />}
-        <Button variant="ghost" label={`Plans · Pro ${PRO_PRICE} for life`} onClick={() => setPlans(true)} />
+        <Button variant="ghost" label="Compare Free and Pro" onClick={access.plans} />
         <Button variant="ghost" label="Private team workspace" onClick={openTeam} endContent={<ArrowUpRight size={15} aria-hidden="true" />} />
       </span>
     </footer>

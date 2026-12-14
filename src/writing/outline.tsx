@@ -1,3 +1,4 @@
+import { ProPrompt, useAccess } from '../workspace/access';
 import { Button } from '@astryxdesign/core/Button';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -57,6 +58,7 @@ export function OutlineView({ project, document, onProjectChange, onStatus, onOp
   const choicesId = useId();
   const titles = useRef(new Map<string, HTMLButtonElement>());
   const scoped = Boolean(storyAsOf || storyScope?.sceneId || storyScope?.episodeId || storyScope?.season);
+  const revisions = useAccess().has('revisions');
   const readOnly = locked || scoped;
   const episode = project.episodes.find(item => item.id === episodeId);
   const seasons = useMemo(() => [...new Set(project.episodes.map(item => item.season))].sort((a, b) => a - b), [project.episodes]);
@@ -195,9 +197,9 @@ export function OutlineView({ project, document, onProjectChange, onStatus, onOp
           {storylines.map(name => <option key={name}>{name}</option>)}
         </select>}
         {!readOnly && !!beats.length && <Text type="supporting" color="secondary">Drag a beat or use Shift + arrow keys to move it.</Text>}
-        {plan && <Button size="sm" label="Review scene order" onClick={() => setReview(selected)} />}
+        {plan && (revisions ? <Button size="sm" label="Review scene order" onClick={() => setReview(selected)} /> : <ProPrompt compact feature="revisions" />)}
       </HStack>
-      {review === selected && plan && <VStack gap={2} role="region" aria-label="Proposed scene order" padding={3}
+      {revisions && review === selected && plan && <VStack gap={2} role="region" aria-label="Proposed scene order" padding={3}
         style={{ background: 'var(--color-background-muted)', borderRadius: 'var(--radius-container)' }}>
         <Text weight="semibold">Proposed scene order</Text>
         <Text type="supporting">{plan.reason ?? 'Only linked scenes will move. Scene numbers assigned by hand will stay with their scenes. A copy of the current draft will be saved.'}</Text>
