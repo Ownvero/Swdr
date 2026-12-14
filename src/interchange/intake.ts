@@ -84,7 +84,10 @@ export async function readImport(name: string, bytes: Uint8Array, mode: 'screenp
   else if (extension === 'rtf') conversion = decodeFountain(readRtf(new TextDecoder('windows-1252').decode(bytes)), title, true);
   else {
     const text = decodeText(bytes);
-    if (extension === 'fdx') conversion = decodeFdx(text, title);
+    if (extension === 'fdx') {
+      conversion = decodeFdx(text, title);
+      conversion.document.fdxSource = true;
+    }
     else if (extension === 'odraft') conversion = decodeOdraft(text, title);
     else conversion = decodeFountain(text, title, extension === 'txt');
   }

@@ -8,6 +8,8 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { Download } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Project, WorkspaceViewProps } from '../model';
+import { useAccess } from '../workspace/access';
+import { exportNotice, retainsFdxExport } from './export-policy';
 import { exportArchive } from './archive';
 import { encryptBackup } from './encrypted-backup';
 import { exportAvDocx, exportDocx } from './office';
@@ -102,6 +104,8 @@ function BackupDialog({ project, onClose, onStatus }: { project: Project; onClos
 export function ExportActions({ project, document, onStatus, includeProject = true }:
   Pick<WorkspaceViewProps, 'project' | 'document' | 'onStatus'> & { includeProject?: boolean }) {
   const [backup, setBackup] = useState(false);
+  const access = useAccess();
+  const fdxEnabled = access.has('fdx') || retainsFdxExport(project, document);
   const pdf: ExportFile = { label: 'PDF', extension: 'pdf', type: 'application/pdf', content: async () => (await import('./pdf-write')).exportPdf(document) };
   const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   const formats: ExportFile[] = document.kind === 'av' ? [
@@ -121,10 +125,14 @@ export function ExportActions({ project, document, onStatus, includeProject = tr
 
   async function save(format: ExportFile) {
     try {
+      if (format.extension === 'fdx' && !fdxEnabled) {
+        access.plans();
+        return;
+      }
       const content = await format.content();
       download(fileBase(format.project ? project.title : document.title) + '.' + format.extension, format.type, content);
       if (format.project) markBackup(project);
-      onStatus(format.label + ' export downloaded.');
+      onStatus(format.label + ' export downloaded.' + exportNotice(document, format.extension));
     } catch (error) {
       onStatus(error instanceof Error ? error.message : 'The export could not be created.');
     }
@@ -136,7 +144,7 @@ export function ExportActions({ project, document, onStatus, includeProject = tr
       void save(format);
       event.currentTarget.closest('details')?.removeAttribute('open');
     }}>
-      {format.label}<code>.{format.extension}</code>
+      {format.label}<code>{format.extension === 'fdx' && !fdxEnabled ? 'Pro' : '.' + format.extension}</code>
     </button>)}
     {includeProject && <button type="button" aria-haspopup="dialog" onClick={event => {
       event.currentTarget.closest('details')?.removeAttribute('open');

@@ -11,6 +11,11 @@ export type TextStyle = (typeof TEXT_STYLES)[number];
 /** An inline style over [from, to) of a block's text. */
 export interface StyleRange { from: number; to: number; style: TextStyle }
 
+export interface FdxRevisions {
+  settings: Partial<Record<'ActiveSet' | 'Location' | 'RevisionMode' | 'RevisionsShown' | 'ShowAllMarks' | 'ShowAllSets' | 'ShowPageColor', string>>;
+  sets: Partial<Record<'ID' | 'Color' | 'FullRevision' | 'Mark' | 'Name' | 'PageColor' | 'Style', string>>[];
+}
+
 export interface Block {
   id: string;
   kind: BlockKind;
@@ -22,6 +27,8 @@ export interface Block {
   dual?: 'left' | 'right';
   alternate?: string[];
   revision?: string;
+  /** Run boundaries of an imported mixed-revision paragraph. Editing it starts a fresh block revision. */
+  fdxRuns?: Array<{ end: number; id?: string }>;
   styles?: StyleRange[];
 }
 
@@ -97,6 +104,8 @@ export interface DocumentModel {
   beats: Beat[];
   lockedPages?: LockedPage[];
   revisionLabel?: string;
+  fdxSource?: true;
+  fdxRevisions?: FdxRevisions;
   showSceneNumbers?: boolean;
   comments?: ScriptComment[];
 }

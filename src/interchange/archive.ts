@@ -1,3 +1,4 @@
+import { validRevisionRuns, validRevisionSets } from './fdx-revisions';
 import { validateDetails } from '../story/record-review';
 import { validateCharacterAdditions } from '../story/casting';
 import type { Character } from '../story/series-model';
@@ -65,6 +66,8 @@ function validateDocument(
     const episodeId = opaqueId(item.episodeId);
     if (activeEpisodes && !activeEpisodes.has(episodeId)) throw new Error('A document links to a missing episode.');
   }
+  if (item.fdxSource !== undefined && item.fdxSource !== true) throw new Error('Invalid FDX source marker.');
+  if (item.fdxRevisions !== undefined && !validRevisionSets(item.fdxRevisions)) throw new Error('Invalid FDX revision settings.');
   const scenes = new Set<string>();
   const blockIds = uniqueIds(list(item.blocks), block => {
     acceptKind(block.kind, BLOCK_KINDS, 'screenplay element');
@@ -72,6 +75,7 @@ function validateDocument(
     optionalString(block.customType, 'custom paragraph type');
     optionalString(block.sceneNumber, 'scene number');
     optionalString(block.revision, 'block revision');
+    if (block.fdxRuns !== undefined && !validRevisionRuns(block.fdxRuns)) throw new Error('Invalid FDX revision ranges.');
     if (block.kind === 'scene') {
       const scene = opaqueId(block.sceneId ?? block.id);
       if (scenes.has(scene)) throw new Error('A screenplay has duplicate scene identifiers.');
