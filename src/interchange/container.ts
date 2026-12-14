@@ -10,18 +10,28 @@ export function unpack(data: Uint8Array): Record<string, Uint8Array> {
   let expanded = 0;
   let entries = 0;
   const seen = new Set<string>();
-  return unzipSync(data, {
+  const expected = new Map<string, number>();
+  const files = unzipSync(data, {
     filter(entry) {
       const name = entry.name;
       if (++entries > MAX_ENTRIES || seen.has(name) || /^(\/|[A-Za-z]:)|\\|\0/u.test(name) || name.split('/').some(part => part === '..' || part === '__proto__')) {
         throw new Error('The document contains an invalid or duplicate archive path.');
       }
       seen.add(name);
+      if (!Number.isSafeInteger(entry.originalSize) || entry.originalSize < 0 ||
+          entry.compression === 0 && entry.size !== entry.originalSize || entry.size > data.length) {
+        throw new Error('Invalid archive entry length.');
+      }
+      if (!name.endsWith('/')) expected.set(name, entry.originalSize);
       expanded += entry.originalSize;
       if (expanded > MAX_EXPANDED_BYTES) throw new Error('The unpacked document exceeds the 80 MB limit.');
       return !name.endsWith('/');
     }
   });
+  for (const [name, length] of expected) {
+    if (!Object.hasOwn(files, name) || files[name].length !== length) throw new Error('An archive entry is incomplete.');
+  }
+  return files;
 }
 
 export function pack(files: Record<string, Uint8Array | string>): Uint8Array {
@@ -61,5 +71,8 @@ export function dataUrl(bytes: Uint8Array, mime: string): string {
 export function dataUrlBytes(value: string): { mime: string; bytes: Uint8Array } {
   const match = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+);base64,([a-z0-9+/=]*)$/i.exec(value);
   if (!match) throw new Error('An attached asset has an unsupported data URL.');
-  return { mime: match[1], bytes: Uint8Array.from(atob(match[2]), byte => byte.charCodeAt(0)) };
+  const binary = atob(match[2]);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return { mime: match[1], bytes };
 }

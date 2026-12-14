@@ -1,5 +1,6 @@
 import { newBlock, newDocument } from '../model';
-import type { AVRow, Block, BlockKind, DocumentModel, TitlePage } from '../model';
+import type { AVRow, Block, BlockKind, DocumentModel, StyleRange, TextStyle, TitlePage } from '../model';
+import { fromRuns, styleRuns } from './styles';
 import { pack, requiredText, unpack } from './container';
 import { decodeFountain } from './screenplay';
 import type { ScriptConversion } from './screenplay';
@@ -27,6 +28,22 @@ function wordText(node: XmlNode): string {
   if (['del', 'instrText', 'rPr', 'pPr', 'drawing'].includes(localName(node.tag))) return '';
   if (localName(node.tag) === 't') return node.children.filter(child => typeof child === 'string').join('');
   return elements(node).map(wordText).join('');
+}
+
+function inlineStyles(paragraph: XmlNode): StyleRange[] | undefined {
+  const runs = elements(paragraph).map(child => {
+    const properties = element(child, 'rPr');
+    const enabled = (name: string) => {
+      const property = element(properties, name);
+      return property && !/^(0|off|false|none)$/i.test(attr(property, 'val') ?? '');
+    };
+    const styles: TextStyle[] = [];
+    if (enabled('b')) styles.push('bold');
+    if (enabled('i')) styles.push('italic');
+    if (enabled('u')) styles.push('underline');
+    return { text: wordText(child), styles };
+  });
+  return fromRuns(runs.filter(run => run.text)).styles;
 }
 
 function wordBody(files: Record<string, Uint8Array>): XmlNode {
@@ -60,10 +77,17 @@ export function decodeDocx(data: Uint8Array, title: string, asAv: boolean): Scri
     const id = attr(element(element(node, 'pPr'), 'pStyle'), 'val') ?? '';
     return (styleMap.get(id) ?? id).replace(/^swdr/i, '').replace(/[\s_-]+/g, '').toLowerCase();
   };
-  const styled = paragraphs.some(node => !!styleNames[paragraphStyle(node)]);
+  const styled = paragraphs.some(node => Object.hasOwn(styleNames, paragraphStyle(node)));
   const pageSize = element(element(body, 'sectPr'), 'pgSz');
   const paper = Number(attr(pageSize, 'w')) >= 11900 && Number(attr(pageSize, 'w')) < 12100 ? 'a4' : 'letter';
   const warnings: string[] = [];
+  if (paragraphs.some(node => element(node, 'del') || element(node, 'ins'))) {
+    warnings.push('Tracked edits were read as accepted text. Revision history remains in the original Word file.');
+  }
+  if (paragraphs.some(node => elements(node, 'r').some(run => {
+    const properties = element(run, 'rPr');
+    return elements(properties).some(item => !styled || !['b', 'i', 'u'].includes(localName(item.tag)));
+  }))) warnings.push('Additional Word text formatting remains in the original. Check emphasis after conversion.');
   if (elements(body, 'tbl').length) warnings.push('Tables remain in the original. Use AV table mode for a two-column script.');
   if (files['word/footnotes.xml'] || files['word/comments.xml']) warnings.push('Word comments and footnotes remain in the original.');
   const app = files['docProps/app.xml'] ? parseXml(requiredText(files, 'docProps/app.xml')) : undefined;
@@ -80,14 +104,17 @@ export function decodeDocx(data: Uint8Array, title: string, asAv: boolean): Scri
   for (const paragraph of paragraphs) {
     const style = paragraphStyle(paragraph);
     const value = wordText(paragraph);
-    if (!value.trim()) continue;
-    if (titleStyles[style]) draftTitle[titleStyles[style]] = value;
+    if (!value.trim() && !Object.hasOwn(styleNames, style)) continue;
+    if (Object.hasOwn(titleStyles, style)) draftTitle[titleStyles[style]] = value;
     else {
-      const block = newBlock(styleNames[style] ?? 'action', value);
+      const block = newBlock(Object.hasOwn(styleNames, style) ? styleNames[style]! : 'action', value);
       if (block.kind === 'scene') {
         const numbered = /^(.*)\t([A-Z0-9]+)$/u.exec(value);
         if (numbered) [block.text, block.sceneNumber] = [numbered[1], numbered[2]];
       }
+      const ranges = inlineStyles(paragraph)?.map(range => ({ ...range, to: Math.min(range.to, block.text.length) }))
+        .filter(range => range.from < range.to);
+      if (ranges?.length) block.styles = ranges;
       blocks.push(block);
     }
   }
@@ -99,11 +126,15 @@ export function decodeDocx(data: Uint8Array, title: string, asAv: boolean): Scri
   return { document, original: text, warnings, uncertain: [], sourcePages };
 }
 
-function paragraph(text: string, style?: string) {
+function paragraph(text: string, style?: string, styles?: StyleRange[]) {
   const properties = style ? '<w:pPr><w:pStyle w:val="' + stylePrefix + style + '"/></w:pPr>' : '';
-  const runs = text.replaceAll('\r\n', '\n').split(/([\n\t])/).map(part => part === '\n' ? '<w:br/>' :
-    part === '\t' ? '<w:tab/>' : '<w:t xml:space="preserve">' + escapeXml(part) + '</w:t>').join('');
-  return '<w:p>' + properties + '<w:r>' + runs + '</w:r></w:p>';
+  const runs = styleRuns(text, styles).map(run => {
+    const marks = run.styles.map(mark => ({ bold: '<w:b/>', italic: '<w:i/>', underline: '<w:u w:val="single"/>' })[mark]).join('');
+    const value = run.text.replaceAll('\r\n', '\n').split(/([\n\t])/).map(part => part === '\n' ? '<w:br/>' :
+      part === '\t' ? '<w:tab/>' : '<w:t xml:space="preserve">' + escapeXml(part) + '</w:t>').join('');
+    return '<w:r>' + (marks ? '<w:rPr>' + marks + '</w:rPr>' : '') + value + '</w:r>';
+  }).join('');
+  return '<w:p>' + properties + runs + '</w:p>';
 }
 
 function styleDocument() {
@@ -153,7 +184,7 @@ export function exportDocx(document: DocumentModel): Uint8Array {
   const before = title ? Object.entries(titleStyles).map(([style, key]) =>
     title[key] ? paragraph(title[key]!, style) : '').join('') + '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : '';
   const body = document.blocks.filter(block => block.kind !== 'note').map(block =>
-    paragraph(block.text + (block.kind === 'scene' && block.sceneNumber ? '\t' + block.sceneNumber : ''), block.kind)).join('');
+    paragraph(block.text + (block.kind === 'scene' && block.sceneNumber ? '\t' + block.sceneNumber : ''), block.kind, block.styles)).join('');
   return wordZip(before + body, document.paper);
 }
 
