@@ -4,7 +4,7 @@
 
 **Decision — restrict distribution to authorised internal testing.** The web and portable archives contain a local browser application. Neither contains the team API, database, purchase service or hosted AI gateway. The hosted controls below apply to the separate server source. Keep checkout and customer services closed pending their own evidence and owner approval.
 
-This review covers the integrated controls at `37c0b48` and local test evidence. See the [acceptance matrix](ACCEPTANCE_MATRIX.md) for run-specific results and [release status](RELEASE_STATUS.md) for the candidate and remaining gates. The [security checks and migration procedure](docs/team-release-security.md) distinguish local HTTPS and PostgreSQL runs from simulated provider responses and sign-out failures. No production records, live credentials or external service logs were examined for this review. No independent penetration test or end-to-end hosted certification is claimed.
+This review covers the integrated controls in the frozen application at `6f6159d` and local test evidence. See the [acceptance matrix](ACCEPTANCE_MATRIX.md) for run-specific results and [release status](RELEASE_STATUS.md) for the candidate and remaining gates. The [security checks and migration procedure](docs/team-release-security.md) distinguish local HTTPS and PostgreSQL runs from simulated provider responses and sign-out failures. No production records, live credentials or external service logs were examined for this review. No independent penetration test or end-to-end hosted certification is claimed.
 
 ### Local data, imports and installation
 
@@ -38,6 +38,12 @@ This review covers the integrated controls at `37c0b48` and local test evidence.
 ### Operator decision
 
 Keep non-local features disabled until an isolated protected deployment has evidence for the controls above. Record the tested revision, environment identity, account roles, timestamps, outcomes and rollback evidence without secrets, bearer URLs or manuscript text. Require the [commercial review](LICENCE_REGISTER.md) and [privacy and support decisions](docs/release-legal-and-support.md) before customer distribution. Repeat dependency, secret and archive checks whenever code, configuration or packaging changes.
+
+### Local audit receipts
+
+- [Full dependency audit](docs/release-evidence/v1/npm-audit.json) and [production audit](docs/release-evidence/v1/npm-production.json) each reported zero known vulnerabilities on the candidate lock. [Licence register](LICENCE_REGISTER.md) links the source and per-package CycloneDX inventories and identifies excluded software.
+- [Gitleaks 8.30.1 review](docs/release-evidence/v1/secret-review.json) used default rules and redaction on 212 commits through `3bcada5`, the compiled site and the extracted distributions. The scanner returned non-zero on the history, build and both application archives. Each flagged the Outline ARIA keyboard shortcut. The portable manifest also triggered on the names of the Token and key-round chunks. Recomputed hashes matched both files. These six matches contain no credential. The comparison gallery had zero matches. No rule was muted. This review cannot detect every secret.
+- Local verification used a seeded grant and temporary key pair. No signing material is included in the packages. The installed [Pro record](docs/release-evidence/v1/installed-pro.json) covers proof verification, offline production, tamper rejection and downgrade. It cannot verify the payment network or a real provider.
 
 ## Historical security review · 10 December 2026
 

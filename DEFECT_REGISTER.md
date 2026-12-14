@@ -1,5 +1,28 @@
 # SWDR defect register
 
+## Private 1.0.0 candidate · 14 December 2026
+
+Current dispositions supersede the historical table below. P0 blocks distribution. P1 requires verification or a documented acceptance decision before release. P2 needs follow-up. The [requirement register](FEATURE_REGISTER.md) lists remaining functional and evidence gaps.
+
+| ID | Priority | Status | Impact, action and retest |
+| --- | --- | --- | --- |
+| D-01 | P0 | BLOCKED | No separate hosted database. Vercel manages this Neon organisation. Allocate a new empty free project in Marketplace, attach only to the dedicated Preview and repeat the [operator checks](docs/release-runbook.md). |
+| D-02 | P0 | BLOCKED | Ownership and prior rights, notices, signing, refund and support terms, price and distribution need [owner review](LICENCE_REGISTER.md). Do not sell or publicly distribute. |
+| D-08, D-11, D-29 | P1 | PARTIAL | Embedded searchable Noto text, mixed FDX metadata and DOCX emphasis now have local checks. CJK and general shaping are missing. Native Final Draft round trips, cross-vendor pagination and physical print still need accepted sources and devices. [Evidence](docs/release-evidence/v1/interchange/README.md) |
+| D-09, D-26, D-30 | P1 | PARTIAL | Six axe samples showed no automated violations. Installed Linux Ctrl-digit and 200% zoom passed. Incomplete checks, full focus order, screen readers, physical keyboards, international IME and installed Mac and Windows remain open. |
+| D-10 | P0 | BLOCKED | No real Stripe, model, mail or connector session. A read-only connector does not fund in-app AI. Verify signed webhooks, account restoration, refund races, connector scope and usage charges in approved test accounts. |
+| D-12 | P2 | BLOCKED | No production promotion or indexing authority. Keep the local edition private. |
+| D-23, D-27 | P1 | PARTIAL | Scope reductions and revoked review issuers now suppress more content. Confirmed revocation clears the team draft. Already copied material, an offline resume window and text entered by writers prevent absolute recall or spoiler guarantees. |
+| D-25 | P1 | PARTIAL | Reduced foreground work and entry JS. The 500 kB warning and sub-frame typing goal remain open. See [raw data and failed workloads](PERFORMANCE_REPORT.md). |
+| D-31 | P2 | PARTIAL | Reproduced timeouts at multiple sections during contention. Duplicate navigation commits and repeated overview lookups removed. All 12 Back and Forward destinations now have explicit checks and the 60-second limit remains. [Previous diagnostics](docs/research/v1-navigation.md) and [final repetitions](ACCEPTANCE_MATRIX.md). |
+| D-32 | P1 | VERIFIED | During cold command opening an async chunk swallowed early typing. Chromium lost the line search in both themes and a dossier jump. Firefox lost both theme searches. Restored synchronous shell import at `6f6159d`. Exact immediate typing, options and target headings retained. |
+| D-33 | P2 | VERIFIED | Firefox pressed ArrowRight when only the focused portrait existed. A delayed-worker reproduction showed one node with indexing status, then five when ready and focus moved to Mara Quinn. The test now asserts five nodes before movement and completed indexing before checking a hidden character. Six consecutive engine combinations passed. A key pressed before neighbours exist is not queued. |
+| D-34 | P1 | PARTIAL | Pre-existing unmarked Studio storage deliberately preserves prior local tools. Anonymous proof of prior access cannot follow a fresh origin automatically. Browser state and copied unexpired proofs can be manipulated locally. Require server checks for every shared or chargeable operation. Owner review needed for the 90-day renewal window. |
+| D-35 | P1 | PARTIAL | Account closure checks credentials and membership. Sole ownership, key identities and billing history require resolution before deletion. Issue new guest review links and reauthenticate legacy access keys. [Procedure](docs/team-release-security.md) |
+| D-36 | P2 | PARTIAL | The source design-system check reports one warning grouping 1,980 styling, component and icon findings. Built application checks pass. Review findings with each changed surface, preserving accessible native semantics and editor behaviour. |
+
+## Earlier findings retained for traceability
+
 | ID | Priority | Status | Finding and disposition |
 | --- | --- | --- | --- |
 | D-01 | P0 | External | The original deployment project shares database variables with Preview. The protected dedicated Preview runs with a fail-closed team API. Vercel-managed Neon denied standalone preview provisioning through the connector. Hosted team release proof remains outstanding. |

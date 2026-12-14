@@ -57,6 +57,7 @@ For a Linux installation rehearsal, use a disposable desktop with Xvfb, xauth, x
 ```sh
 npm run package:release
 xvfb-run -a -s '-screen 0 1600x1100x24' node scripts/verify-installed.mjs
+xvfb-run -a -s '-screen 0 1600x1100x24' node --import tsx scripts/verify-licence.ts --installed
 ```
 
 Run [editor benchmarks](docs/editor-benchmark.md) separately on an idle machine. Preserve raw first-frame samples and the historical second-frame result. Record a missed latency target even if text integrity passes.

@@ -64,3 +64,9 @@ The default element map and Return behaviours follow the [official Final Draft k
 The portable ZIP runs on loopback with Node 22 or newer. Extract it and start `node launch.mjs`. Use **Install** in Chrome or Edge where available. Keep the same profile and local address to retain your local workspace.
 
 In a temporary Linux Chromium 156 profile, an automated installation launched a standalone window. All ten Ctrl-number commands retained the selected text and underlying manuscript. Undo, redo, saving and a subsequent offline reload succeeded. [Test receipt](docs/release-evidence/studio/installed.json) · [Window capture](docs/release-evidence/studio/installed.png). This test used Playwright input in a virtual X11 display. Physical keyboard delivery, browser reservations, screen readers and Mac and Windows installations remain unverified.
+
+## Private 1.0.0 check on 14 December 2026
+
+The [portable Linux installation](docs/release-evidence/v1/installed.json) used a fresh Chrome for Testing 148 profile on Xvfb. The ten Ctrl-digit actions preserved the selected text. Undo, redo and two reloads with the launcher stopped passed. X11 browser zoom reached a device pixel ratio of 2 and a 716 × 464 layout viewport, then returned to 1432 × 928 with no page-width overflow. The browser shortcut for zoom and the editor's element commands depend on focus. F2 and the element menu remain alternatives.
+
+[IME and navigation evidence](docs/research/v1-navigation.md) distinguishes injected composition from native input methods. Physical Mac, Windows, international keyboard and screen-reader review is still required.
