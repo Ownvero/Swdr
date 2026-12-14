@@ -3,7 +3,7 @@ import type { Biography, Casting } from './casting';
 import { audienceCharacter, validateCharacterAdditions } from './casting';
 import { newId } from '../model';
 import type { Project, SourceRef } from '../model';
-import { retainSources, sourceDocument, upsert, validSource } from './source';
+import { linePosition, retainSources, sourceDocument, upsert, validSource } from './source';
 import { storyStructure } from './story-profile';
 
 export const STORY_KINDS = ['event', 'appearance', 'interaction', 'relationship', 'knowledge', 'arc'] as const;
@@ -118,7 +118,7 @@ export function withStory(project: Project, store: StoryStore): Project {
 
 function blockPosition(project: Project, source: SourceRef): number {
   const doc = sourceDocument(project, source);
-  return doc && source.blockId ? Math.max(0, doc.blocks.findIndex(block => block.id === source.blockId)) : 0;
+  return Math.max(0, linePosition(doc, source.blockId));
 }
 
 /** Monotonic reveal position: episode index for series, or (scene index, line index) for films and stage plays. */
@@ -212,6 +212,14 @@ export function storySourceInScope(project: Project, scope: StoryScope): (source
   const cutoffScene = scenes.get(scope.asOfId ?? '');
   return source => {
     if (source.projectId !== project.id) return false;
+    if (scope.asOfId && source.blockId) {
+      // A script converted from episodic form can retain its old episode id.
+      // Require the exact document, revision and line in either case.
+      const document = sourceDocument(project, source) ?? (structure.mode === 'script' && source.episodeId
+        ? sourceDocument(project, { ...source, episodeId: undefined }) : undefined);
+      const line = document?.blocks[linePosition(document, source.blockId)];
+      if (!line || line.kind === 'note') return false;
+    }
     if (structure.mode === 'episodic') {
       if (!scope.asOfId) return true;
       const episodeIndex = units.get(source.episodeId ?? '');
@@ -264,25 +272,12 @@ export function queryStory(project: Project, data: StoryState, scope: StoryScope
 export function sortStory(project: Project, points: StoryPoint[], order: 'reveal' | 'story'): StoryPoint[] {
   if (points.length < 2) return [...points];
   const structure = storyStructure(project);
-  const blockIndexByDoc = new Map<string, Map<string, number>>();
-  const indexDoc = (doc: { id: string; revisionId: string; blocks: Array<{ id: string }> }) => {
-    const key = `${doc.id}:${doc.revisionId}`;
-    if (blockIndexByDoc.has(key)) return;
-    const map = new Map<string, number>();
-    for (let i = 0; i < doc.blocks.length; i += 1) map.set(doc.blocks[i].id, i);
-    blockIndexByDoc.set(key, map);
-  };
-  for (const doc of project.documents) indexDoc(doc);
-  for (const snap of project.snapshots) indexDoc(snap.document);
-
   const meta = new Map<string, { reveal: number; line: number }>();
   for (const point of points) {
     const reveal = structure.mode === 'episodic'
       ? structure.unitIndexOfSource(point.source)
       : structure.sceneIndexOfSource(point.source);
-    const line = point.source.blockId
-      ? (blockIndexByDoc.get(`${point.source.documentId}:${point.source.revisionId}`)?.get(point.source.blockId) ?? -1)
-      : -1;
+    const line = linePosition(sourceDocument(project, point.source), point.source.blockId);
     meta.set(point.id, { reveal, line });
   }
   return [...points].sort((a, b) => {

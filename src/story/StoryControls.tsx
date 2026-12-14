@@ -242,10 +242,10 @@ export function SourceFields({ project, value, onChange, scope }: {
       onChange={blockId => {
         if (selected) onChange(exactSource(project, selected, blockId));
       }}
-      options={blocks.map((block, index) => ({
+      options={blocks.flatMap((block, index) => scope?.asOfId && block.kind === 'note' ? [] : [{
         value: block.id,
         label: `${(start?.index ?? 0) + index + 1} · ${block.text.slice(0, 95) || block.kind}`
-      }))}
+      }])}
     />
   </Grid>;
 }

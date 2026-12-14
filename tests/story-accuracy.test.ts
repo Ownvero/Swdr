@@ -39,3 +39,37 @@ test('night shift fixture separates four speakers, three shared pairs and a late
     assert.equal(preview.sharedPairs, [1,2,3,3,3][i]);
   }
 });
+
+test('a fresh scan retains its reveal cutoff, withholds ambiguous cues and uses the second cue for a pair', () => {
+  const project = createProject('Station', 'series', '', { episodesPerSeason: 2 });
+  const [first, later] = project.documents;
+  first.blocks = [newBlock('scene', 'EXT. STATION - NIGHT'),
+    newBlock('character', 'SAM'), newBlock('character', 'JO'), newBlock('character', 'IRA')];
+  later.blocks = [newBlock('scene', 'INT. TRAIN - DAY'), newBlock('character', 'HIDDEN')];
+  const source = exactSource(project, first, first.blocks[0].id);
+  const cast = ['Sam Hart', 'Sam Lee'].map(name => ({
+    id: name, name, role: '', aliases: [], motivation: '', conflict: '', source
+  }));
+  const projection = queryStory(project, { characters: cast, points: [], exceptions: [] }, { asOfId: first.episodeId });
+  const scan = scanProjectScripts(project, projection);
+  assert.deepEqual(scan.ambiguousCues, ['SAM']);
+  assert.deepEqual(scan.newAppearances, []);
+  assert.deepEqual(scan.newCharacters.map(item => item.cueName), ['JO', 'IRA']);
+  assert.equal(scan.suggestedLinks.length, 1);
+  assert.equal(scan.suggestedLinks[0].source.blockId, first.blocks[3].id);
+  assert.doesNotMatch(JSON.stringify(scan), /HIDDEN/);
+});
+
+test('records sourced to private notes do not cross the audience boundary', () => {
+  const project = createProject('Private cut', 'film');
+  const doc = project.documents[0];
+  doc.blocks.push(newBlock('note', 'Writer memo'), newBlock('action', 'The train departs.'));
+  const points: StoryPoint[] = doc.blocks.slice(1).map((block, index) => ({
+    id: block.id, kind: 'event', title: block.text, detail: '', source: exactSource(project, doc, block.id),
+    storyOrder: index, participants: []
+  }));
+  const data = { points, characters: [], exceptions: [] };
+  assert.equal(queryStory(project, data, {}).points.length, 2);
+  const audience = queryStory(project, data, { asOfId: doc.blocks[0].sceneId });
+  assert.deepEqual(audience.points.map(point => point.title), ['The train departs.']);
+});

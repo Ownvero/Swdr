@@ -2,7 +2,7 @@ import { credits, selectedPortrait } from './casting';
 import { sceneList, sourceFor } from '../model';
 import type { Episode, Project, SourceRef } from '../model';
 import { characterName } from '../writing/script-insights';
-import { episodeCode, orderedEpisodes, sourceDocument } from './source';
+import { linePosition, episodeCode, orderedEpisodes, sourceDocument } from './source';
 import { openQuestion, knowledgeStates, revealTime, sortStory, storyEvidenceInScope } from './series-model';
 import type { Character, RelationshipState, StoryPoint, StoryScope, StoryState, StoryStore } from './series-model';
 import { primaryStoryDocument, storyBillings, storyStructure } from './story-profile';
@@ -129,10 +129,7 @@ export function scriptCoPresence(
     : [primaryStoryDocument(project, documentId)].filter((item): item is NonNullable<typeof item> => Boolean(item && item.kind !== 'av'));
 
   // A shared alias or first name is ambiguous. Never assign the last matching cast member by accident.
-  const knownLookup = new Map<string, Character | undefined>();
-  for (const person of characters) {
-    for (const key of normalizedNames(person)) knownLookup.set(key, knownLookup.has(key) ? undefined : person);
-  }
+  const knownLookup = cueLookup(characters);
 
   const map = new Map<string, CoPresenceInfo>();
   for (const doc of docs) {
@@ -379,10 +376,11 @@ export type SourceDrift = 'current' | 'changed' | 'removed' | 'unavailable';
 
 /** Whether the exact line a record cites still reads the same in the live draft. */
 export function sourceDrift(project: Project, record: Pick<StoryPoint, 'source'>): SourceDrift {
-  const cited = sourceDocument(project, record.source)?.blocks.find(block => block.id === record.source.blockId);
+  const revision = sourceDocument(project, record.source);
+  const cited = revision?.blocks[linePosition(revision, record.source.blockId)];
   const live = project.documents.find(document => document.id === record.source.documentId);
   if (!cited || !live) return 'unavailable';
-  const current = live.blocks.find(block => block.id === cited.id);
+  const current = live.blocks[linePosition(live, cited.id)];
   if (!current) return 'removed';
   return current.text === cited.text ? 'current' : 'changed';
 }
@@ -418,7 +416,8 @@ export function storyChecks(project: Project, data: StoryState, visible: Array<E
   const at = (point: Pick<StoryPoint, 'source'>) => structure.unitIndexOfSource(point.source);
   const lastVisible = Math.max(-1, ...visible.map(item => unitIndex.get(item.id) ?? -1));
   const code = (position: number) => structure.units[position]?.code ?? 'this script';
-  const name = (id: string) => data.characters.find(character => character.id === id)?.name ?? 'A character';
+  const names = new Map(data.characters.map(character => [character.id, character.name]));
+  const name = (id: string) => names.get(id) ?? 'A character';
   const checks: StoryCheck[] = [];
   const unitNoun = structure.terms.unitSingular;
   const unitPlural = structure.terms.unitPlural;
@@ -443,8 +442,14 @@ export function storyChecks(project: Project, data: StoryState, visible: Array<E
     ? ABSENCE_EPISODES
     : structure.bucketed ? 4 : project.kind === 'stage' ? 4 : 6;
 
+  const byPerson = new Map<string, StoryPoint[]>();
+  for (const point of data.points) for (const id of point.participants) {
+    const entries = byPerson.get(id) ?? [];
+    entries.push(point);
+    byPerson.set(id, entries);
+  }
   for (const character of data.characters) {
-    const records = data.points.filter(point => point.participants.includes(character.id));
+    const records = byPerson.get(character.id) ?? [];
     const introIdx = at(character);
     const introTime = revealTime(project, character.source);
     const last = Math.max(introIdx, ...records.map(at));
@@ -666,6 +671,14 @@ function normalizedNames(character: Pick<Character, 'name' | 'aliases'>): Set<st
   return new Set(names.map(item => item.trim().toLocaleLowerCase('en-GB')).filter(Boolean));
 }
 
+function cueLookup(characters: Character[]) {
+  const lookup = new Map<string, Character | undefined>();
+  for (const person of characters) {
+    for (const key of normalizedNames(person)) lookup.set(key, lookup.has(key) ? undefined : person);
+  }
+  return lookup;
+}
+
 /** Only a reviewed link to a production record represents a casting assignment. */
 export function findCastMatch(_project: Project, character: Pick<Character, 'name' | 'aliases' | 'casting'>): CastLink | undefined {
   const assigned = credits(character).find(entry => entry.performer.personId && entry.status !== 'Former');
@@ -782,6 +795,7 @@ export interface DiscoveredLink {
 }
 
 export interface ScriptScanResult {
+  ambiguousCues: string[];
   newCharacters: DiscoveredCharacter[];
   newAppearances: DiscoveredAppearance[];
   suggestedLinks: DiscoveredLink[];
@@ -803,7 +817,7 @@ function titleCaseName(cue: string): string {
 /** Lightweight summary of what exists in the script(s) right now, used for empty-state onboarding on films, stage plays and series. */
 export function scriptDiscoveryPreview(project: Project, documentId?: string, asOfId?: string, scope?: StoryScope): ScriptDiscoveryPreview {
   const structure = storyStructure(project, documentId);
-  const inScope = storyEvidenceInScope(project, { ...scope, documentId, asOfId });
+  const inScope = storyEvidenceInScope(project, { ...scope, documentId: documentId ?? scope?.documentId, asOfId: asOfId ?? scope?.asOfId });
   const docs = structure.mode === 'episodic'
     ? project.documents.filter(doc => doc.kind !== 'av')
     : [primaryStoryDocument(project, documentId)].filter((item): item is NonNullable<typeof item> => Boolean(item && item.kind !== 'av'));
@@ -863,7 +877,8 @@ export function scriptDiscoveryPreview(project: Project, documentId?: string, as
  */
 export function scanProjectScripts(project: Project, existing: StoryState, documentId?: string, asOfId?: string): ScriptScanResult {
   const structure = storyStructure(project, documentId);
-  const inScope = storyEvidenceInScope(project, { ...existing.scope, documentId, asOfId });
+  const inScope = storyEvidenceInScope(project, { ...existing.scope,
+    documentId: documentId ?? existing.scope?.documentId, asOfId: asOfId ?? existing.scope?.asOfId });
   const episodes = orderedEpisodes(project);
   const episodeById = new Map(episodes.map(item => [item.id, item]));
   const positionById = episodePositions(project);
@@ -873,10 +888,8 @@ export function scanProjectScripts(project: Project, existing: StoryState, docum
       .sort((a, b) => (positionById.get(a.episodeId ?? '') ?? 999) - (positionById.get(b.episodeId ?? '') ?? 999))
     : [...project.documents].filter(doc => doc.kind !== 'av');
 
-  const knownLookup = new Map<string, Character>();
-  for (const person of existing.characters) {
-    for (const key of normalizedNames(person)) knownLookup.set(key, person);
-  }
+  const knownLookup = cueLookup(existing.characters);
+  const ambiguousCues = new Set<string>();
   const recordedAppearances = new Set(
     existing.points
       .filter(point => point.kind === 'appearance')
@@ -884,7 +897,7 @@ export function scanProjectScripts(project: Project, existing: StoryState, docum
   );
   const existingRelPairs = new Set(
     existing.points
-      .filter(point => point.kind === 'relationship')
+      .filter(point => point.kind === 'relationship' || point.kind === 'interaction')
       .map(point => pairKey(point.participants))
   );
 
@@ -908,7 +921,7 @@ export function scanProjectScripts(project: Project, existing: StoryState, docum
       if (!inScope(source)) continue;
       const nextIndex = scenes[s + 1]?.index ?? doc.blocks.length;
       const slice = doc.blocks.slice(scene.index, nextIndex);
-      const sceneSpeakers = new Map<string, { name: string; ref: SourceRef; existingId?: string }>();
+      const sceneSpeakers = new Map<string, { name: string; ref: SourceRef; existingId?: string; index: number }>();
 
       for (const block of slice) {
         if (block.kind !== 'character') continue;
@@ -916,11 +929,16 @@ export function scanProjectScripts(project: Project, existing: StoryState, docum
         if (!cue || cue.length < 2) continue;
         const key = cue.toLocaleLowerCase('en-GB');
         const matched = knownLookup.get(key);
+        if (!matched && knownLookup.has(key)) {
+          ambiguousCues.add(cue);
+          continue;
+        }
         const ref = { ...source, blockId: block.id };
         const unitLabel = structure.mode === 'episodic' ? docLabel : structure.unitCodeOfSource(ref);
 
-        if (!sceneSpeakers.has(key)) {
-          sceneSpeakers.set(key, { name: matched?.name ?? titleCaseName(cue), ref, existingId: matched?.id });
+        const speaker = matched?.name.trim().toLocaleLowerCase('en-GB') ?? key;
+        if (!sceneSpeakers.has(speaker) && (!matched || revealTime(project, matched.source) <= revealTime(project, ref))) {
+          sceneSpeakers.set(speaker, { name: matched?.name ?? titleCaseName(cue), ref, existingId: matched?.id, index: sceneSpeakers.size });
         }
 
         if (matched) {
@@ -974,7 +992,7 @@ export function scanProjectScripts(project: Project, existing: StoryState, docum
             existingPair.sharedScenes += 1;
           } else {
             // Anchor the link to the later of the two speakers' cues in this scene so both are already introduced.
-            const anchorRef = revealTime(project, aInfo.ref) >= revealTime(project, bInfo.ref) ? aInfo.ref : bInfo.ref;
+            const anchorRef = aInfo.index > bInfo.index ? aInfo.ref : bInfo.ref;
             const label = structure.mode === 'episodic' ? docLabel : structure.unitCodeOfSource(anchorRef);
             coPresence.set(k, {
               aKey,
@@ -1036,7 +1054,7 @@ export function scanProjectScripts(project: Project, existing: StoryState, docum
       source: entry.source
     }));
 
-  return { newCharacters, newAppearances, suggestedLinks };
+  return { ambiguousCues: [...ambiguousCues], newCharacters, newAppearances, suggestedLinks };
 }
 
 /** Backwards-compatible alias for episodic series callers and tests. */
