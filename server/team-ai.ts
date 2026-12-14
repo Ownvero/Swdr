@@ -7,6 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 import { SPECIALISTS, defaultSpecialist, type Specialist, type AiBudget } from '../src/ai/specialists.js';
+import { HOSTED_LIMITS, type Plan } from '../src/workspace/entitlements.js';
 import Anthropic from '@anthropic-ai/sdk';
 import type { Pool } from 'pg';
 import { TeamFault } from './team-model.js';
@@ -83,6 +84,18 @@ export function readAiRequest(body: Record<string, unknown>): AiRequest {
     throw new TeamFault(400, 'Choose an output limit between 128 and 8,192 tokens.');
   }
   return { model, keys: readKeys(body.keys), mode, specialist, maxTokens, prompt, context, history };
+}
+
+// The server resolves the plan, payer and exact model before reserving spend.
+// Personal keys retain access to every standard writing mode.
+export async function authoriseAiRequest(request: AiRequest, plan: Plan, env: Env = process.env): Promise<void> {
+  if (!HOSTED_LIMITS[plan].specialists && request.specialist !== defaultSpecialist(request.mode)) {
+    throw new TeamFault(402, 'Choosing a different specialist requires SWDR Pro.');
+  }
+  const { models } = await aiModels(env, request.keys);
+  if (!models.some(item => item.id === request.model)) {
+    throw new TeamFault(400, 'That AI model is not available for the selected account.');
+  }
 }
 
 export function readKeys(value: unknown): UserKeys {
@@ -221,7 +234,8 @@ export async function aiModels(env: Record<string, string | undefined> = process
     const cached = modelCache.get(cacheKey);
     if (cached && Date.now() - cached.at < 600_000) { out.push(...cached.models); continue; }
     try {
-      const response = await fetch(`${provider.baseUrl}/models`, { headers: provider.key ? { Authorization: `Bearer ${provider.key}` } : {}, signal: AbortSignal.timeout(6000) });
+      const response = await fetch(`${provider.baseUrl}/models`, { redirect: 'error', headers: provider.key ? { Authorization: `Bearer ${provider.key}` } : {}, signal: AbortSignal.timeout(6000) });
+      if (!response.ok) continue;
       const body = await response.json() as { data?: Array<{ id: string; name?: string; pricing?: { prompt?: string; completion?: string } }> };
       const models = writingModels(provider, body.data ?? []);
       if (modelCache.size >= 128) modelCache.delete(modelCache.keys().next().value!);
@@ -289,7 +303,7 @@ export async function streamAi(request: AiRequest, write: (text: string) => void
 }
 
 async function streamClaude(request: AiRequest, model: string, apiKey: string, write: (text: string) => void, signal?: AbortSignal): Promise<void> {
-  const client = new Anthropic({ apiKey, maxRetries: 0 });
+  const client = new Anthropic({ apiKey, maxRetries: 0, fetchOptions: { redirect: 'error' } });
   const { system, messages } = aiMessages(request);
   const stream = client.beta.messages.stream({
     model,
@@ -339,7 +353,7 @@ async function streamCompatible(request: AiRequest, provider: Provider, model: s
 
   async function streamBody(): Promise<void> {
   const response = await fetch(`${provider.baseUrl}/chat/completions`, {
-    method: 'POST',
+    method: 'POST', redirect: 'error',
     headers: { 'Content-Type': 'application/json', ...(provider.key ? { Authorization: `Bearer ${provider.key}` } : {}), 'X-Title': 'SWDR' },
     body: JSON.stringify({
       model, stream: true, ...(provider.id.endsWith('openai') ? { max_completion_tokens: request.maxTokens } : { max_tokens: request.maxTokens }), ...(lowEffort ? { reasoning_effort: 'low' } : {}),
@@ -411,7 +425,7 @@ export async function openRouterKey(body: Record<string, unknown>, env: Record<s
   if (!code || !verifier) throw new TeamFault(400, 'The OpenRouter sign-in could not be completed.');
   const base = env.SWDR_AI_OPENROUTER_BASE_URL?.trim() || 'https://openrouter.ai/api/v1';
   const response = await fetch(`${base}/auth/keys`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: 'S256' }), signal: AbortSignal.timeout(10_000)
   });
   const result = await response.json().catch(() => ({})) as { key?: string };

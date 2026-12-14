@@ -249,6 +249,24 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     await expect(writerPage.getByText(/Still on the ferry/)).toHaveCount(0);
     expect((await api<unknown[]>(writerPage, 'list')).body.data).toEqual([]);
     expect((await api(writerPage, 'open', { projectId })).status).toBe(404);
+    await expect.poll(() => writerPage.evaluate(() => new Promise<boolean>((resolve, reject) => {
+      const opening = indexedDB.open('swdr-workspace', 1);
+      opening.onerror = () => reject(opening.error);
+      opening.onsuccess = () => {
+        const db = opening.result;
+        const read = db.transaction('cache', 'readonly').objectStore('cache').get('team/current');
+        read.onerror = () => reject(read.error);
+        read.onsuccess = () => { db.close(); resolve(read.result === undefined); };
+      };
+    }))).toBe(true);
+    await expect(writerPage.locator('.team-workspaces-nav')).toHaveCount(0);
+    await writerContext.route('**/api/team', route => route.abort('internetdisconnected'));
+    await writerPage.reload();
+    await expect(writerPage.getByRole('tab', { name: 'Sign in' })).toBeVisible();
+    await expect(editor).toHaveCount(0);
+    await expect(writerPage.getByText(/Still on the ferry/)).toHaveCount(0);
+    await writerContext.unroute('**/api/team');
+    await writerPage.reload();
 
     // Sign out from the account menu ends the session on the server.
     await writerPage.getByRole('button', { name: writer.name }).click();
@@ -259,5 +277,40 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
   } finally {
     await ownerContext.close();
     await writerContext.close();
+  }
+});
+
+test('deleting a password account clears both tabs and old sessions while preserving local projects', async ({ browser }) => {
+  const profile = await context(browser);
+  try {
+    const first = await profile.newPage();
+    const second = await profile.newPage();
+    const account = { name: 'Jan Member', email: 'jan@deletion.test', password: 'a ferry home before sundown' };
+    const invitation = await createWorkspaceInvitation(server.database, account.email, 'workspace operator');
+    await loadDemo(first);
+    expect((await api(first, 'sign-up', { ...account, invite: invitation.token })).status).toBe(200);
+    await first.goto('/#team');
+    await second.goto('/#team');
+    await expect(second.getByRole('heading', { name: 'Team projects' })).toBeVisible();
+    await first.getByRole('button', { name: account.name }).click();
+    await first.getByRole('menuitem', { name: 'Delete team account' }).click();
+    const dialog = first.getByRole('dialog', { name: 'Delete team account' });
+    await dialog.getByLabel('Confirm email').fill(account.email);
+    await dialog.getByLabel('Current password').fill('not the password');
+    const confirm = dialog.getByRole('button', { name: 'Permanently delete account' });
+    await confirm.click();
+    await expect(dialog.getByText(/Enter your current password/)).toBeVisible();
+    expect((await api(first, 'session')).status).toBe(200);
+    await dialog.getByLabel('Current password').fill(account.password);
+    await confirm.click();
+    await expect(first.getByText(/Your team account was deleted/)).toBeVisible();
+    await expect(second.getByText('Signed out in another tab.')).toBeVisible();
+    await expect(second.getByRole('tab', { name: 'Sign in' })).toBeVisible();
+    expect((await api(second, 'session')).status).toBe(401);
+    expect((await api(second, 'sign-in', account)).status).toBe(401);
+    await first.goto('/');
+    await expect(first.getByRole('button', { name: 'Resume screenplay' })).toBeVisible();
+  } finally {
+    await profile.close();
   }
 });

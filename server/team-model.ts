@@ -181,27 +181,101 @@ export function canWrite(grant: TeamGrant): boolean {
   return grant.role === 'owner' || grant.role === 'editor';
 }
 
+// Scoped collaborators may read the script and outline but not the writer's
+// private annotation layer. Apply this to archived revisions and local recovery too.
+export function episodeDocument(document: DocumentModel): DocumentModel {
+  const projected = { ...document };
+  delete projected.comments;
+  projected.blocks = document.blocks.filter(block => block.kind !== 'note');
+  return projected;
+}
+
+/** A review link only needs the material actually rendered on its read-only page. */
+export function reviewDocument(document: DocumentModel): DocumentModel {
+  const { id, title, revisionId, kind, paper } = document;
+  return {
+    id, title, revisionId, kind, paper, beats: [],
+    blocks: kind === 'av' ? [] : document.blocks.filter(block => block.kind !== 'note')
+      .map(({ id, kind, text }) => ({ id, kind, text })),
+    avRows: kind === 'av' ? document.avRows.map(({ id, audio, video, durationSeconds }) =>
+      ({ id, audio, video, durationSeconds })) : []
+  };
+}
+
+function retainAnnotations(previous: DocumentModel, next: DocumentModel): DocumentModel {
+  const comments = previous.comments ?? [];
+  const notes = previous.blocks.filter(block => block.kind === 'note');
+  if (!comments.length && !notes.length) return next;
+  const blocks: Block[] = [];
+  const before = new Map<string, Block[]>();
+  const remaining = new Set(next.blocks.map(block => block.id));
+  let pending: Block[] = [];
+  for (const block of previous.blocks) {
+    if (block.kind === 'note') {
+      if (remaining.has(block.id)) throw new TeamFault(422, 'That line ID is reserved. Reopen the team draft.');
+      pending.push(block);
+    } else if (pending.length && remaining.has(block.id)) {
+      before.set(block.id, pending);
+      pending = [];
+    }
+  }
+  for (const block of next.blocks) blocks.push(...before.get(block.id) ?? [], block);
+  blocks.push(...pending);
+  // Keep annotations even if their target was deleted. Existing detached
+  // markers and quotes let the writer inspect and re-anchor the comment.
+  const retained = previous.comments?.map(comment => remaining.has(comment.blockId) || notes.some(note => note.id === comment.blockId)
+    ? comment : { ...comment, detached: true });
+  return { ...next, blocks, ...(retained ? { comments: retained } : {}) };
+}
+
+// A photograph can also be assigned as a storyboard frame. Private casting
+// and production references take priority, including canon and issued sheets.
+function privatePhotos(project: Project): Set<string> {
+  const protectedIds = new Set<string>();
+  const visit: unknown[] = [project.modules.story, project.modules.production];
+  while (visit.length) {
+    const value = visit.pop();
+    if (Array.isArray(value)) {
+      for (const item of value) visit.push(item);
+    } else if (hasObject(value)) {
+      if (typeof value.photoAssetId === 'string') protectedIds.add(value.photoAssetId);
+      if (Array.isArray(value.portraits)) {
+        for (const photo of value.portraits) {
+          if (hasObject(photo) && typeof photo.assetId === 'string') protectedIds.add(photo.assetId);
+        }
+      }
+      for (const child of Object.values(value)) {
+        if (child && typeof child === 'object') visit.push(child);
+      }
+    }
+  }
+  return protectedIds;
+}
+
 export function toVisibleProject(project: Project, grant: TeamGrant): Project {
   if (grant.episodeIds === null) return project;
-  const documents = project.documents.filter(document => canReadEpisode(grant, document.episodeId));
-  const snapshots = project.snapshots.filter(snapshot => canReadEpisode(grant, snapshot.document.episodeId));
+  const documents = project.documents.filter(document => canReadEpisode(grant, document.episodeId)).map(episodeDocument);
+  const snapshots = project.snapshots.filter(snapshot => canReadEpisode(grant, snapshot.document.episodeId))
+    .map(snapshot => ({ ...snapshot, document: episodeDocument(snapshot.document) }));
   const visibleAssets = new Set(
     [...documents, ...snapshots.map(snapshot => snapshot.document)]
       .flatMap(document => document.avRows.map(row => row.storyboardAssetId))
   );
+  const excluded = project.assets.length ? privatePhotos(project) : new Set<string>();
   return {
     id: project.id, title: project.title, kind: project.kind, synopsis: '',
     createdAt: project.createdAt, updatedAt: project.updatedAt, archivedAt: project.archivedAt,
     episodes: project.episodes.filter(episode => canReadEpisode(grant, episode.id)),
     documents, snapshots, modules: {},
-    assets: project.assets.filter(asset => visibleAssets.has(asset.id))
+    assets: project.assets.filter(asset => visibleAssets.has(asset.id) && !excluded.has(asset.id)
+      && /^image\/(?:png|jpeg|webp|gif|avif)$/.test(asset.mime))
   };
 }
 
 export function visibleDocument(project: Project, grant: TeamGrant, id: string): DocumentModel {
   const document = project.documents.find(item => item.id === id);
   if (!document || !canReadEpisode(grant, document.episodeId)) throw new TeamFault(404, 'Document unavailable.');
-  return document;
+  return grant.episodeIds === null ? document : episodeDocument(document);
 }
 
 export function currentBlock(document: DocumentModel, id: string): Block {
@@ -302,27 +376,52 @@ export function applyProjection(current: Project, input: Project, grant: TeamGra
     || input.snapshots.some(snapshot => !canReadEpisode(grant, snapshot.document.episodeId))) {
     throw new TeamFault(403, 'This update contains an episode outside your access.');
   }
-  const permittedAssets = new Set(toVisibleProject(current, grant).assets.map(asset => asset.id));
+  // Unchanged references to hidden portraits stay in the source manuscript.
+  // Never allow a new reference to data outside the authorised projection.
+  const visible = toVisibleProject(current, grant);
+  const permittedAssets = new Set(visible.assets.map(asset => asset.id));
+  const references = new Set([...visible.documents, ...visible.snapshots.map(item => item.document)]
+    .flatMap(document => document.avRows.map(row => [document.id, row.id, row.storyboardAssetId].join(':'))));
   if ([...input.documents, ...input.snapshots.map(snapshot => snapshot.document)].some(document =>
-    document.avRows.some(row => row.storyboardAssetId && !permittedAssets.has(row.storyboardAssetId)))) {
+    document.avRows.some(row => row.storyboardAssetId && !permittedAssets.has(row.storyboardAssetId)
+      && !references.has([document.id, row.id, row.storyboardAssetId].join(':'))))) {
     throw new TeamFault(403, 'This update contains an asset outside your episode access.');
   }
   const hiddenIds = new Set(current.documents.filter(document => !canReadEpisode(grant, document.episodeId)).map(document => document.id));
   if (input.documents.some(document => hiddenIds.has(document.id))) {
     throw new TeamFault(403, 'The document ID belongs to a restricted episode.');
   }
+  const revisions = new Map(current.snapshots.map(snapshot => [snapshot.id, snapshot]));
+  const snapshots = input.snapshots.map(snapshot => {
+    const original = revisions.get(snapshot.id);
+    if (!original) return snapshot;
+    if (!canReadEpisode(grant, original.document.episodeId)
+        || !equal({ ...original, document: episodeDocument(original.document) }, snapshot)) {
+      throw new TeamFault(422, 'Stored snapshots are immutable. Restore one as a new draft.');
+    }
+    return original;
+  });
+  // Never silently lose a new private note submitted by a scoped editor.
+  if ([...input.documents, ...input.snapshots.map(snapshot => snapshot.document)].some(document =>
+    document.comments?.length || document.blocks.some(block => block.kind === 'note'))) {
+    throw new TeamFault(422, 'Private annotations require whole-project access. Copy your notes into Feedback, then remove the private annotations to sync.');
+  }
   const replacements = new Map(input.documents.map(document => [document.id, document]));
   const originalIds = new Set(current.documents.map(document => document.id));
   const ordered = current.documents.flatMap(document => {
     if (!canReadEpisode(grant, document.episodeId)) return [document];
-    return replacements.has(document.id) ? [replacements.get(document.id)!] : [];
+    const replacement = replacements.get(document.id);
+    if (!replacement && (document.comments?.length || document.blocks.some(block => block.kind === 'note'))) {
+      throw new TeamFault(422, 'Only a whole-project writer can remove this script.');
+    }
+    return replacement ? [retainAnnotations(document, replacement)] : [];
   });
   return {
     ...current,
     documents: [...ordered, ...input.documents.filter(document => !originalIds.has(document.id))],
     snapshots: [
       ...current.snapshots.filter(snapshot => !canReadEpisode(grant, snapshot.document.episodeId)),
-      ...input.snapshots
+      ...snapshots
     ]
   };
 }

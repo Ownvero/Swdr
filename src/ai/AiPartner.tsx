@@ -107,6 +107,7 @@ function AiDialog({ project, document, onDocumentChange, onOpenSource, onStatus,
   initial: Mode; caret: EditorCaret; onClose: () => void;
 }) {
   const [mode, setMode] = useState<Mode>(initial);
+  const [canChooseSpecialist, setCanChooseSpecialist] = useState(false);
   const [specialist, setSpecialist] = useState<Specialist>();
   const [boundary, setBoundary] = useState<Boundary>('story');
   const [maxTokens, setMaxTokens] = useState(2048);
@@ -129,7 +130,7 @@ function AiDialog({ project, document, onDocumentChange, onOpenSource, onStatus,
   const review = useRef<HTMLElement>(null);
   const spec = MODES.find(item => item.id === mode)!;
   const selectedModel = models?.find(item => item.id === model);
-  const reader = SPECIALISTS.find(item => item.id === (specialist ?? defaultSpecialist(mode)))!;
+  const reader = SPECIALISTS.find(item => item.id === (canChooseSpecialist && specialist ? specialist : defaultSpecialist(mode)))!;
   const cents = budget?.perModel[model];
   const exceedsLimit = !!budget && (!budget.dailyCents || cents === undefined || budget.reservedCents + cents > budget.dailyCents);
   const constrained = !!(storyAsOf || storyScope?.asOfId || storyScope?.sceneId || storyScope?.episodeId || storyScope?.season);
@@ -139,10 +140,11 @@ function AiDialog({ project, document, onDocumentChange, onOpenSource, onStatus,
     let live = true;
     void fetch('/api/team', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ai-models', keys }) })
       .then(async response => {
-        const body = await response.json().catch(() => ({})) as { data?: { models: Model[]; defaultModel?: string; budget?: AiBudget }; error?: string };
+        const body = await response.json().catch(() => ({})) as { data?: { models: Model[]; defaultModel?: string; budget?: AiBudget; specialists?: boolean }; error?: string };
         if (!live) return;
         if (!response.ok) { setProblem({ status: response.status, message: body.error ?? 'The AI partner is unavailable.' }); setModels([]); return; }
         setProblem(undefined);
+        setCanChooseSpecialist(body.data?.specialists === true);
         setBudget(body.data?.budget);
         setModels(body.data?.models ?? []);
         const list = body.data?.models ?? [];
@@ -169,7 +171,7 @@ function AiDialog({ project, document, onDocumentChange, onOpenSource, onStatus,
     if (!selectedModel || abort.current || (requestMode === 'ask' && !ask)) return;
     setPending({
       model: selectedModel, mode: requestMode, prompt: ask,
-      specialist: reader.id, maxTokens, document,
+      specialist: canChooseSpecialist ? reader.id : defaultSpecialist(requestMode), maxTokens, document,
       material: reviewMaterial(project, document, { ...caret, extra: extraContext, storyAsOf, storyScope, boundary, approvedOnly: true }),
       history: question === undefined ? [] : [...history, { role: 'assistant' as const, content: output }].slice(-8)
     });
@@ -297,7 +299,7 @@ function AiDialog({ project, document, onDocumentChange, onOpenSource, onStatus,
           <Heading level={3}>Review AI request</Heading>
           <Text type="label">{pending.model.provider} · {pending.model.label}</Text>
           <Text type="supporting">{pending.model.id.startsWith('mine-') ? 'Your provider account' : 'Workspace AI account'}</Text>
-          <Text type="supporting">{reader.label} · {MODES.find(item => item.id === pending.mode)?.label} · up to {pending.maxTokens} output tokens</Text>
+          <Text type="supporting">{SPECIALISTS.find(item => item.id === pending.specialist)?.label} · {MODES.find(item => item.id === pending.mode)?.label} · up to {pending.maxTokens} output tokens</Text>
           {budget && <Text type="supporting">{cents === undefined ? 'No spending reservation is configured for this model.' :
             `Reserve ${cents}¢ from ${Math.max(0, budget.dailyCents - budget.reservedCents)}¢ remaining today. Provider charges may differ.`}</Text>}
           {exceedsLimit && <Text type="supporting">This request is outside the workspace AI budget.</Text>}
@@ -330,9 +332,11 @@ function AiDialog({ project, document, onDocumentChange, onOpenSource, onStatus,
           </HStack>
           <Text type="supporting" size="sm">{spec.hint}</Text>
           <Grid columns={{ minWidth: 190, max: 3, repeat: 'fit' }} gap={3}>
-            <Selector label="Specialist" value={reader.id} size="sm" isDisabled={busy}
+            {canChooseSpecialist ? <Selector label="Specialist" value={reader.id} size="sm" isDisabled={busy}
               options={SPECIALISTS.map(item => ({ label: item.label, value: item.id, description: item.focus }))}
               onChange={value => setSpecialist(value as Specialist)} />
+              : <VStack gap={1}><Text type="label">{reader.label}</Text>
+                <Text type="supporting" size="sm">Pro lets you choose a different specialist.</Text></VStack>}
             <Selector label="Source material" value={boundary} size="sm" isDisabled={busy}
               options={[
                 { value: 'story', label: 'Project in scope' },

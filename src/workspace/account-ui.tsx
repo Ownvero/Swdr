@@ -12,7 +12,7 @@ import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Crown, KeyRound, LogOut, MailOpen, Plug, ShieldCheck, Users, WifiOff } from 'lucide-react';
-import { ConnectorDialog, PlansDialog, PRO_PRICE } from './plans';
+import { ConnectorDialog, PlansDialog } from './plans';
 import { accountApi, readResetToken, roleDescriptions, roleLabels } from './account-api';
 import { errorMessage, TeamRequestError } from './team-client';
 import type { TeamAccount, TeamConfig, TeamInvitePreview, TeamSignedIn } from './team-contract';
@@ -285,14 +285,57 @@ function SetPasswordDialog({ account, isOpen, onClose, onSaved }: {
   </Dialog>;
 }
 
+type RemoveAccount = (email: string, password: string) => Promise<void>;
+
+function DeleteAccountDialog({ account, onClose, onDelete }: {
+  account: TeamAccount; onClose: () => void; onDelete: RemoveAccount;
+}) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const close = () => { if (!busy) onClose(); };
+  return <Dialog isOpen onOpenChange={open => { if (!open) close(); }} purpose="form">
+    <form onSubmit={event => {
+      event.preventDefault();
+      if (busy) return;
+      setBusy(true);
+      void onDelete(email, password).catch(cause => {
+        setError(errorMessage(cause));
+        setPassword('');
+        setBusy(false);
+      });
+    }}>
+      <Layout height="auto"
+        header={<DialogHeader title="Delete team account" onOpenChange={close} />}
+        content={<LayoutContent><VStack gap={3}>
+          <Text>This permanently removes your sign-in, project memberships, invitations and connector links.
+            Local projects stay on your device. Shared writing, feedback and revision history stay with the team.</Text>
+          <Text>First save copies you need and give each project another owner.
+            For payment records or access keys, contact your workspace operator.</Text>
+          <TextInput label="Confirm email" type="email" value={email} onChange={setEmail} autoComplete="username"
+            description={`Enter ${account.email} to confirm.`} isRequired />
+          <TextInput label="Current password" type="password" value={password} onChange={setPassword} autoComplete="current-password" isRequired />
+          {error && <Banner status="error" title={error} collapsible={false} />}
+        </VStack></LayoutContent>}
+        footer={<LayoutFooter><HStack gap={2} hAlign="end">
+          <Button label="Cancel" isDisabled={busy} onClick={close} />
+          <Button type="submit" variant="destructive" label="Permanently delete account" isLoading={busy}
+            isDisabled={email.trim().toLowerCase() !== account.email || !password} />
+        </HStack></LayoutFooter>} />
+    </form>
+  </Dialog>;
+}
+
 /** The signed-in person's menu: who they are, and sign out. */
-export function AccountMenu({ account, onSignOut, onAccountChange }: {
+export function AccountMenu({ account, onSignOut, onAccountChange, onDelete }: {
   account: TeamAccount;
   onSignOut: () => void;
   onAccountChange?: (account: TeamAccount) => void;
+  onDelete?: RemoveAccount;
 }) {
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const [panel, setPanel] = useState<'plans' | 'connector'>();
+  const [panel, setPanel] = useState<'plans' | 'connector' | 'delete'>();
   return <>
     <DropdownMenu
       button={{ label: displayName(account), variant: 'secondary', size: 'sm' }}
@@ -305,13 +348,15 @@ export function AccountMenu({ account, onSignOut, onAccountChange }: {
       </VStack>}
       items={[
         ...(!account.hasPassword && onAccountChange ? [{ label: 'Add a password', icon: <KeyRound size={16} aria-hidden />, onClick: () => setPasswordOpen(true) }] : []),
-        ...(account.billing && account.plan !== 'pro' ? [{ label: `Upgrade to Pro — ${PRO_PRICE} for life`, icon: <Crown size={16} aria-hidden />, onClick: () => setPanel('plans') }] : [{ label: 'Plans', icon: <Crown size={16} aria-hidden />, onClick: () => setPanel('plans') }]),
+        ...(account.billing && account.plan !== 'pro' ? [{ label: 'Compare plans', icon: <Crown size={16} aria-hidden />, onClick: () => setPanel('plans') }] : [{ label: 'Plans', icon: <Crown size={16} aria-hidden />, onClick: () => setPanel('plans') }]),
         { label: 'Claude & ChatGPT connector', icon: <Plug size={16} aria-hidden />, onClick: () => setPanel('connector') },
+        ...(account.method === 'password' && onDelete ? [{ label: 'Delete team account', onClick: () => setPanel('delete') }] : []),
         { label: 'Sign out', icon: <LogOut size={16} aria-hidden />, onClick: onSignOut }
       ]}
     />
     {panel === 'plans' && <PlansDialog account={account} onClose={() => setPanel(undefined)} />}
     {panel === 'connector' && <ConnectorDialog account={account} onClose={() => setPanel(undefined)} />}
+    {panel === 'delete' && onDelete && <DeleteAccountDialog account={account} onClose={() => setPanel(undefined)} onDelete={onDelete} />}
     {passwordOpen && onAccountChange && <SetPasswordDialog account={account} isOpen onClose={() => setPasswordOpen(false)}
       onSaved={next => { setPasswordOpen(false); onAccountChange(next); }} />}
   </>;

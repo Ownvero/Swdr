@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { Pool } from 'pg';
-import { aiMessages, aiProviders, chargeAi, readAiRequest, readKeys, userProviders } from './team-ai';
+import { aiMessages, aiProviders, authoriseAiRequest, chargeAi, readAiRequest, readKeys, userProviders } from './team-ai';
 import { ensureSchema } from './team-migrate';
 
 const policy = { SWDR_AI_DAILY_CENTS: '17', SWDR_AI_RESERVATIONS: '{"xai:studio":8}' };
@@ -50,4 +50,16 @@ test('daily reservations cannot be overspent by concurrent requests or changed b
   await assert.rejects(chargeAi(db, email, 40, request.model, { ...policy, SWDR_AI_DAILY_CENTS: '0' }), /daily limit/);
   const { rows } = await db.query('SELECT requests, reserved_cents FROM swdr_ai_usage WHERE email = $1', [email]);
   assert.deepEqual(rows, [{ requests: 2, reserved_cents: 16 }]);
+});
+
+test('hosted AI checks mode, specialist and the exact payer before reserving workspace spend', async () => {
+  const env = { XAI_API_KEY: 'fixture-only', SWDR_AI_XAI_MODELS: 'studio' };
+  const advanced = readAiRequest({ ...request, specialist: 'continuity' });
+  await authoriseAiRequest(readAiRequest(request), 'free', env);
+  await assert.rejects(authoriseAiRequest(advanced, 'free', env), /requires SWDR Pro/);
+  await authoriseAiRequest(advanced, 'pro', env);
+  await assert.rejects(authoriseAiRequest({ ...advanced, model: 'xai:other' }, 'pro', env), /not available/);
+  await assert.rejects(authoriseAiRequest({ ...advanced, model: 'mine-xai:studio' }, 'pro', env), /not available/);
+  await authoriseAiRequest(readAiRequest({ ...request, model: 'mine-anthropic:claude-sonnet-5-5',
+    keys: { anthropic: 'fixture-only' } }), 'free', {});
 });

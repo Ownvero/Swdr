@@ -81,6 +81,11 @@ CREATE TABLE IF NOT EXISTS swdr_team_reviews (
 -- Every statement is idempotent so the whole file can be re-applied to an existing database.
 
 ALTER TABLE swdr_team_sessions ADD COLUMN IF NOT EXISTS method text NOT NULL DEFAULT 'access-key';
+ALTER TABLE swdr_team_sessions ADD COLUMN IF NOT EXISTS key_version text;
+ALTER TABLE swdr_team_reviews ADD COLUMN IF NOT EXISTS issuer text;
+-- Earlier text history did not record whether the source was a private annotation.
+ALTER TABLE swdr_team_lines ADD COLUMN IF NOT EXISTS episode_visible boolean NOT NULL DEFAULT false;
+ALTER TABLE swdr_team_notes ADD COLUMN IF NOT EXISTS episode_visible boolean NOT NULL DEFAULT false;
 ALTER TABLE swdr_team_sessions ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS swdr_team_sessions_email ON swdr_team_sessions (email);
 CREATE INDEX IF NOT EXISTS swdr_team_sessions_expiry ON swdr_team_sessions (expires_at);

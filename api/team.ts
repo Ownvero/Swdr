@@ -7,7 +7,8 @@ import { aiAllowance, createCheckout, LIMITS, upgradeRequired } from '../server/
 import { purchaseLicence } from '../server/team-licence.js';
 import { connectorStatus, createConnectorLink, revokeConnectorLinks } from '../server/team-mcp.js';
 import { completeReset, recoverWithKey, requestReset } from '../server/team-reset.js';
-import { aiBudget, aiModels, chargeAi, openRouterKey, readAiRequest, readKeys, streamAi } from '../server/team-ai.js';
+import { HOSTED_LIMITS } from '../src/workspace/entitlements.js';
+import { aiBudget, aiModels, authoriseAiRequest, chargeAi, openRouterKey, readAiRequest, readKeys, streamAi } from '../server/team-ai.js';
 import { conflictDetails, readAccounts, requireAccount, runTeamAction } from '../server/team-service.js';
 
 /**
@@ -123,13 +124,14 @@ export default async function handler(req: TeamRequest, res: ServerResponse): Pr
     if (request.action === 'ai-models') {
       const account = await requireAccount(database, accounts, cookie);
       const listing = await aiModels(process.env, readKeys(request.keys));
-      res.end(JSON.stringify({ data: { ...listing, budget: await aiBudget(database, account.email, listing.models) } }));
+      res.end(JSON.stringify({ data: { ...listing, specialists: HOSTED_LIMITS[account.plan ?? 'free'].specialists, budget: await aiBudget(database, account.email, listing.models) } }));
       return;
     }
     if (request.action === 'ai') {
       // The AI partner streams plain text; everything up to the first byte can still fail as JSON.
       const account = await requireAccount(database, accounts, cookie);
       const ask = readAiRequest(request);
+      await authoriseAiRequest(ask, account.plan ?? 'free');
       // Requests on the user's own key cost the workspace nothing; a higher ceiling still stops misuse.
       await chargeAi(database, account.email, ask.model?.startsWith('mine-') ? 500 : aiAllowance(account.plan ?? 'free'), ask.model);
       const abort = new AbortController();

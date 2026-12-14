@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { ArrowLeft, Clock3, FileText, Home, Link, MessageCircle, Users } from 'lucide-react';
 import { sourceFor } from '../model';
@@ -113,8 +113,6 @@ function IssuedLinkPanel({ project, onIssue, onShare, onRevoke, canShare, disabl
 }
 
 export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWorkspaceProps) {
-  const draft = useTeamDraft();
-  const { state, resume, forget } = draft;
   const [account, setAccount] = useState<TeamAccount>();
   const [checkingPayment, setCheckingPayment] = useState(() =>
     new URLSearchParams(window.location.hash.split('?')[1]).get('upgraded') === '1');
@@ -131,9 +129,20 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
   const [documentId, setDocumentId] = useState('');
   const [source, setSource] = useState<SourceRef>();
   const [panel, setPanel] = useState<Panel>();
-  const [notes, setNotes] = useState<TeamNote[]>([]);
-  const [history, setHistory] = useState<LineChange[]>([]);
+  const [feedback, setNotes] = useState<{ scope: string; rows: TeamNote[] }>();
+  const [changes, setHistory] = useState<{ scope: string; rows: LineChange[] }>();
   const [blockId, setBlockId] = useState('');
+  const resetSession = useCallback(() => {
+    setAccount(undefined);
+    setProjects([]);
+    setNotes(undefined);
+    setHistory(undefined);
+    setSource(undefined);
+    setBlockId('');
+    setPanel(undefined);
+  }, []);
+  const draft = useTeamDraft(resetSession);
+  const { state, resume, forget } = draft;
 
   useEffect(() => {
     let cancelled = false;
@@ -254,18 +263,29 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
     setSigningOut(true);
     try {
       await draft.signOut(accountApi.signOut);
-      setAccount(undefined);
-      setProjects([]);
+      resetSession();
     } finally {
       setSigningOut(false);
     }
   });
 
+  const removeAccount = async (address: string, password: string) => {
+    if (signingOut) throw new Error('Please wait for sign-out to finish.');
+    setSigningOut(true);
+    try {
+      await draft.signOut(() => accountApi.deleteAccount(address, password), true);
+      resetSession();
+      setMessage('Your team account was deleted. Local projects are still on this device.');
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   const selectDocument = useCallback((next: string) => {
     setDocumentId(next);
     setSource(undefined);
     setBlockId('');
-    setHistory([]);
+    setHistory(undefined);
   }, []);
 
   const openProject = (projectId: string, initial?: TeamProject) => void handle(async () => {
@@ -303,17 +323,23 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
   }, [project]);
 
   const projectId = project?.id;
+  // Pending responses from another project, document or grant must never
+  // render in the next scope, even if its block IDs happen to match.
+  const accessScope = JSON.stringify([projectId, grant?.email, grant?.role, grant?.episodeIds]);
+  const notes = feedback?.scope === accessScope ? feedback.rows : [];
   const refreshNotes = useCallback(async () => {
-    if (projectId) setNotes(await teamRequest<TeamNote[]>('notes', { projectId }));
-  }, [projectId]);
+    if (projectId) setNotes({ scope: accessScope, rows: await teamRequest<TeamNote[]>('notes', { projectId }) });
+  }, [projectId, accessScope]);
 
   const currentDocumentId = document?.id;
+  const lineScope = JSON.stringify([accessScope, currentDocumentId, blockId]);
+  const history = changes?.scope === lineScope ? changes.rows : [];
   const refreshHistory = useCallback(async () => {
     if (!projectId || !currentDocumentId || !blockId) return;
-    setHistory(await teamRequest<LineChange[]>('history', {
+    setHistory({ scope: lineScope, rows: await teamRequest<LineChange[]>('history', {
       projectId, documentId: currentDocumentId, blockId
-    }));
-  }, [blockId, currentDocumentId, projectId]);
+    }) });
+  }, [blockId, currentDocumentId, projectId, lineScope]);
 
   useEffect(() => {
     if (panel === 'history' && blockId) void refreshHistory().catch(error => setMessage(errorMessage(error)));
@@ -341,7 +367,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
         <span role="status" className="team-save-status">{localLabels[draft.localStatus]} · {serverLabels[draft.serverStatus]}</span>
         <button onClick={() => { void draft.flush(); }} disabled={draft.serverStatus === 'syncing' || draft.serverStatus === 'conflict'}>Sync</button>
       </>}
-      {account && <span className="team-ax team-account"><AccountMenu account={account} onSignOut={signOut} onAccountChange={setAccount} /></span>}
+      {account && <span className="team-ax team-account"><AccountMenu account={account} onSignOut={signOut} onAccountChange={setAccount} onDelete={project ? undefined : removeAccount} /></span>}
     </header>
     <div className="team-body">
       {(message || draft.message) && <p role="status" className="team-message">{message || draft.message}</p>}
@@ -422,7 +448,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
         </section>}
         {panel === 'history' && document && <section className="team-panel" aria-label="Line history">
           <h3>Line history</h3>
-          <LinePicker document={document} value={blockId} onChange={value => { setHistory([]); setBlockId(value); }} />
+          <LinePicker document={document} value={blockId} onChange={value => { setHistory(undefined); setBlockId(value); }} />
           {blockId && history.length === 0 && <p>No saved changes to this line.</p>}
           <ul className="team-notes">
             {history.map(change => <li key={change.version}>
@@ -439,12 +465,12 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
             </li>)}
           </ul>
         </section>}
-        {panel === 'review' && current && editor && <IssuedLinkPanel project={project} canShare={administer} disabled={busy || !connected}
+        {panel === 'review' && current && editor && <IssuedLinkPanel key={accessScope} project={project} canShare={administer} disabled={busy || !connected}
           onIssue={label => draft.edit(value => issueDocument(value, current.id, label).project)}
           onShare={(snapshotId, hours) => handle(async () => (await teamRequest<{ key: string }>('create-review', { projectId, snapshotId, hours })).key)}
           onRevoke={async key => { await handle(async () => { await teamRequest('revoke-review', { projectId, key }); }); }}
         />}
-        {document && renderWorkspace({
+        {document && <Fragment key={accessScope}>{renderWorkspace({
           project, document, grant, readOnly: !canEditDocument,
           localStatus: draft.localStatus, serverStatus: draft.serverStatus, onPendingDraft: draft.onPendingDraft,
           selectedSource: source, openDocument: selectDocument, onOpenSource: openSource, setPace: draft.setPace,
@@ -461,7 +487,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
                 : item)
             }));
           }
-        })}
+        })}</Fragment>}
         {!document && <p>No documents are available in your episode scope.</p>}
       </section>}
     </div>
