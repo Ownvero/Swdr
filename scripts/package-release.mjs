@@ -12,13 +12,13 @@ const port = 17444;
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 const json = async path => JSON.parse(await readFile(join(root, path), 'utf8'));
 const { version } = await json('package.json');
-const name = 'swdr-' + version;
+const name = 'swdr-' + version + '-local-rc';
 const config = await json('vercel.json');
 const security = config.headers.find(rule => rule.source === '/(.*)').headers;
 const headers = Object.fromEntries(security.map(({ key, value }) => [key, value]));
 
 const site = new Map();
-const rootFiles = ['index.html', 'about.html', 'manifest.webmanifest', 'sw.js', 'swdr-192.png', 'swdr-512.png', 'THIRD_PARTY_NOTICES.md'];
+const rootFiles = ['bundled-packages.json', 'index.html', 'about.html', 'manifest.webmanifest', 'sw.js', 'swdr-192.png', 'swdr-512.png', 'THIRD_PARTY_NOTICES.md'];
 async function collect(folder = '') {
   const entries = await readdir(join(dist, folder), { withFileTypes: true });
   for (const entry of entries) {
@@ -58,9 +58,11 @@ for (const entry of ['index.html', 'about.html', 'sw.js']) {
 }
 
 const welcome = [
-  'SWDR ' + version,
+  'SWDR ' + version + ' | Local release candidate for internal testing',
   '',
   'Write locally in a current desktop browser. Do not open index.html directly.',
+  'Free and sample projects work locally. Existing Studio profiles retain',
+  'local access. This private build cannot sell or restore purchases.',
   'Keep this release candidate private for review.'
 ];
 const care = [
@@ -156,6 +158,31 @@ for (const [file, contents] of archives) {
   await writeFile(join(output, file), contents);
   sums.push(sha256(contents) + '  ' + file);
 }
-await writeFile(join(output, name + '-SHA256SUMS.txt'), sums.join('\n') + '\n');
+// Inventory each shipped byte, including launch scripts, manifests and notices.
+const bundled = JSON.parse(site.get('bundled-packages.json').toString());
+const modules = inventory.components.filter(component => component.properties.some(prop => bundled.includes(prop.value)));
+for (const path of bundled) if (!modules.some(component => component.properties.some(prop => prop.value === path))) {
+  throw new Error('Missing SBOM entry for ' + path);
+}
+const font = JSON.parse((await readFile(join(root, 'src/interchange/fonts/noto-mono.json'))).toString());
+const { inflateSync } = await import('node:zlib');
+const digest = sha256(inflateSync(Buffer.from(font.deflated, 'base64')));
+if (digest !== '6b692c4b6d15ccf59f1c1fe8d11cb8a92f51960f3e9f1f523781755a3af7e29f' ||
+    !site.has('LICENSES/noto-sans-mono@2.006/OFL.txt')) throw new Error('Verify the embedded font and its licence.');
+const embedded = { type: 'file', name: 'NotoSansMono-Regular.ttf', version: '2.006',
+  hashes: [{ alg: 'SHA-256', content: digest }], licenses: [{ license: { id: 'OFL-1.1' } }] };
+for (const [file, contents] of archives) {
+  const entries = Object.entries(unzipSync(contents)).map(([path, data]) => ({
+    type: 'file', name: path, hashes: [{ alg: 'SHA-256', content: sha256(data) }]
+  }));
+  const sbom = { bomFormat: 'CycloneDX', specVersion: '1.6', version: 1,
+    metadata: { component: { type: 'application', name: file, version, hashes: [{ alg: 'SHA-256', content: sha256(contents) }] } },
+    components: [...modules, embedded, ...entries] };
+  const report = JSON.stringify(sbom, null, 2) + '\n';
+  const dest = file.replace('.zip', '.cdx.json');
+  await writeFile(join(output, dest), report);
+  sums.push(sha256(report) + '  ' + dest);
+}
+await writeFile(join(output, 'SHA256SUMS'), sums.join('\n') + '\n');
 console.log('Verified ' + site.size + ' web files in both archives. Output directory: ' + output);
 console.log(sums.join('\n'));
