@@ -1,20 +1,27 @@
 /**
  * Run from the repository root with `node --import tsx scripts/verify-licence.ts`.
+ * For an installed Linux window use `xvfb-run -a -s '-screen 0 1600x1100x24' node --import tsx scripts/verify-licence.ts --installed`.
  * Build with a disposable signing key and exercise the real UI and team API against a
  * disposable local database. Directly seed an existing Pro purchase. No Stripe contact.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium, expect } from '@playwright/test';
-import { startTeamServer } from '../tests/support/team-server.js';
+import { chromium, expect, type Page } from '@playwright/test';
+import { startTeamServer, type TeamServer } from '../tests/support/team-server.js';
 import { element, makeProject, productionLinks } from '../tests/support/browser.js';
 
 assert(!process.env.SWDR_TEST_DATABASE_URL && !process.env.VERCEL_ENV, 'Use a disposable embedded database on loopback.');
-const dist = await mkdtemp(join(tmpdir(), 'swdr-licence-'));
+const installed = process.argv.includes('--installed');
+if (installed) {
+  assert.equal(process.platform, 'linux');
+  assert.match(process.env.XAUTHORITY ?? '', /\/xvfb-run\.[^/]+\/Xauthority$/, 'Use xvfb-run to isolate the desktop.');
+}
+const temp = await mkdtemp(join(tmpdir(), 'swdr-licence-'));
+const dist = join(temp, 'dist');
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
 process.env.VITE_SWDR_LICENCE_PUBLIC_KEY = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 process.env.NODE_ENV = 'production';
@@ -22,15 +29,85 @@ delete process.env.STRIPE_SECRET_KEY;
 delete process.env.STRIPE_WEBHOOK_SECRET;
 delete process.env.SWDR_TEAM_ACCOUNTS;
 
+async function verifyWindow(page: Page) {
+  if (installed) {
+    assert.equal(await page.evaluate(() => globalThis.matchMedia('(display-mode: standalone)').matches), true);
+  }
+}
+
+async function runBrowser(server: TeamServer, exercise: (page: Page) => Promise<void>) {
+  if (!installed) {
+    const browser = await chromium.launch();
+    try {
+      await exercise(await browser.newPage({ baseURL: server.origin, viewport: { width: 1440, height: 900 } }));
+    } finally {
+      await browser.close();
+    }
+    return;
+  }
+
+  // Keep browser integration files in the disposable profile. Only the local server needs the key.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name, value]) =>
+    value !== undefined && !name.startsWith('SWDR_'))) as Record<string, string>;
+  Object.assign(env, { HOME: temp, XDG_CONFIG_HOME: join(temp, 'config'), XDG_DATA_HOME: join(temp, 'data'),
+    XDG_CACHE_HOME: join(temp, 'cache') });
+  const context = await chromium.launchPersistentContext(join(temp, 'profile'), {
+    headless: false, baseURL: server.origin, viewport: null, env,
+    executablePath: process.env.SWDR_CHROMIUM ?? chromium.executablePath(),
+    args: ['--ozone-platform=x11', '--window-size=1440,960']
+  });
+  try {
+    const identity = { manifestId: server.origin + '/' };
+    const tab = context.pages()[0];
+    const client = await context.newCDPSession(tab);
+    const browser = (await client.send('Browser.getVersion')).product;
+    await tab.goto('/');
+    await tab.waitForFunction(() => Boolean(globalThis.navigator.serviceWorker.controller));
+    const manifest = await client.send('Page.getAppManifest');
+    assert.equal(manifest.url, server.origin + '/manifest.webmanifest');
+    assert.deepEqual(manifest.errors, []);
+    assert.deepEqual((await client.send('Page.getInstallabilityErrors')).installabilityErrors, []);
+    await client.send('PWA.install', identity);
+    try {
+      await client.send('PWA.getOsAppState', identity);
+      await client.send('PWA.changeAppUserSettings', { ...identity, displayMode: 'standalone' });
+      const [app, { targetId }] = await Promise.all([context.waitForEvent('page'), client.send('PWA.launch', identity)]);
+      await app.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
+      const window = await context.newCDPSession(app);
+      assert.equal(new URL(app.url()).origin, server.origin);
+      assert.equal((await window.send('Browser.getWindowForTarget')).windowId,
+        (await client.send('Browser.getWindowForTarget', { targetId })).windowId);
+      await verifyWindow(app);
+      await exercise(app);
+      await verifyWindow(app);
+      await app.close();
+    } finally {
+      await client.send('PWA.uninstall', identity);
+    }
+    await assert.rejects(client.send('PWA.getOsAppState', identity), /unknown web-app manifest id|not installed|no app|not found|does not exist/i);
+    const evidence = {
+      source: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      browser, platform: 'Linux Xvfb', fixture: 'Temporary local build, ephemeral P-256 pair, seeded embedded PostgreSQL grant',
+      checkout: 'not exercised', installed: true, standalone: true, freeRestoreDenied: true,
+      signedProRestored: true, productionDraftIssued: true, originUnreachable: true,
+      offlineProductionReload: true, tamperedProofDenied: true, downgraded: true,
+      editedAfterDowngrade: true, draftReloaded: true, uninstalled: true
+    };
+    await mkdir('.swdr', { recursive: true });
+    await writeFile('.swdr/installed-pro.json', JSON.stringify(evidence, null, 2) + '\n');
+    console.log('PASS standalone installed Pro and uninstall', browser);
+  } finally {
+    await context.close();
+  }
+}
+
 async function check() {
   execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', dist, '--logLevel', 'error'], { stdio: 'inherit' });
   process.env.SWDR_LICENCE_PRIVATE_KEY = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
   // Chromium treats loopback as trustworthy. Avoid a self-signed worker certificate.
   const server = await startTeamServer({ dist, signup: 'open' });
   try {
-    const browser = await chromium.launch();
-    try {
-      const page = await browser.newPage({ baseURL: server.origin, viewport: { width: 1440, height: 900 } });
+    await runBrowser(server, async page => {
       const errors: string[] = [];
       page.on('pageerror', cause => errors.push(cause.message));
       const action = (name: string) => page.getByRole('button', { name, exact: true });
@@ -86,6 +163,7 @@ async function check() {
       await action('Issue writing draft').click();
       await action('Issue script').click();
       await expect(action('Export schedule')).toBeVisible();
+      await verifyWindow(page);
       console.log('PASS signed licence restored and Production opened');
       assert.equal(await reachable(), true);
       server.setOffline(true);
@@ -93,6 +171,8 @@ async function check() {
       await page.reload();
       await expect(schedule).toBeVisible();
       await expect(action('Export schedule')).toBeVisible();
+      await verifyWindow(page);
+      assert.equal(await reachable(), false);
       await action('Home').click();
       await expect(pro).toBeVisible();
       console.log('PASS production remains available with the origin disconnected');
@@ -126,13 +206,11 @@ async function check() {
       await expect(element(page, 'scene').first()).toHaveText(line + ' AGAIN');
       assert.deepEqual(errors, []);
       console.log('PASS online downgrade removes proof and keeps the manuscript editable after reload');
-    } finally {
-      await browser.close();
-    }
+    });
   } finally {
     await server.stop();
   }
 }
 
 try { await check(); }
-finally { await rm(dist, { recursive: true, force: true }); }
+finally { await rm(temp, { recursive: true, force: true }); }
