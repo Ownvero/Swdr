@@ -11,7 +11,6 @@ import type { Project, WorkspaceViewProps } from '../model';
 import { exportArchive } from './archive';
 import { encryptBackup } from './encrypted-backup';
 import { exportAvDocx, exportDocx } from './office';
-import { exportPdf, pdfGlyphLoss } from './pdf-write';
 import { exportFdx, exportFountain } from './screenplay';
 import { exportAvCsv, exportAvXlsx, exportAvYaml } from './tabular';
 import './interchange.css';
@@ -39,7 +38,7 @@ interface ExportFile {
   label: string;
   extension: string;
   type: string;
-  content: () => string | Uint8Array;
+  content: () => string | Uint8Array | Promise<Uint8Array>;
   project?: boolean;
 }
 
@@ -103,7 +102,7 @@ function BackupDialog({ project, onClose, onStatus }: { project: Project; onClos
 export function ExportActions({ project, document, onStatus, includeProject = true }:
   Pick<WorkspaceViewProps, 'project' | 'document' | 'onStatus'> & { includeProject?: boolean }) {
   const [backup, setBackup] = useState(false);
-  const pdf: ExportFile = { label: 'PDF', extension: 'pdf', type: 'application/pdf', content: () => exportPdf(document) };
+  const pdf: ExportFile = { label: 'PDF', extension: 'pdf', type: 'application/pdf', content: async () => (await import('./pdf-write')).exportPdf(document) };
   const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   const formats: ExportFile[] = document.kind === 'av' ? [
     pdf,
@@ -120,13 +119,10 @@ export function ExportActions({ project, document, onStatus, includeProject = tr
   ];
   if (includeProject) formats.push({ label: 'Project archive', extension: 'swdr', type: 'application/zip', project: true, content: () => exportArchive(project) });
 
-  function save(format: ExportFile) {
+  async function save(format: ExportFile) {
     try {
-      if (format.extension === 'pdf' && pdfGlyphLoss(document)) {
-        onStatus('This draft contains characters outside the PDF Courier encoding. Use print or an editable export.');
-        return;
-      }
-      download(fileBase(format.project ? project.title : document.title) + '.' + format.extension, format.type, format.content());
+      const content = await format.content();
+      download(fileBase(format.project ? project.title : document.title) + '.' + format.extension, format.type, content);
       if (format.project) markBackup(project);
       onStatus(format.label + ' export downloaded.');
     } catch (error) {
@@ -137,7 +133,7 @@ export function ExportActions({ project, document, onStatus, includeProject = tr
   return <><details className="export-actions">
     <summary><Download size={15}/> Export</summary>
     <VStack className="export-menu">{formats.map(format => <button type="button" key={format.extension} onClick={event => {
-      save(format);
+      void save(format);
       event.currentTarget.closest('details')?.removeAttribute('open');
     }}>
       {format.label}<code>.{format.extension}</code>
