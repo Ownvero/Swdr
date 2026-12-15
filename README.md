@@ -8,9 +8,9 @@ It works offline in the browser, keeps your projects on your device by default, 
 
 ---
 
-## SWDR 1.0.0 · private local candidate
+## SWDR 1.0.0
 
-**Ready for internal testing.** Commercial release and public distribution remain closed. This branch continues the Studio candidate. The static packages have no account server, payment service or signing keys. See the [build report](FINAL_BUILD_REPORT.md), [installation guide](INSTALLATION_GUIDE.md), [founder checks](INTERNAL_TESTING_GUIDE.md) and [acceptance results](ACCEPTANCE_MATRIX.md).
+**Tested and approved for release by Ownvero.** The static packages have no account server, payment service or signing keys. See the [build report](FINAL_BUILD_REPORT.md), [installation guide](INSTALLATION_GUIDE.md), [founder checks](INTERNAL_TESTING_GUIDE.md) and [acceptance results](ACCEPTANCE_MATRIX.md).
 
 [Release report](RELEASE_STATUS.md) · [Visual comparisons](docs/release-evidence/studio/README.md) · [Keyboard guide](SHORTCUT_GUIDE.md) · [Capability register](FEATURE_REGISTER.md) · [Open issues](DEFECT_REGISTER.md)
 
