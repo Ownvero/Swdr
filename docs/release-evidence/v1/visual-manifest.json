@@ -1,0 +1,1721 @@
+{
+  "description": "New local captures of built-in SWDR examples. The historical Studio comparison ZIP was unavailable.",
+  "studio": {
+    "revision": "f999de01133de17a64e586ef2d178bcaf25572c0",
+    "signature": {
+      "index.html": "227cb384f49d5de613d33b4f479845230b2ee7741e345724c97c0f96a8df718a",
+      "sw.js": "f5c5f13b3052c2b060b5954d35761f6b626f5028cd031cb30412963eaa595f39"
+    },
+    "browser": "148.0.7778.96",
+    "captured": "2026-12-14T02:25:01.153Z",
+    "light": [
+      {
+        "id": "01",
+        "name": "Welcome",
+        "file": "screens/f999de01133d/light/01-welcome.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "483670ac96f5f0d7e8ea1db412a88444eb3650fb3cddadd625e526085e5f4c9b",
+        "bytes": 731787
+      },
+      {
+        "id": "02",
+        "name": "Import script",
+        "file": "screens/f999de01133d/light/02-import-script.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "8a71354114869ae32c1159b76c337c538b45b49d0c72c4d00e866d28eb00f1db",
+        "bytes": 50170
+      },
+      {
+        "id": "03",
+        "name": "Project library",
+        "file": "screens/f999de01133d/light/03-project-library.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "2b263aaab912e00648d3aa6ee74520dd1350ac5788d734f339e4c9370a66dc2b",
+        "bytes": 787213
+      },
+      {
+        "id": "04",
+        "name": "Project pulse",
+        "file": "screens/f999de01133d/light/04-project-pulse.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "ab8f42d2ed6b0b3f8d455ceac5ef016d247385fd709c408252499d63de76cdc0",
+        "bytes": 515306
+      },
+      {
+        "id": "05",
+        "name": "Pitch one-sheet",
+        "file": "screens/f999de01133d/light/05-pitch-one-sheet.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "1cd693efbbaacd0a56aaef61945985b3003d6a4835b59043a8f1f92faffe67b8",
+        "bytes": 406145
+      },
+      {
+        "id": "06",
+        "name": "Files and media",
+        "file": "screens/f999de01133d/light/06-files-and-media.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "cea35ceb0edb16b4633b4b14bdbdca29bd697d5b0d24f0c6adac8adaedfc5b4c",
+        "bytes": 62903
+      },
+      {
+        "id": "07",
+        "name": "Script search",
+        "file": "screens/f999de01133d/light/07-script-search.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "6ad548ac7e20969d5e1e47a91b2dd21b83fe28d1b46ed06fcd5f4a550071a0d9",
+        "bytes": 71377
+      },
+      {
+        "id": "08",
+        "name": "Manuscript",
+        "file": "screens/f999de01133d/light/08-manuscript.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "37c67e76276b3d114d75415eba3f66ad52df863916e9ed056c915f104a03f2a5",
+        "bytes": 102566
+      },
+      {
+        "id": "09",
+        "name": "Script report",
+        "file": "screens/f999de01133d/light/09-script-report.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "fbf57a06f7e8aa5262f44cc14cafbcbdb24b65744b82bd244925a5dfecf291e2",
+        "bytes": 96070
+      },
+      {
+        "id": "10",
+        "name": "Formatting checks",
+        "file": "screens/f999de01133d/light/10-formatting-checks.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a2c9c74648f95733799a5a3f484ffbf8855e99b30190cabbea1d568dbba19f48",
+        "bytes": 63048
+      },
+      {
+        "id": "11",
+        "name": "Series drawer",
+        "file": "screens/f999de01133d/light/11-series-drawer.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a4309a16b56b5cc15a29454fc15ad25647a0e804ac687ee7a01f34305f281227",
+        "bytes": 157084
+      },
+      {
+        "id": "12",
+        "name": "Keyboard shortcuts",
+        "file": "screens/f999de01133d/light/12-keyboard-shortcuts.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "2888c400c242ba3fa68f92446677284a7e0168355f442c18e573a0c5d11ee9de",
+        "bytes": 137181
+      },
+      {
+        "id": "13",
+        "name": "Episode outline",
+        "file": "screens/f999de01133d/light/13-episode-outline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "d81a438ce9f0147c13abc973748f22d9b22dfbcd065df9d26989584b2babeae2",
+        "bytes": 82964
+      },
+      {
+        "id": "14",
+        "name": "Scene cards",
+        "file": "screens/f999de01133d/light/14-scene-cards.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "7c54af1612b7776d236b156b144995e9f6be9bddc0404ab18f92eaa4888a628b",
+        "bytes": 76110
+      },
+      {
+        "id": "15",
+        "name": "Story overview",
+        "file": "screens/f999de01133d/light/15-story-overview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "380c62c464e1b45a1cd9edb635222bea528a3d40a8ee3e2a4ddfea06b05162b6",
+        "bytes": 192980
+      },
+      {
+        "id": "16",
+        "name": "Character gallery",
+        "file": "screens/f999de01133d/light/16-character-gallery.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "4d36672218763ffaee2cd0bfced98f3b5cd44c3c4c97b9eecec4d69e3673a3b7",
+        "bytes": 190002
+      },
+      {
+        "id": "17",
+        "name": "Character list",
+        "file": "screens/f999de01133d/light/17-character-list.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "ca425300edaf6c1e936ce3b1ee00b3211cf36e8a2da54f4eba8109a578f8303c",
+        "bytes": 147834
+      },
+      {
+        "id": "18",
+        "name": "Character dossier",
+        "file": "screens/f999de01133d/light/18-character-dossier.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a95c94f14dc719bfb02036e0cbc20dafc61c407251871f5aa76eb685473509ab",
+        "bytes": 192605
+      },
+      {
+        "id": "19",
+        "name": "Dialogue evidence",
+        "file": "screens/f999de01133d/light/19-dialogue-evidence.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "f45a8d4c41c021897fafad2f11929990693c25df211669e87b5eab0f83bd8c74",
+        "bytes": 170585
+      },
+      {
+        "id": "20",
+        "name": "Relationship web",
+        "file": "screens/f999de01133d/light/20-relationship-web.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "00c6d4afd6da523c0d9c03716de02571631e7ce6028319a801c3b7acb70e232e",
+        "bytes": 203215
+      },
+      {
+        "id": "21",
+        "name": "Relationship list",
+        "file": "screens/f999de01133d/light/21-relationship-list.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "b00bb9deb8696b17db1f7686f1d3d7fcb38a9e6a197b5d39c1c5e8f08a82e1f4",
+        "bytes": 202307
+      },
+      {
+        "id": "22",
+        "name": "Event timeline",
+        "file": "screens/f999de01133d/light/22-event-timeline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "8b131b1881605040fb83e03649738120f504db96ff443b3ecc05d681ec20ce29",
+        "bytes": 115894
+      },
+      {
+        "id": "23",
+        "name": "Story map",
+        "file": "screens/f999de01133d/light/23-story-map.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "6e8c92b142446ed3984e3a07df7f0ff856f50092de2dfb80cef9fc8d759919f3",
+        "bytes": 113290
+      },
+      {
+        "id": "24",
+        "name": "Continuity",
+        "file": "screens/f999de01133d/light/24-continuity.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "6bcfd78d704ac572eac23abea123c9ac154de0c522fddc6b116c91b4cc8b590a",
+        "bytes": 133765
+      },
+      {
+        "id": "25",
+        "name": "Shooting stripboard",
+        "file": "screens/f999de01133d/light/25-shooting-stripboard.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "850b82d21128f6991b4702ab79b361ad515c077badd5120ae3636f7e461cc94c",
+        "bytes": 184770
+      },
+      {
+        "id": "26",
+        "name": "Script change review",
+        "file": "screens/f999de01133d/light/26-script-change-review.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "e5e1a5834677f5a9fd8f1b209f567268b1f365040f64e7bdc0b810ce38010f30",
+        "bytes": 182100
+      },
+      {
+        "id": "27",
+        "name": "Breakdown sheet",
+        "file": "screens/f999de01133d/light/27-breakdown-sheet.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "944e612576caa113ac2d60b005d8fd8d2b5ff721fa736866a9e7b001e82c6dba",
+        "bytes": 155607
+      },
+      {
+        "id": "28",
+        "name": "Cast and crew",
+        "file": "screens/f999de01133d/light/28-cast-and-crew.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "b2f87bbd268fc2ff70297d3ee2a557ae88dadd5a9730278d99e23a90ddab35aa",
+        "bytes": 127608
+      },
+      {
+        "id": "29",
+        "name": "Locations",
+        "file": "screens/f999de01133d/light/29-locations.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "955a8d9ac488b06b481128bf736ab6102ab13d9e70c995ff39e7ac0fb9a62bbb",
+        "bytes": 124371
+      },
+      {
+        "id": "30",
+        "name": "Shots and storyboard",
+        "file": "screens/f999de01133d/light/30-shots-and-storyboard.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "27c9dca6e06ce2f6399a9cd75da56c0aada166b66bdc0f7897c2af49b78780c6",
+        "bytes": 105984
+      },
+      {
+        "id": "31",
+        "name": "Shooting sides",
+        "file": "screens/f999de01133d/light/31-shooting-sides.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "62ee7edc5f25b65ee4c64b9e64b419087935df5533ca7c3d7aa159eb807e6754",
+        "bytes": 114339
+      },
+      {
+        "id": "32",
+        "name": "Call sheets",
+        "file": "screens/f999de01133d/light/32-call-sheets.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "975bf4aedba5669946b996f1102523316832260b3c69004d5a7424ffc47bc791",
+        "bytes": 88629
+      },
+      {
+        "id": "33",
+        "name": "Call sheet preview",
+        "file": "screens/f999de01133d/light/33-call-sheet-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "82f57a751eb2ab065241563c27498b0f4484a04da12e9273137718142c0dfb08",
+        "bytes": 127283
+      },
+      {
+        "id": "34",
+        "name": "Budget",
+        "file": "screens/f999de01133d/light/34-budget.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "06c7169e909f38badad08877bd8b41881478b9bc2a924508357746159d57852e",
+        "bytes": 140226
+      },
+      {
+        "id": "35",
+        "name": "Documentary outline",
+        "file": "screens/f999de01133d/light/35-documentary-outline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "9d12efc71e5ad6c142f7ed5f3b0f2873322833b5b775957139b6690b2a8bd027",
+        "bytes": 178198
+      },
+      {
+        "id": "36",
+        "name": "Editorial sources",
+        "file": "screens/f999de01133d/light/36-editorial-sources.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "668a40a7f13b3bbe8917580df176869454d91b0aef716ab1d0f2bd2a557b1b87",
+        "bytes": 136666
+      },
+      {
+        "id": "37",
+        "name": "Timed cues",
+        "file": "screens/f999de01133d/light/37-timed-cues.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "2321979b2a0edf3ce444cedb8658ad6933c5e95a54fd634f6bf92768dd6258e9",
+        "bytes": 98602
+      },
+      {
+        "id": "38",
+        "name": "Creator board",
+        "file": "screens/f999de01133d/light/38-creator-board.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "7bf37c85b7d9fa67323223d979c126f049789ecde2232691517f038b62e5f25e",
+        "bytes": 124799
+      },
+      {
+        "id": "39",
+        "name": "Publishing calendar",
+        "file": "screens/f999de01133d/light/39-publishing-calendar.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "c96e03a2ee5bd3cc2c0d3d83f4c67fb13bfad19932590265f28a1df7caa5a3a2",
+        "bytes": 87307
+      },
+      {
+        "id": "40",
+        "name": "YouTube preview",
+        "file": "screens/f999de01133d/light/40-youtube-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "2f3d1c4992d0fb5b5998ff0b17394df4b8d458909638f0a674e40001283c824e",
+        "bytes": 169466
+      },
+      {
+        "id": "41",
+        "name": "Packaging",
+        "file": "screens/f999de01133d/light/41-packaging.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "43a17c871f068f1aa5b50cad7b44e3d819c2216f82cc91b7350e7a51e70e917b",
+        "bytes": 175391
+      },
+      {
+        "id": "42",
+        "name": "Publishing pack",
+        "file": "screens/f999de01133d/light/42-publishing-pack.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "c6cc86c6f953f84b83114fe4d2ba1284187066acdcea6ffab23b1cd62ad6a5b4",
+        "bytes": 168885
+      },
+      {
+        "id": "43",
+        "name": "Checks",
+        "file": "screens/f999de01133d/light/43-checks.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "ed8f24c4e1acdce5ab1b5b244f88f1c18efbe4764e696fd9615d06b31a578b0d",
+        "bytes": 137202
+      },
+      {
+        "id": "44",
+        "name": "Vertical preview",
+        "file": "screens/f999de01133d/light/44-vertical-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "b8263d64320081c437683ecce4f463741abe17b02bbb40b41bccc33d576f62ba",
+        "bytes": 208001
+      },
+      {
+        "id": "45",
+        "name": "Mobile overview",
+        "file": "screens/f999de01133d/light/45-mobile-overview.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "40859bff22bf9352516dae1e3c31f0aab70df73ea5f36a3c2450299481e788b0",
+        "bytes": 180024
+      },
+      {
+        "id": "46",
+        "name": "Mobile characters",
+        "file": "screens/f999de01133d/light/46-mobile-characters.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "3de0cb2b8f7570bb2a43b86261da8571aa72e7d2eb9b9356ba4030e8da8b163b",
+        "bytes": 78591
+      },
+      {
+        "id": "47",
+        "name": "Mobile creator board",
+        "file": "screens/f999de01133d/light/47-mobile-creator-board.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "93f6f5521fc8a4f6840f3f586a0ec86479a516788bb613236b196882b90e2803",
+        "bytes": 54264
+      }
+    ],
+    "dark": [
+      {
+        "id": "01",
+        "name": "Welcome",
+        "file": "screens/f999de01133d/dark/01-welcome.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "fee812086d478f457e1bc18ebdc95ab19f4f9e8b582c397610ded5d89466ab80",
+        "bytes": 726114
+      },
+      {
+        "id": "02",
+        "name": "Import script",
+        "file": "screens/f999de01133d/dark/02-import-script.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "95e5686f52286708cdd513fcea6a43c832823abdc0d63a640b30ff99523e4d33",
+        "bytes": 50164
+      },
+      {
+        "id": "03",
+        "name": "Project library",
+        "file": "screens/f999de01133d/dark/03-project-library.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "56772e2e53295629190de215e148a1a5a35507fcc34c753d3bb79294591244cf",
+        "bytes": 780138
+      },
+      {
+        "id": "04",
+        "name": "Project pulse",
+        "file": "screens/f999de01133d/dark/04-project-pulse.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "c171f751efc05620a7d33d44ea34d2ca7dffdf34cd8496d54ad45887f2346128",
+        "bytes": 512988
+      },
+      {
+        "id": "05",
+        "name": "Pitch one-sheet",
+        "file": "screens/f999de01133d/dark/05-pitch-one-sheet.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "139495fdd22bb0697690c75c9791f337edec808c951311ea9afaac3c5c29b9ae",
+        "bytes": 307011
+      },
+      {
+        "id": "06",
+        "name": "Files and media",
+        "file": "screens/f999de01133d/dark/06-files-and-media.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a4da9dbbcb507817e94495d6d667d9eaf635475abe5c09e7f82c41da6139653c",
+        "bytes": 63158
+      },
+      {
+        "id": "07",
+        "name": "Script search",
+        "file": "screens/f999de01133d/dark/07-script-search.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "c565399885636942dc6a85936844aa82bb0469394f17c1a033867777b621fb5e",
+        "bytes": 62268
+      },
+      {
+        "id": "08",
+        "name": "Manuscript",
+        "file": "screens/f999de01133d/dark/08-manuscript.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "173f38ea7320e17a4d1614df096dcde58297b1f99d6586c771d5f44d40e05c10",
+        "bytes": 102169
+      },
+      {
+        "id": "09",
+        "name": "Script report",
+        "file": "screens/f999de01133d/dark/09-script-report.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "d2b2b8006f0190c6f77ac43dd355e24628ea5dfbf1cbd48fa96193d58ee0b6ed",
+        "bytes": 92403
+      },
+      {
+        "id": "10",
+        "name": "Formatting checks",
+        "file": "screens/f999de01133d/dark/10-formatting-checks.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "3a955a05c7ede255a1c5c4206e9fc46497209fa736896b8196f10f3c66cd4bad",
+        "bytes": 57349
+      },
+      {
+        "id": "11",
+        "name": "Series drawer",
+        "file": "screens/f999de01133d/dark/11-series-drawer.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "9f2288b7ee93ce45eca6602afca5bae23ad77e8ccc506080dfc21b6cfe8d6607",
+        "bytes": 156239
+      },
+      {
+        "id": "12",
+        "name": "Keyboard shortcuts",
+        "file": "screens/f999de01133d/dark/12-keyboard-shortcuts.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "dad858eddfdef27f76f0599cb48743945a59f3d5bc3a135108e7d7c3abef4476",
+        "bytes": 134675
+      },
+      {
+        "id": "13",
+        "name": "Episode outline",
+        "file": "screens/f999de01133d/dark/13-episode-outline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "75fdb8005264bc1fb10dc56922041859fb09e0f470e9730f261db87eed9f6cd8",
+        "bytes": 83204
+      },
+      {
+        "id": "14",
+        "name": "Scene cards",
+        "file": "screens/f999de01133d/dark/14-scene-cards.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "f00b03089441c0d4b307a608d798127058b5b877c08a0df97614eebe2efeb5bd",
+        "bytes": 77175
+      },
+      {
+        "id": "15",
+        "name": "Story overview",
+        "file": "screens/f999de01133d/dark/15-story-overview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "ea13e29801ce55c8be839a69ec466f5c841ae2a667df2b1c016a2f524910fb79",
+        "bytes": 191708
+      },
+      {
+        "id": "16",
+        "name": "Character gallery",
+        "file": "screens/f999de01133d/dark/16-character-gallery.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "edc23fdc1f4a860bd0fca93cc5354a9512d12d8ce51b4c616c33082b2e8d6216",
+        "bytes": 188908
+      },
+      {
+        "id": "17",
+        "name": "Character list",
+        "file": "screens/f999de01133d/dark/17-character-list.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "4cb4e246f3da0f873854ceab82c45ad6755ff930ed62341e57a6cbb083dfd6fb",
+        "bytes": 147322
+      },
+      {
+        "id": "18",
+        "name": "Character dossier",
+        "file": "screens/f999de01133d/dark/18-character-dossier.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "af5c7e9e8c7590517333cfa50011ee2bf8d3f1512ef81d60167d8ef39833c708",
+        "bytes": 192202
+      },
+      {
+        "id": "19",
+        "name": "Dialogue evidence",
+        "file": "screens/f999de01133d/dark/19-dialogue-evidence.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "90e4971c7ba6cff456319c0cc4a0934d69efee13ea1a0b0c43dfedbaf9b4977a",
+        "bytes": 170764
+      },
+      {
+        "id": "20",
+        "name": "Relationship web",
+        "file": "screens/f999de01133d/dark/20-relationship-web.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "182461359186e71a33bf71a29fbd99289cd8e41a07f4c67bd7fc7a0f02e6889a",
+        "bytes": 203326
+      },
+      {
+        "id": "21",
+        "name": "Relationship list",
+        "file": "screens/f999de01133d/dark/21-relationship-list.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "f74c2aeaf78ce456bc8a39fce72ca5ab9f62d359769f9efddbe298b22771c9ce",
+        "bytes": 202783
+      },
+      {
+        "id": "22",
+        "name": "Event timeline",
+        "file": "screens/f999de01133d/dark/22-event-timeline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "aefe78a6e43f2328ab3f89e78544b7ef69c68a6ab52c966924bc08b16e6789fb",
+        "bytes": 115086
+      },
+      {
+        "id": "23",
+        "name": "Story map",
+        "file": "screens/f999de01133d/dark/23-story-map.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "8ad8f388bc6b1e0adb68e9929e09a7dfda855418bc19afc7b9993a5d334fb960",
+        "bytes": 113064
+      },
+      {
+        "id": "24",
+        "name": "Continuity",
+        "file": "screens/f999de01133d/dark/24-continuity.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "af0034b5f97253a84b56c381465a135ad3a24e6c7e3cdfa3992f508c0ba011c7",
+        "bytes": 133390
+      },
+      {
+        "id": "25",
+        "name": "Shooting stripboard",
+        "file": "screens/f999de01133d/dark/25-shooting-stripboard.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "f6e786a3aa24aafbe0add5904ce51fb0b06538d83597f6966da57375abcce271",
+        "bytes": 184121
+      },
+      {
+        "id": "26",
+        "name": "Script change review",
+        "file": "screens/f999de01133d/dark/26-script-change-review.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "e43325abaeb09464c4f92c579ceefe93267eb01292b5dc4e53ac98199bb9e4cd",
+        "bytes": 160302
+      },
+      {
+        "id": "27",
+        "name": "Breakdown sheet",
+        "file": "screens/f999de01133d/dark/27-breakdown-sheet.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "de85d763deb0f86f1418cd386cfc07bf72ef84b9f297b70836b98f4ee3b1380d",
+        "bytes": 155094
+      },
+      {
+        "id": "28",
+        "name": "Cast and crew",
+        "file": "screens/f999de01133d/dark/28-cast-and-crew.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "ef39fc91c0b373079139d2a5643b75a2732344270d2cf0982ff1333a94f3781d",
+        "bytes": 128839
+      },
+      {
+        "id": "29",
+        "name": "Locations",
+        "file": "screens/f999de01133d/dark/29-locations.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "9a017c3fff16f2ddc661a18d0eb0f41ea34b0add5f0a022b283d6c9076f6e52d",
+        "bytes": 124758
+      },
+      {
+        "id": "30",
+        "name": "Shots and storyboard",
+        "file": "screens/f999de01133d/dark/30-shots-and-storyboard.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "8cdf7caddfe010d9d49da7913da57df0fc1660e5e68b01449c0ed38fef828f5c",
+        "bytes": 106213
+      },
+      {
+        "id": "31",
+        "name": "Shooting sides",
+        "file": "screens/f999de01133d/dark/31-shooting-sides.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "02b4320e2c29ee34660b5c99cd9c207e98ed92acace33ec6d102c042821711a2",
+        "bytes": 115034
+      },
+      {
+        "id": "32",
+        "name": "Call sheets",
+        "file": "screens/f999de01133d/dark/32-call-sheets.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "d398e6c5da26063a9ccbd6bf573980311dab57845341abc40148b48fdda110ba",
+        "bytes": 88703
+      },
+      {
+        "id": "33",
+        "name": "Call sheet preview",
+        "file": "screens/f999de01133d/dark/33-call-sheet-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "7e8a994ec1f486312109ba62d35c1843b55164b416c64386404fb4b8f06c2416",
+        "bytes": 122395
+      },
+      {
+        "id": "34",
+        "name": "Budget",
+        "file": "screens/f999de01133d/dark/34-budget.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "2f3dff4cc05b8f30965ce0d8223e1dc16ca3b529736f1a23373eff3c90c032dc",
+        "bytes": 140496
+      },
+      {
+        "id": "35",
+        "name": "Documentary outline",
+        "file": "screens/f999de01133d/dark/35-documentary-outline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "8adc2abf46eef5fac4d563375229d976ecc3e32be0e6625afe932139672cbea0",
+        "bytes": 177419
+      },
+      {
+        "id": "36",
+        "name": "Editorial sources",
+        "file": "screens/f999de01133d/dark/36-editorial-sources.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "8556ab031d010bda2939c56ea59f294dbc8675817d6f50310389cefe0e6b1d5c",
+        "bytes": 134783
+      },
+      {
+        "id": "37",
+        "name": "Timed cues",
+        "file": "screens/f999de01133d/dark/37-timed-cues.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "b66941bfaa69a13a7402ab31bb6de9d4efb1a6f052da205a5029961753cf533d",
+        "bytes": 99101
+      },
+      {
+        "id": "38",
+        "name": "Creator board",
+        "file": "screens/f999de01133d/dark/38-creator-board.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "b46e5ffaa69bf8326cd475f6a3f655d46eda40f45d3f10c130102c78d22d5f67",
+        "bytes": 126881
+      },
+      {
+        "id": "39",
+        "name": "Publishing calendar",
+        "file": "screens/f999de01133d/dark/39-publishing-calendar.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "c59cc28a934fb90ee7e528733971af138d16c9eda251bc3a42758a83a45374eb",
+        "bytes": 87493
+      },
+      {
+        "id": "40",
+        "name": "YouTube preview",
+        "file": "screens/f999de01133d/dark/40-youtube-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a75588f48f5da75b50784be0389494995d61225b46d3ef018f48566e677a5e4b",
+        "bytes": 168849
+      },
+      {
+        "id": "41",
+        "name": "Packaging",
+        "file": "screens/f999de01133d/dark/41-packaging.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "bc911cb1a6ce461d3e3015f92f7b435a671316c00f5e868aa47cad097ca9e8bc",
+        "bytes": 175416
+      },
+      {
+        "id": "42",
+        "name": "Publishing pack",
+        "file": "screens/f999de01133d/dark/42-publishing-pack.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "2fc1a58507ba6aa8bdd15157c4c1f0ac6bdb7a8dcc90f4543956ed275d3568c2",
+        "bytes": 168512
+      },
+      {
+        "id": "43",
+        "name": "Checks",
+        "file": "screens/f999de01133d/dark/43-checks.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "fa363cc7b807be858852c2d7d43f38d12b4b8f2b21150abef08b7a884b91af67",
+        "bytes": 136948
+      },
+      {
+        "id": "44",
+        "name": "Vertical preview",
+        "file": "screens/f999de01133d/dark/44-vertical-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "c6fed4205d58991344b272f5c7cbb9097b6311a2af36e6da678a4a09439bec4e",
+        "bytes": 206987
+      },
+      {
+        "id": "45",
+        "name": "Mobile overview",
+        "file": "screens/f999de01133d/dark/45-mobile-overview.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "28fa1e94b680afc4e9079a8041cd0fde4f64dfa66283396ceba60a62b1bcf094",
+        "bytes": 162042
+      },
+      {
+        "id": "46",
+        "name": "Mobile characters",
+        "file": "screens/f999de01133d/dark/46-mobile-characters.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "7ba83cc81e4a20b381156492f763fd553bc39f68dec62c5254dce47abd10b83d",
+        "bytes": 78815
+      },
+      {
+        "id": "47",
+        "name": "Mobile creator board",
+        "file": "screens/f999de01133d/dark/47-mobile-creator-board.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "d09f2a342634a484b37f568e2aa4e686029d9ae877bd2dc669d03c6c11e5e46b",
+        "bytes": 55959
+      }
+    ]
+  },
+  "current": {
+    "revision": "6f6159d2da4d51c4a2b6e19ca1ce2a8b19f0f2bf",
+    "signature": {
+      "index.html": "2bde98db30b4561aaf058af59b0343783bf09ada1ea327e9fed0411300b43496",
+      "sw.js": "c5ee83d9dbf4009479256610eb067ae26936436befeefa0bbcbe16f2ec76453b"
+    },
+    "browser": "148.0.7778.96",
+    "captured": "2026-12-14T02:26:56.333Z",
+    "light": [
+      {
+        "id": "01",
+        "name": "Welcome",
+        "file": "screens/6f6159d2da4d/light/01-welcome.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "1eec1a8f86a0cf956934defd5295c3393e9ed89e62ba325c0e783384f4bf42ce",
+        "bytes": 732557
+      },
+      {
+        "id": "02",
+        "name": "Import script",
+        "file": "screens/6f6159d2da4d/light/02-import-script.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "ea552e6a5724d2ad262cc7d1936e33435c4c8e9dc3098123312aec5fb48cfc36",
+        "bytes": 55643
+      },
+      {
+        "id": "03",
+        "name": "Project library",
+        "file": "screens/6f6159d2da4d/light/03-project-library.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a114c81c936098a98bb4018b3c62ee71cdb80fe993e22d3e712006c2b19407bc",
+        "bytes": 788717
+      },
+      {
+        "id": "04",
+        "name": "Project pulse",
+        "file": "screens/6f6159d2da4d/light/04-project-pulse.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "71bcdc5fca577f96df96fd5b4d99fbb7e7072c2346af0a5fba14e1a9960659ba",
+        "bytes": 515945
+      },
+      {
+        "id": "05",
+        "name": "Pitch one-sheet",
+        "file": "screens/6f6159d2da4d/light/05-pitch-one-sheet.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "711179ad86a686e23f7dac48c793f553e217d2a2fd987f7be44164c109b63403",
+        "bytes": 406882
+      },
+      {
+        "id": "06",
+        "name": "Files and media",
+        "file": "screens/6f6159d2da4d/light/06-files-and-media.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "aad3b1247b5e35be5b707cb79badce590790b1d0c445468a15eb43214ab748fb",
+        "bytes": 63699
+      },
+      {
+        "id": "07",
+        "name": "Script search",
+        "file": "screens/6f6159d2da4d/light/07-script-search.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "92c4213ce42147581dffb4cade12ec5fdf5d1b22b2ef1c6aa00c17103c3711b4",
+        "bytes": 72202
+      },
+      {
+        "id": "08",
+        "name": "Manuscript",
+        "file": "screens/6f6159d2da4d/light/08-manuscript.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "37c67e76276b3d114d75415eba3f66ad52df863916e9ed056c915f104a03f2a5",
+        "bytes": 102566
+      },
+      {
+        "id": "09",
+        "name": "Script report",
+        "file": "screens/6f6159d2da4d/light/09-script-report.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "fbf57a06f7e8aa5262f44cc14cafbcbdb24b65744b82bd244925a5dfecf291e2",
+        "bytes": 96070
+      },
+      {
+        "id": "10",
+        "name": "Formatting checks",
+        "file": "screens/6f6159d2da4d/light/10-formatting-checks.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a2c9c74648f95733799a5a3f484ffbf8855e99b30190cabbea1d568dbba19f48",
+        "bytes": 63048
+      },
+      {
+        "id": "11",
+        "name": "Series drawer",
+        "file": "screens/6f6159d2da4d/light/11-series-drawer.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a4309a16b56b5cc15a29454fc15ad25647a0e804ac687ee7a01f34305f281227",
+        "bytes": 157084
+      },
+      {
+        "id": "12",
+        "name": "Keyboard shortcuts",
+        "file": "screens/6f6159d2da4d/light/12-keyboard-shortcuts.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "2888c400c242ba3fa68f92446677284a7e0168355f442c18e573a0c5d11ee9de",
+        "bytes": 137181
+      },
+      {
+        "id": "13",
+        "name": "Episode outline",
+        "file": "screens/6f6159d2da4d/light/13-episode-outline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "82131d98aafd5d60bbc0cc088061d03c147db8ffc2f67211d60717cefce33bf1",
+        "bytes": 83754
+      },
+      {
+        "id": "14",
+        "name": "Scene cards",
+        "file": "screens/6f6159d2da4d/light/14-scene-cards.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "3620c94cf5aa39a6d4a12d2337accb07581c17bd307d6fb9cd134b36dcf0fa76",
+        "bytes": 76950
+      },
+      {
+        "id": "15",
+        "name": "Story overview",
+        "file": "screens/6f6159d2da4d/light/15-story-overview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "524c8cff7b76fc22dab35b19871ef25f18051edd719fb9d65278613388938091",
+        "bytes": 193654
+      },
+      {
+        "id": "16",
+        "name": "Character gallery",
+        "file": "screens/6f6159d2da4d/light/16-character-gallery.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "028655e9b7d6e11883b8cb2e8266a084424d790bfc6fac087522ee5bb7f27476",
+        "bytes": 190793
+      },
+      {
+        "id": "17",
+        "name": "Character list",
+        "file": "screens/6f6159d2da4d/light/17-character-list.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a012895a6e9836e4361d46bae5ed04f9b88ba0ef1b34837efe75de188f3cfefa",
+        "bytes": 148561
+      },
+      {
+        "id": "18",
+        "name": "Character dossier",
+        "file": "screens/6f6159d2da4d/light/18-character-dossier.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "071b284be59022b57909d4703fff9c77a1f6b7904548ccc7128ed6541efbd901",
+        "bytes": 193403
+      },
+      {
+        "id": "19",
+        "name": "Dialogue evidence",
+        "file": "screens/6f6159d2da4d/light/19-dialogue-evidence.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "1ce4e3fb86b69798145c9adbe4de1a71e796669bf3963abe79e18773cd2d91e6",
+        "bytes": 171374
+      },
+      {
+        "id": "20",
+        "name": "Relationship web",
+        "file": "screens/6f6159d2da4d/light/20-relationship-web.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "26ddb3991aec3e0d8e075c06720783059409ca8bb5d7496a833030b17af642b0",
+        "bytes": 204010
+      },
+      {
+        "id": "21",
+        "name": "Relationship list",
+        "file": "screens/6f6159d2da4d/light/21-relationship-list.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "b106928eeea64edaa8f6e38cbff751ffcdb9c1ddf689ab3263bae3b5e1538bbf",
+        "bytes": 202801
+      },
+      {
+        "id": "22",
+        "name": "Event timeline",
+        "file": "screens/6f6159d2da4d/light/22-event-timeline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "d1f6c7b3a1c072f479f09d9c9796a0c5c2624f8e317c96877e6b7879d7be59a4",
+        "bytes": 116682
+      },
+      {
+        "id": "23",
+        "name": "Story map",
+        "file": "screens/6f6159d2da4d/light/23-story-map.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "7924081e4ca34eb09164e8188a14b36bff1ce98d5f620340e6097efbc14a767e",
+        "bytes": 114072
+      },
+      {
+        "id": "24",
+        "name": "Continuity",
+        "file": "screens/6f6159d2da4d/light/24-continuity.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "69e56fb1496d2e0d6a5bdbb23649be98283182cb5cbaa00226f91f8e2726b1e5",
+        "bytes": 134551
+      },
+      {
+        "id": "25",
+        "name": "Shooting stripboard",
+        "file": "screens/6f6159d2da4d/light/25-shooting-stripboard.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a83437803df535f4f43890bf46a45ae205a174e2a7004a2eff6f593d6a2bcff1",
+        "bytes": 185551
+      },
+      {
+        "id": "26",
+        "name": "Script change review",
+        "file": "screens/6f6159d2da4d/light/26-script-change-review.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "357870db708207b8a2a3c13d786599f0fb568262feb687d5548f18568f9a9e94",
+        "bytes": 182761
+      },
+      {
+        "id": "27",
+        "name": "Breakdown sheet",
+        "file": "screens/6f6159d2da4d/light/27-breakdown-sheet.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "71f7692c993f5f4845f7311aed47e4450db078b009b154ee235f6120a2d496f0",
+        "bytes": 156406
+      },
+      {
+        "id": "28",
+        "name": "Cast and crew",
+        "file": "screens/6f6159d2da4d/light/28-cast-and-crew.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "1869379943a58bb1332c9a5b97c5ad0e5e49a66b3f04c74c47cf518a9d9f54cb",
+        "bytes": 128425
+      },
+      {
+        "id": "29",
+        "name": "Locations",
+        "file": "screens/6f6159d2da4d/light/29-locations.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "f5260827b79d1f6f4409e7cc86d50be39965ec969275dadaf444c9bf9861821a",
+        "bytes": 125190
+      },
+      {
+        "id": "30",
+        "name": "Shots and storyboard",
+        "file": "screens/6f6159d2da4d/light/30-shots-and-storyboard.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "7fd7c30f7e14f0d06d612806685f8d20e5d145d24afd272b6e53aee8c08d7b9f",
+        "bytes": 106814
+      },
+      {
+        "id": "31",
+        "name": "Shooting sides",
+        "file": "screens/6f6159d2da4d/light/31-shooting-sides.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "6c07f02112afb488e4ca8365327508b38ed40150e40e682136eb02d1930b7604",
+        "bytes": 115122
+      },
+      {
+        "id": "32",
+        "name": "Call sheets",
+        "file": "screens/6f6159d2da4d/light/32-call-sheets.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "6e36854c66e61c0c2e917d4b9060f08eec564629a92bc4e8e865d9ad5a8fce2e",
+        "bytes": 89338
+      },
+      {
+        "id": "33",
+        "name": "Call sheet preview",
+        "file": "screens/6f6159d2da4d/light/33-call-sheet-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "6a8809caaf293c09ebf79fce19e7e4a13ed99f540b91a0fb88e0cb6f541df79a",
+        "bytes": 128026
+      },
+      {
+        "id": "34",
+        "name": "Budget",
+        "file": "screens/6f6159d2da4d/light/34-budget.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "18c79b5c14736bd7d2fd0567ec969b22f1785e28a912c07da165f223ee2c153c",
+        "bytes": 141037
+      },
+      {
+        "id": "35",
+        "name": "Documentary outline",
+        "file": "screens/6f6159d2da4d/light/35-documentary-outline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "99189618fb2a3ab91d54f9ad68dac9cda1207ff987d22b736de0938b995cf6b2",
+        "bytes": 178894
+      },
+      {
+        "id": "36",
+        "name": "Editorial sources",
+        "file": "screens/6f6159d2da4d/light/36-editorial-sources.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "81f157e06fe297a4e701c3b16645031682a3a40ecea0a4c6b7680a54acffd2fc",
+        "bytes": 137344
+      },
+      {
+        "id": "37",
+        "name": "Timed cues",
+        "file": "screens/6f6159d2da4d/light/37-timed-cues.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "2321979b2a0edf3ce444cedb8658ad6933c5e95a54fd634f6bf92768dd6258e9",
+        "bytes": 98602
+      },
+      {
+        "id": "38",
+        "name": "Creator board",
+        "file": "screens/6f6159d2da4d/light/38-creator-board.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "f719c6eec192de1c0ff4ec2f0ef6e8a4fb40361c82d277d09ea538c840b19102",
+        "bytes": 125852
+      },
+      {
+        "id": "39",
+        "name": "Publishing calendar",
+        "file": "screens/6f6159d2da4d/light/39-publishing-calendar.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "ec46979e4f3ee53273d1be6dbd0101fd0c52b7f604e764f4d919847012d80255",
+        "bytes": 88226
+      },
+      {
+        "id": "40",
+        "name": "YouTube preview",
+        "file": "screens/6f6159d2da4d/light/40-youtube-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "3f988891d39ff1b2a7c66c098f38dc67c8a283f7a3aea574d29e647d40422490",
+        "bytes": 170372
+      },
+      {
+        "id": "41",
+        "name": "Packaging",
+        "file": "screens/6f6159d2da4d/light/41-packaging.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "e95fee0145b2727f9010d1b6ff42130aad0daeb6f299c623498856ede5a9244b",
+        "bytes": 176316
+      },
+      {
+        "id": "42",
+        "name": "Publishing pack",
+        "file": "screens/6f6159d2da4d/light/42-publishing-pack.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "f515499f138dc34ff972d36b29ae31490679631cc34af83fb317cbbaca5d3600",
+        "bytes": 169814
+      },
+      {
+        "id": "43",
+        "name": "Checks",
+        "file": "screens/6f6159d2da4d/light/43-checks.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "3fa1b46e38222457c5e30ea9d16a36bc835c3581efec9affb46f0bb214be2b7c",
+        "bytes": 138190
+      },
+      {
+        "id": "44",
+        "name": "Vertical preview",
+        "file": "screens/6f6159d2da4d/light/44-vertical-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "4a0234f4ee311630ddb663e527bfe55fee43d3e9aff530d1e38c0246a8d05585",
+        "bytes": 208957
+      },
+      {
+        "id": "45",
+        "name": "Mobile overview",
+        "file": "screens/6f6159d2da4d/light/45-mobile-overview.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "40859bff22bf9352516dae1e3c31f0aab70df73ea5f36a3c2450299481e788b0",
+        "bytes": 180024
+      },
+      {
+        "id": "46",
+        "name": "Mobile characters",
+        "file": "screens/6f6159d2da4d/light/46-mobile-characters.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "3de0cb2b8f7570bb2a43b86261da8571aa72e7d2eb9b9356ba4030e8da8b163b",
+        "bytes": 78591
+      },
+      {
+        "id": "47",
+        "name": "Mobile creator board",
+        "file": "screens/6f6159d2da4d/light/47-mobile-creator-board.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "93f6f5521fc8a4f6840f3f586a0ec86479a516788bb613236b196882b90e2803",
+        "bytes": 54264
+      }
+    ],
+    "dark": [
+      {
+        "id": "01",
+        "name": "Welcome",
+        "file": "screens/6f6159d2da4d/dark/01-welcome.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "c092cd3e0a5aac13c5afeba1bc86e91451da49aa58c943da7fc115d8027a838e",
+        "bytes": 726987
+      },
+      {
+        "id": "02",
+        "name": "Import script",
+        "file": "screens/6f6159d2da4d/dark/02-import-script.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "bce5352807d121b1abaa27fcf62c81b761e82f1baf5a339aa523acc7578e25b0",
+        "bytes": 55452
+      },
+      {
+        "id": "03",
+        "name": "Project library",
+        "file": "screens/6f6159d2da4d/dark/03-project-library.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a3f7a988ade9a06be81d785f7b85d3d11d6a83d26152acca2beb925ccbd90b3e",
+        "bytes": 781562
+      },
+      {
+        "id": "04",
+        "name": "Project pulse",
+        "file": "screens/6f6159d2da4d/dark/04-project-pulse.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "519ce2f6eb14acbf96ab48e76cffd7ec2051c00a8017fba540a091aef0ee6032",
+        "bytes": 513833
+      },
+      {
+        "id": "05",
+        "name": "Pitch one-sheet",
+        "file": "screens/6f6159d2da4d/dark/05-pitch-one-sheet.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "fbabdb45b4ba0795d4264b6f8f6644ecca968a014366619971ec3213d370dc29",
+        "bytes": 307613
+      },
+      {
+        "id": "06",
+        "name": "Files and media",
+        "file": "screens/6f6159d2da4d/dark/06-files-and-media.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "9432c0b571872b942facbdd8670a634292320d3744812b7f1b6780524a83b86b",
+        "bytes": 64003
+      },
+      {
+        "id": "07",
+        "name": "Script search",
+        "file": "screens/6f6159d2da4d/dark/07-script-search.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "4cfa7d8c65e15d237a99df965cf6971990d842e4051037b5e4e7c1a16add4370",
+        "bytes": 62890
+      },
+      {
+        "id": "08",
+        "name": "Manuscript",
+        "file": "screens/6f6159d2da4d/dark/08-manuscript.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "173f38ea7320e17a4d1614df096dcde58297b1f99d6586c771d5f44d40e05c10",
+        "bytes": 102169
+      },
+      {
+        "id": "09",
+        "name": "Script report",
+        "file": "screens/6f6159d2da4d/dark/09-script-report.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "d2b2b8006f0190c6f77ac43dd355e24628ea5dfbf1cbd48fa96193d58ee0b6ed",
+        "bytes": 92403
+      },
+      {
+        "id": "10",
+        "name": "Formatting checks",
+        "file": "screens/6f6159d2da4d/dark/10-formatting-checks.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "3a955a05c7ede255a1c5c4206e9fc46497209fa736896b8196f10f3c66cd4bad",
+        "bytes": 57349
+      },
+      {
+        "id": "11",
+        "name": "Series drawer",
+        "file": "screens/6f6159d2da4d/dark/11-series-drawer.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "9f2288b7ee93ce45eca6602afca5bae23ad77e8ccc506080dfc21b6cfe8d6607",
+        "bytes": 156239
+      },
+      {
+        "id": "12",
+        "name": "Keyboard shortcuts",
+        "file": "screens/6f6159d2da4d/dark/12-keyboard-shortcuts.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "dad858eddfdef27f76f0599cb48743945a59f3d5bc3a135108e7d7c3abef4476",
+        "bytes": 134675
+      },
+      {
+        "id": "13",
+        "name": "Episode outline",
+        "file": "screens/6f6159d2da4d/dark/13-episode-outline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "e059550c42e6371cbfe5b40f8f518547fa63c0f53a4bc3becba863e0781b0acb",
+        "bytes": 83979
+      },
+      {
+        "id": "14",
+        "name": "Scene cards",
+        "file": "screens/6f6159d2da4d/dark/14-scene-cards.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "92872b969bb14abe6519edb3ffc0f4fb883ea400b876893e88c1d379860f9524",
+        "bytes": 77976
+      },
+      {
+        "id": "15",
+        "name": "Story overview",
+        "file": "screens/6f6159d2da4d/dark/15-story-overview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "1ce274b8375fc02f344af102b628fdceab50ce2367b55ac9b2f6ff5b7688c48c",
+        "bytes": 192362
+      },
+      {
+        "id": "16",
+        "name": "Character gallery",
+        "file": "screens/6f6159d2da4d/dark/16-character-gallery.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "e5f434332a57a5a0def02f50bbde3897553c43f4a35eb9c1df59ec6452e27e06",
+        "bytes": 189669
+      },
+      {
+        "id": "17",
+        "name": "Character list",
+        "file": "screens/6f6159d2da4d/dark/17-character-list.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "0692ee2fc640c793c9bce70ea9b1b737057a8099a8f2bfd1b4000ac93656e9b2",
+        "bytes": 148031
+      },
+      {
+        "id": "18",
+        "name": "Character dossier",
+        "file": "screens/6f6159d2da4d/dark/18-character-dossier.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "f859f1942417bd59c82ec50a7c546b88e1b76be171d5c337631173e870c96fe8",
+        "bytes": 192921
+      },
+      {
+        "id": "19",
+        "name": "Dialogue evidence",
+        "file": "screens/6f6159d2da4d/dark/19-dialogue-evidence.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "4e29da75ea2689a1a732352368e46506b682c26a527b337c5bea332ab41028eb",
+        "bytes": 171479
+      },
+      {
+        "id": "20",
+        "name": "Relationship web",
+        "file": "screens/6f6159d2da4d/dark/20-relationship-web.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "0fe4cf274486a7cfd4e7ee5daae92baefe428b5c832cf6d8823502e10c623c30",
+        "bytes": 204098
+      },
+      {
+        "id": "21",
+        "name": "Relationship list",
+        "file": "screens/6f6159d2da4d/dark/21-relationship-list.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "0e6c8ef7632981f366e9cfb0b054a308d456dbbc55e87981e772bd83ca4ca17d",
+        "bytes": 203586
+      },
+      {
+        "id": "22",
+        "name": "Event timeline",
+        "file": "screens/6f6159d2da4d/dark/22-event-timeline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "afacd3fd394b6785433376fed4ee1113813581d88e6becf7282a261ddd1d873c",
+        "bytes": 115879
+      },
+      {
+        "id": "23",
+        "name": "Story map",
+        "file": "screens/6f6159d2da4d/dark/23-story-map.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "0739831dc36c0e3494429a7016f95b3fcb55d95aa50fdd4293de7cb920259fc3",
+        "bytes": 113798
+      },
+      {
+        "id": "24",
+        "name": "Continuity",
+        "file": "screens/6f6159d2da4d/dark/24-continuity.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "668a953bda57070a05e110049131097b13eb472a1a6b4559c106485671362ea5",
+        "bytes": 134162
+      },
+      {
+        "id": "25",
+        "name": "Shooting stripboard",
+        "file": "screens/6f6159d2da4d/dark/25-shooting-stripboard.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "b68e3a33a9adb02b8977c751e30ab350c5b8a9453f96f8777e2c1bc01b968d99",
+        "bytes": 184871
+      },
+      {
+        "id": "26",
+        "name": "Script change review",
+        "file": "screens/6f6159d2da4d/dark/26-script-change-review.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "24a41cd7745f9ebe66f6683b3ed3d38672d15e7018fde5dc1b14888695675990",
+        "bytes": 160934
+      },
+      {
+        "id": "27",
+        "name": "Breakdown sheet",
+        "file": "screens/6f6159d2da4d/dark/27-breakdown-sheet.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "92e2e78569a583522946f3ab694355e06713eb5eff57a30c93a14671d14f72fd",
+        "bytes": 155898
+      },
+      {
+        "id": "28",
+        "name": "Cast and crew",
+        "file": "screens/6f6159d2da4d/dark/28-cast-and-crew.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "bed5e26075fb6bdbbc60b240eca9e37467d280d7e988ffa7eef2e583f6294b1b",
+        "bytes": 129608
+      },
+      {
+        "id": "29",
+        "name": "Locations",
+        "file": "screens/6f6159d2da4d/dark/29-locations.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "40325e1be1bfb13d72fcccf7c45128e425e64f7481b6c3b37e5634f9981a694f",
+        "bytes": 125569
+      },
+      {
+        "id": "30",
+        "name": "Shots and storyboard",
+        "file": "screens/6f6159d2da4d/dark/30-shots-and-storyboard.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "0caeab70406ee19f15a548c5b45aa4771e8a345ec14e7266b66a88e106584da1",
+        "bytes": 106999
+      },
+      {
+        "id": "31",
+        "name": "Shooting sides",
+        "file": "screens/6f6159d2da4d/dark/31-shooting-sides.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "498712380e4c3fae663a0b2e53151f17f6c65a2a10bcb8077e5d4060adb0efc2",
+        "bytes": 115849
+      },
+      {
+        "id": "32",
+        "name": "Call sheets",
+        "file": "screens/6f6159d2da4d/dark/32-call-sheets.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a41b06302b1e9904174074954f14c63082ed6daaa7de61b09e1c3c54320b8b75",
+        "bytes": 89436
+      },
+      {
+        "id": "33",
+        "name": "Call sheet preview",
+        "file": "screens/6f6159d2da4d/dark/33-call-sheet-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "ec4f64bbe6ef1eedcd05420abe3d4adda619b53663742ead0bacb32bd03ea170",
+        "bytes": 123015
+      },
+      {
+        "id": "34",
+        "name": "Budget",
+        "file": "screens/6f6159d2da4d/dark/34-budget.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "5f13c2bc2fc1880fe3915305d7377aeda8b950081587065f83f2b4400acf7c8d",
+        "bytes": 141246
+      },
+      {
+        "id": "35",
+        "name": "Documentary outline",
+        "file": "screens/6f6159d2da4d/dark/35-documentary-outline.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "1cde9193175e4fa674fee1b712643dd28b4850f935d9b37a701b04f8baf5dc79",
+        "bytes": 178108
+      },
+      {
+        "id": "36",
+        "name": "Editorial sources",
+        "file": "screens/6f6159d2da4d/dark/36-editorial-sources.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "99681cfbcd0df24fb759e96b1e5acabf593cea7a9c518d0f042cd7083f8f2413",
+        "bytes": 135450
+      },
+      {
+        "id": "37",
+        "name": "Timed cues",
+        "file": "screens/6f6159d2da4d/dark/37-timed-cues.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "b66941bfaa69a13a7402ab31bb6de9d4efb1a6f052da205a5029961753cf533d",
+        "bytes": 99101
+      },
+      {
+        "id": "38",
+        "name": "Creator board",
+        "file": "screens/6f6159d2da4d/dark/38-creator-board.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "35d730f3bc11b875d985600501b334901ce31cba1e7ce64c28bd2206ba53e086",
+        "bytes": 127925
+      },
+      {
+        "id": "39",
+        "name": "Publishing calendar",
+        "file": "screens/6f6159d2da4d/dark/39-publishing-calendar.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "18f2798ae2c52c9b8c493cf304774e9bf2f3e86635a890f182eadda32463b522",
+        "bytes": 88414
+      },
+      {
+        "id": "40",
+        "name": "YouTube preview",
+        "file": "screens/6f6159d2da4d/dark/40-youtube-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "ec0aaa753b3202a93985eef0550b7c8e4f945398733300f8b92f0d488cd29720",
+        "bytes": 169712
+      },
+      {
+        "id": "41",
+        "name": "Packaging",
+        "file": "screens/6f6159d2da4d/dark/41-packaging.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "3f02fa8977e2643278c350d54681e829ee594a601f1e738c93b18afc7eab1a4f",
+        "bytes": 176281
+      },
+      {
+        "id": "42",
+        "name": "Publishing pack",
+        "file": "screens/6f6159d2da4d/dark/42-publishing-pack.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "bfcbed503aed580af52fdb2ed4acfc0d7553e5925db339e8289990f632c2b1a1",
+        "bytes": 169406
+      },
+      {
+        "id": "43",
+        "name": "Checks",
+        "file": "screens/6f6159d2da4d/dark/43-checks.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "74264d6c6ba76fd9ef1253d25abf096ea3ab5d5a9a47e5bbb46cd509745d056d",
+        "bytes": 137891
+      },
+      {
+        "id": "44",
+        "name": "Vertical preview",
+        "file": "screens/6f6159d2da4d/dark/44-vertical-preview.png",
+        "width": 1440,
+        "height": 900,
+        "sha256": "8a622874aa86b3477446686f2849341588cd23dc2cca67885eb31c5ea81e1738",
+        "bytes": 207898
+      },
+      {
+        "id": "45",
+        "name": "Mobile overview",
+        "file": "screens/6f6159d2da4d/dark/45-mobile-overview.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "28fa1e94b680afc4e9079a8041cd0fde4f64dfa66283396ceba60a62b1bcf094",
+        "bytes": 162042
+      },
+      {
+        "id": "46",
+        "name": "Mobile characters",
+        "file": "screens/6f6159d2da4d/dark/46-mobile-characters.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "7ba83cc81e4a20b381156492f763fd553bc39f68dec62c5254dce47abd10b83d",
+        "bytes": 78815
+      },
+      {
+        "id": "47",
+        "name": "Mobile creator board",
+        "file": "screens/6f6159d2da4d/dark/47-mobile-creator-board.png",
+        "width": 390,
+        "height": 844,
+        "sha256": "d09f2a342634a484b37f568e2aa4e686029d9ae877bd2dc669d03c6c11e5e46b",
+        "bytes": 55959
+      }
+    ]
+  }
+}

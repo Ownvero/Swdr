@@ -2,7 +2,8 @@ import { newBlock, newDocument } from '../model';
 import type { Block, BlockKind, DocumentModel, TitlePage } from '../model';
 import { attr, element, elements, escapeXml, localName, parseXml, xmlHeader, xmlText } from './xml';
 import type { XmlNode } from './xml';
-import { fdxStyle, fromFdxStyle, fromFountainEmphasis, fromRuns, styleRuns, toFountainEmphasis } from './styles';
+import { fromFdxStyle, fromFountainEmphasis, fromRuns, toFountainEmphasis } from './styles';
+import { readRevisionRuns, readRevisionSets, writeRevisionSets, writeTextRuns } from './fdx-revisions';
 
 export interface UncertainLine {
   blockId: string;
@@ -21,14 +22,15 @@ export interface ScriptConversion {
 
 export const elementLabel: Record<BlockKind, string> = {
   scene: 'Scene heading', action: 'Action', character: 'Character cue', parenthetical: 'Parenthetical',
-  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'Act', note: 'Note'
+  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'New Act', note: 'Note', general: 'General', castList: 'Cast List'
 };
 
 export const fdxType: Record<BlockKind, string> = {
   scene: 'Scene Heading', action: 'Action', character: 'Character', parenthetical: 'Parenthetical',
-  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'New Act', note: 'General'
+  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'New Act', note: 'Note', general: 'General', castList: 'Cast List'
 };
 
+const fountainHint = /^\/\* SWDR (general|castList|shot|act) \*\/$/;
 const scenePattern = /^(?:(?:INT|EXT)[./](?:INT|EXT)\.?(?=\s)|(?:INT|EXT|EST|I\/E)\.(?=\s)|INT\/EXT(?=\s))/i;
 const transitionPattern = /(?:\bTO:|^FADE OUT\.|^FADE IN:)$/i;
 const actPattern = /^(?:END OF )?ACT (?:[IVXLCDM]+|\d+|ONE|TWO|THREE|FOUR|FIVE)(?: [–—-] .+)?$/i;
@@ -39,7 +41,9 @@ export function decodeFountain(text: string, fallbackTitle: string, loose = fals
   if (!text.trim()) throw new Error('The document has no editable text.');
   const warnings = new Set<string>();
   const uncertain: UncertainLine[] = [];
-  const withoutComments = text.replace(/\/\*[\s\S]*?\*\//g, () => {
+  const withoutComments = text.replace(/\/\*[\s\S]*?\*\//g, comment => {
+    // Standard Fountain readers ignore these non-printing hints and read the forced action.
+    if (fountainHint.test(comment)) return comment;
     warnings.add('Fountain boneyard comments remain in the original file.');
     return '';
   });
@@ -87,7 +91,12 @@ export function decodeFountain(text: string, fallbackTitle: string, loose = fals
     const dual = line.endsWith('^');
     const cue = (forcedCue ? line.slice(1) : line).replace(/\s*\^$/, '').trim();
     const upperCue = afterBreak && looksUpper(cue) && !!next;
-    if (line.startsWith('!')) {
+    const hint = fountainHint.exec(line);
+    if (hint) {
+      if (!next.startsWith('!')) continue;
+      kind = hint[1] as BlockKind;
+      value = lines[++index].slice(1);
+    } else if (line.startsWith('!')) {
       value = raw.slice(raw.indexOf('!') + 1);
     } else if (scenePattern.test(line) || /^\.(?!\.)\S/.test(line)) {
       kind = 'scene';
@@ -118,7 +127,7 @@ export function decodeFountain(text: string, fallbackTitle: string, loose = fals
       value = raw;
     }
     const block = newBlock(kind, value);
-    if (kind === 'action' || kind === 'dialogue' || kind === 'parenthetical') {
+    if (hint || kind === 'action' || kind === 'dialogue' || kind === 'parenthetical') {
       const parsed = fromFountainEmphasis(value);
       block.text = parsed.text;
       if (parsed.styles) block.styles = parsed.styles;
@@ -167,7 +176,9 @@ export function exportFountain(document: DocumentModel): string {
   for (const block of document.blocks) {
     const { kind, text } = block;
     if (kind !== 'dialogue' && kind !== 'parenthetical') addBoundary();
-    if (kind === 'scene') lines.push((scenePattern.test(text) ? '' : '.') + text + (block.sceneNumber ? ' #' + block.sceneNumber + '#' : ''));
+    if (kind === 'general' || kind === 'castList' || kind === 'shot' || (kind === 'act' && !actPattern.test(text))) {
+      lines.push(`/* SWDR ${kind} */`, '!' + toFountainEmphasis(text, block.styles).replace(/\r?\n/g, '\n!'));
+    } else if (kind === 'scene') lines.push((scenePattern.test(text) ? '' : '.') + text + (block.sceneNumber ? ' #' + block.sceneNumber + '#' : ''));
     else if (kind === 'character') lines.push('@' + text + (block.dual === 'right' ? ' ^' : ''));
     else if (kind === 'transition') lines.push('> ' + text);
     else if (kind === 'note') lines.push('[[' + text.replace(/\r?\n/g, ' ').replaceAll(']]', '] ]') + ']]');
@@ -182,20 +193,30 @@ function paragraphText(node: XmlNode): string {
 }
 
 function parseParagraph(node: XmlNode, warnings: Set<string>): Block {
+  if (element(node, 'ScriptNote')) warnings.add('Embedded Final Draft script notes remain in the original file.');
+  const properties = element(node, 'SceneProperties');
+  if (properties && elements(properties).length) warnings.add('Additional scene properties and summaries remain in the original Final Draft file.');
+  if (Object.keys(node.attributes).some(key => !['Type', 'Number', 'RevisionID'].includes(key)) ||
+      elements(node, 'Text').some(run => Object.keys(run.attributes).some(key => !['Style', 'RevisionID'].includes(key)))) {
+    warnings.add('Custom paragraph, font and production attributes remain in the original Final Draft file.');
+  }
   const input = attr(node, 'Type') ?? 'Action';
   const translated = (Object.entries(fdxType) as [BlockKind, string][]).find(([, value]) => value === input)?.[0];
-  const kind = translated === 'note' && input === 'General' ? 'action' : translated;
-  if (!kind) warnings.add('Some Final Draft paragraph types were converted to action. Review those lines.');
+  if (!translated) warnings.add('Unrecognised Final Draft paragraphs use General formatting. Their original type names are kept for FDX export.');
   let unsupportedStyle = false;
   const styled = fromRuns(elements(node, 'Text').map(run => {
     const { styles, unsupported } = fromFdxStyle(attr(run, 'Style'));
     unsupportedStyle ||= unsupported;
     return { text: xmlText(run), styles };
   }));
-  const block = newBlock(kind ?? 'action', styled.text);
+  const block = newBlock(translated ?? 'general', styled.text);
+  if (!translated && input) block.customType = input;
   if (styled.styles) block.styles = styled.styles;
   if (block.kind === 'scene') block.sceneNumber = attr(node, 'Number') ?? attr(element(node, 'SceneProperties'), 'Number');
-  block.revision = attr(node, 'RevisionID') ?? elements(node, 'Text').map(run => attr(run, 'RevisionID')).find(Boolean);
+  readRevisionRuns(block, node, warnings);
+  if (elements(node).some(child => !['Text', 'SceneProperties', 'ScriptNote'].includes(localName(child.tag)))) {
+    warnings.add('Additional paragraph elements remain in the original Final Draft file.');
+  }
   if (unsupportedStyle) warnings.add('Final Draft text styles other than bold, italic and underline remain in the original.');
   return block;
 }
@@ -220,10 +241,21 @@ export function decodeFdx(source: string, fallbackTitle: string): ScriptConversi
     document.titlePage = title;
   }
   const pageLayout = element(root, 'PageLayout');
-  const paper = attr(pageLayout, 'PaperSize') ?? attr(element(root, 'PageSize'), 'Name');
-  if (paper?.toLowerCase() === 'a4') document.paper = 'a4';
-  for (const attribute of ['LockedPages', 'PageBreaks', 'Revisions', 'ScriptNotes', 'AlternateDialogue']) {
-    if (element(root, attribute)) warnings.add('Custom Final Draft revision, note and page settings remain in the original.');
+  const pageSize = element(pageLayout, 'PageSize') ?? element(root, 'PageSize');
+  const paper = attr(pageLayout, 'PaperSize') ?? attr(pageSize, 'Name');
+  const width = Number(attr(pageSize, 'Width'));
+  const height = Number(attr(pageSize, 'Height'));
+  if (paper?.toLowerCase() === 'a4' || Math.abs(width - 8.27) < 0.05 && Math.abs(height - 11.69) < 0.05) document.paper = 'a4';
+  else if (paper && paper.toLowerCase() !== 'letter' || width && (Math.abs(width - 8.5) > 0.05 || Math.abs(height - 11) > 0.05)) {
+    warnings.add('Custom paper size was mapped to Letter. Check page breaks before printing.');
+  }
+  const revisions = element(root, 'Revisions');
+  if (revisions) document.fdxRevisions = readRevisionSets(revisions, warnings);
+  if (elements(root).some(child => !['Content', 'TitlePage', 'PageLayout', 'PageSize', 'Revisions'].includes(localName(child.tag)))) {
+    warnings.add('Additional Final Draft formatting, notes and document settings remain in the original.');
+  }
+  if (elements(content).some(child => !['Paragraph', 'DualDialogue'].includes(localName(child.tag)))) {
+    warnings.add('Unrecognised script content remains in the original. Compare both drafts before saving.');
   }
   const blocks = elements(content).flatMap(paragraph => {
     const dual = localName(paragraph.tag) === 'DualDialogue' ? paragraph : element(paragraph, 'DualDialogue');
@@ -236,17 +268,15 @@ export function decodeFdx(source: string, fallbackTitle: string): ScriptConversi
       return block;
     });
   });
+  if (!blocks.length && xmlText(content).trim()) throw new Error('No readable Final Draft paragraphs. Export an editable Fountain copy from the original application.');
   if (blocks.length) document.blocks = blocks;
   return { document, original: blocks.map(block => block.text).join('\n'), warnings: [...warnings], uncertain: [] };
 }
 
 function fdxParagraph(block: Block): string {
-  const type = fdxType[block.kind];
+  const type = block.kind === 'general' && block.customType ? escapeXml(block.customType) : fdxType[block.kind];
   const number = block.kind === 'scene' && block.sceneNumber ? ' Number="' + escapeXml(block.sceneNumber) + '"' : '';
-  const change = block.revision ? ' RevisionID="' + escapeXml(block.revision) + '"' : '';
-  const runs = block.styles?.length
-    ? styleRuns(block.text, block.styles).map(run => '<Text' + change + (run.styles.length ? ' Style="' + fdxStyle(run.styles) + '"' : '') + '>' + escapeXml(run.text) + '</Text>').join('')
-    : '<Text' + change + '>' + escapeXml(block.text) + '</Text>';
+  const runs = writeTextRuns(block);
   return '<Paragraph Type="' + type + '"' + number + '>' + runs + '</Paragraph>';
 }
 
@@ -259,18 +289,21 @@ export function exportFdx(document: DocumentModel): string {
       paragraphs.push(fdxParagraph(block));
       continue;
     }
-    const group = [block];
-    let end = index + 1;
-    while (end < document.blocks.length && document.blocks[end].dual &&
-      !(document.blocks[end].kind === 'character' && document.blocks[end].dual === 'left')) {
-      group.push(document.blocks[end++]);
-    }
-    if (group.some(item => item.dual === 'right')) {
-      paragraphs.push('<Paragraph><DualDialogue>' + group.map(fdxParagraph).join('') + '</DualDialogue></Paragraph>');
-      index = end - 1;
-    } else {
+    // ProseMirror marks the two cues. Imported scripts may also mark
+    // the speeches. Preserve either representation through edit and export.
+    let partner = index + 1;
+    const speech = (item?: Block) => item?.kind === 'dialogue' || item?.kind === 'parenthetical';
+    while (speech(document.blocks[partner])) partner++;
+    const right = document.blocks[partner];
+    if (right?.kind !== 'character' || right.dual !== 'right') {
       paragraphs.push(fdxParagraph(block));
+      continue;
     }
+    let end = partner + 1;
+    while (speech(document.blocks[end])) end++;
+    paragraphs.push('<Paragraph><DualDialogue>' + document.blocks.slice(index, end).map(fdxParagraph).join('') +
+      '</DualDialogue></Paragraph>');
+    index = end - 1;
   }
   const title = document.titlePage;
   const titlePage = title ? '<TitlePage><Content>' + [
@@ -279,5 +312,6 @@ export function exportFdx(document: DocumentModel): string {
     '<Paragraph Type="' + key + '"><Text>' + escapeXml(value) + '</Text></Paragraph>').join('') + '</Content></TitlePage>' : '';
   return xmlHeader + '<FinalDraft DocumentType="Script" Template="No" Version="1"><Content>' +
     paragraphs.join('') + '</Content>' + titlePage + '<PageLayout PaperSize="' +
-    (document.paper === 'a4' ? 'A4' : 'Letter') + '"/></FinalDraft>';
+    (document.paper === 'a4' ? 'A4"><PageSize Width="8.27" Height="11.69"/>' : 'Letter"><PageSize Width="8.50" Height="11.00"/>') +
+    '</PageLayout>' + writeRevisionSets(document.fdxRevisions) + '</FinalDraft>';
 }

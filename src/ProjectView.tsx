@@ -2,7 +2,6 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
@@ -23,9 +22,10 @@ import {
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { DocumentKind, DocumentModel, Project, ScriptFolder } from './model';
-import { newDocument, newId, sceneList } from './model';
+import { newDocument, newId } from './model';
+import { Cover } from './Cover';
 import { PROJECT_LABELS } from './Home';
-import { episodeLabel } from './demo';
+import { episodeLabel } from './workspace/project';
 import { getProductionPlan } from './production/model';
 import { sectionsFor, storyLabel } from './shell/routes';
 import { PitchSheet } from './PitchSheet';
@@ -304,8 +304,10 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
   const [pitch, setPitch] = useState(false);
   const pulse = useMemo(() => projectPulse(project, current), [project, current]);
   const [search, setSearch] = useState('');
-  const seasons = [...new Set(project.episodes.map(episode => episode.season))].sort((a, b) => a - b);
-  const currentEpisode = project.episodes.find(episode => episode.id === current?.episodeId);
+  const seasons = useMemo(() => [...new Set(project.episodes.map(episode => episode.season))].sort((a, b) => a - b), [project.episodes]);
+  const episodes = useMemo(() => new Map(project.episodes.map(episode => [episode.id, episode])), [project.episodes]);
+  const episodeOf = (document: DocumentModel) => document.episodeId ? episodes.get(document.episodeId) : undefined;
+  const currentEpisode = current && episodeOf(current);
   const [season, setSeason] = useState('all');
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
   const sections = sectionsFor(project);
@@ -316,7 +318,6 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
     : undefined;
   const effectiveFolderFilter = selectedFolder === 'all' || selectedFolder === 'unfiled' || activeFolder ? selectedFolder : 'all';
 
-  const episodeOf = (document: DocumentModel) => project.episodes.find(item => item.id === document.episodeId);
   const indexOfDoc = new Map(project.documents.map((doc, idx) => [doc.id, idx]));
 
   const filtered = project.documents
@@ -338,7 +339,10 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
     });
 
   const plan = current && getProductionPlan(project, current.id);
-  const scenes = current ? sceneList(current).length : 0;
+  const sceneCounts = useMemo(() => new Map(project.documents.map(doc => [
+    doc.id, doc.blocks.reduce((count, block) => block.kind === 'scene' ? count + 1 : count, 0)
+  ])), [project.documents]);
+  const scenes = current ? sceneCounts.get(current.id) ?? 0 : 0;
   const isEpisodicKind = project.kind === 'series' || project.kind === 'documentary';
   const unfiledCount = project.documents.filter(doc => !doc.folderId || !folderById.has(doc.folderId)).length;
   const selectedSeasonNumber = season !== 'all' ? Number(season) : undefined;
@@ -399,17 +403,11 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
     }
   }
 
-  function canMoveRow(doc: DocumentModel, direction: -1 | 1): boolean {
-    if (search.trim()) return false;
-    const ep = episodeOf(doc);
-    if (ep) {
-      const peers = filtered.filter(item => episodeOf(item)?.season === ep.season);
-      const pos = peers.findIndex(item => item.id === doc.id);
-      return pos >= 0 && pos + direction >= 0 && pos + direction < peers.length;
-    }
-    const peers = filtered.filter(item => !episodeOf(item));
-    const pos = peers.findIndex(item => item.id === doc.id);
-    return pos >= 0 && pos + direction >= 0 && pos + direction < peers.length;
+  // Episodes are sorted by season, followed by the unassigned scripts.
+  // A move is available exactly when the adjacent visible row belongs to the same group.
+  function canMoveRow(index: number, direction: -1 | 1): boolean {
+    const adjacent = filtered[index + direction];
+    return !search.trim() && Boolean(adjacent) && episodeOf(filtered[index])?.season === episodeOf(adjacent)?.season;
   }
 
   const storyStore = sections.story ? getStory(project) : undefined;
@@ -438,11 +436,15 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
 
   return <div className="swdr-page project-page" id="main-content">
     <header className="page-heading">
-      <div className="page-heading-text">
-        <Text type="supporting" className="page-eyebrow">{PROJECT_LABELS[project.kind]}{project.episodes.length ? ` · ${seasons.length} season${seasons.length === 1 ? '' : 's'} · ${project.episodes.length} episodes` : ''}{folders.length ? ` · ${folders.length} folder${folders.length === 1 ? '' : 's'}` : ''}</Text>
-        <Heading level={1}>{project.title}</Heading>
-        {project.synopsis && <Text type="supporting" as="p">{project.synopsis}</Text>}
-      </div>
+      <section className="project-jacket compact-jacket">
+        <Cover kind={project.kind} seed={project.title} />
+        <VStack className="jacket-copy" gap={2} hAlign="start">
+        <small>{PROJECT_LABELS[project.kind]}{project.episodes.length ? ` · ${seasons.length} season${seasons.length === 1 ? '' : 's'} · ${project.episodes.length} episodes` : ''}{folders.length ? ` · ${folders.length} folder${folders.length === 1 ? '' : 's'}` : ''}</small>
+        <h1>{project.title}</h1>
+        {project.synopsis && <p>{project.synopsis}</p>}
+        {current && <Button size="sm" label="Continue writing" endContent={<ArrowRight size={15} />} onClick={() => open(current.kind === 'av' ? 'av' : 'write', current)} />}
+        </VStack>
+      </section>
       <div className="page-actions">
         <Button label="Pitch one-sheet" icon={<Presentation size={16} aria-hidden="true" />} onClick={() => setPitch(true)} />
         <Button label="Import draft" icon={<Upload size={16} aria-hidden="true" />} onClick={() => open('import')} />
@@ -498,8 +500,6 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
     )}
     {pitch && <PitchSheet project={project} document={current} update={update} onClose={() => setPitch(false)} />}
 
-    <ProjectPulse tiles={pulse.tiles} steps={pulse.steps} onOpen={target => open(target === 'write' && current?.kind === 'av' ? 'av' : target)} />
-
     {current && <section className="current-strip" aria-label="Current document">
       <div className="current-strip-title">
         <Text type="label">{currentEpisode ? 'Current episode' : 'Current document'}</Text>
@@ -518,6 +518,8 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
         <card.icon size={20} aria-hidden="true" /><strong>{card.label}</strong><span>{card.text}</span>
       </button>)}
     </div>
+
+    <ProjectPulse tiles={pulse.tiles} steps={pulse.steps} onOpen={target => open(target === 'write' && current?.kind === 'av' ? 'av' : target)} />
 
     <div className="section-heading">
       <h2>{project.episodes.length ? 'Scripts and episodes' : 'Documents'}</h2>
@@ -631,14 +633,14 @@ export function ProjectView({ project, current, open, update, archive }: Props) 
           </TableRow>
         </TableHeader>
         <TableBody>
-          {filtered.map(document => {
+          {filtered.map((document, index) => {
             const episode = episodeOf(document);
             const folder = document.folderId ? folderById.get(document.folderId) : undefined;
             const destination = project.kind === 'documentary' && episode ? 'editorial' : document.kind === 'av' ? 'av' : 'write';
-            const docScenes = sceneList(document).length;
+            const docScenes = sceneCounts.get(document.id) ?? 0;
             const count = document.kind === 'av' ? `${document.avRows.length} cue${document.avRows.length === 1 ? '' : 's'}` : `${docScenes} scene${docScenes === 1 ? '' : 's'} · ${document.beats.length} beat${document.beats.length === 1 ? '' : 's'}`;
-            const upAllowed = canMoveRow(document, -1);
-            const downAllowed = canMoveRow(document, 1);
+            const upAllowed = canMoveRow(index, -1);
+            const downAllowed = canMoveRow(index, 1);
             return <TableRow className={`document-row${document.id === current?.id ? ' is-current' : ''}`} key={document.id}>
               <TableCell>
                 <span className="project-cell">

@@ -97,7 +97,7 @@ export interface TeamAccount {
   name: string;
   method: 'password' | 'access-key';
   hasPassword: boolean;
-  /** The plan in force: Pro for everyone while billing is not set up. */
+  /** Hosted service limits. A local licence requires a separately verified purchase. */
   plan?: 'free' | 'pro';
   /** Whether upgrades can be bought on this workspace. */
   billing?: boolean;

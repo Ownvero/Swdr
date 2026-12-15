@@ -192,7 +192,12 @@ test('PostgreSQL and the HTTP team route', { skip: !databaseUrl }, async t => {
 
   await t.test('preserves issued snapshots through restore, enforces guest expiry and revocation', async () => {
     const owner = await open('owner', projectId);
-    const issue = issueDocument(owner.project, mainScript.id, 'Issued fixture');
+    const signed = structuredClone(owner.project);
+    signed.documents[0].blocks.push(newBlock('note', 'Restricted direction'));
+    signed.documents[0].blocks[0].alternate = ['Restricted alternate'];
+    signed.documents[0].titlePage = { title: 'Pilot', contact: 'Restricted contact' };
+    signed.documents[0].beats.push({ id: 'one', title: 'Opening', notes: 'Restricted outline' });
+    const issue = issueDocument(signed, mainScript.id, 'Issued fixture');
     assert.ok((await request<TeamProject>('owner', 'save', update(owner, issue.project))).data);
     const afterIssue = await open('owner', projectId);
     const tamper = structuredClone(afterIssue.project);
@@ -211,6 +216,27 @@ test('PostgreSQL and the HTTP team route', { skip: !databaseUrl }, async t => {
     const review = (await request<ReviewDocument>(undefined, 'review', { key: link.key })).data;
     assert.equal(review?.snapshot.document.revisionId, issue.snapshot.document.revisionId);
     assert.equal(Object.hasOwn(review ?? {}, 'assets'), false);
+    assert.doesNotMatch(JSON.stringify(review), /Restricted/);
+    assert.ok(review?.snapshot.document.blocks.some(block => block.text === 'The editor returns.'));
+    const fields = { projectId, email: accounts.writer2.email, episodeIds: null };
+    await request('owner', 'grant', { ...fields, role: 'owner' });
+    const shared = (await request<{ key: string }>('writer2', 'create-review', {
+      projectId, snapshotId: issue.snapshot.id, hours: 1
+    })).data!;
+    await request(undefined, 'review', { key: shared.key });
+    await request('owner', 'grant', { ...fields, role: 'editor' });
+    await request(undefined, 'review', { key: shared.key }, 404);
+    await request('owner', 'grant', { ...fields, role: 'owner' });
+    await request(undefined, 'review', { key: shared.key }, 404);
+    await request('owner', 'grant', { ...fields, role: 'editor' });
+    const scoped = await open('writer1', projectId);
+    assert.doesNotMatch(JSON.stringify(scoped), /Restricted direction/);
+    const note = signed.documents[0].blocks.at(-1)!;
+    await request('writer1', 'history', { projectId, documentId: mainScript.id, blockId: note.id }, 404);
+    await request('writer1', 'add-note', {
+      projectId, documentId: mainScript.id, revisionId: head?.revisionId, blockId: note.id,
+      kind: 'comment', text: 'Restricted'
+    }, 404);
     await database.query(
       "UPDATE swdr_team_reviews SET expires_at = now() - interval '1 second' WHERE project_id = $1",
       [projectId]

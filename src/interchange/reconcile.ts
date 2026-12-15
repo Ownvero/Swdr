@@ -28,7 +28,8 @@ function sameContent(left: Block[], right: Block[]): boolean {
   return left.length === right.length && left.every((block, index) =>
     block.text === right[index].text && block.kind === right[index].kind &&
     block.sceneNumber === right[index].sceneNumber && block.dual === right[index].dual &&
-    block.revision === right[index].revision && JSON.stringify(block.alternate) === JSON.stringify(right[index].alternate));
+    block.revision === right[index].revision && JSON.stringify(block.fdxRuns) === JSON.stringify(right[index].fdxRuns) &&
+    JSON.stringify(block.styles) === JSON.stringify(right[index].styles) && JSON.stringify(block.alternate) === JSON.stringify(right[index].alternate));
 }
 
 function approximate(a: string, b: string): number {

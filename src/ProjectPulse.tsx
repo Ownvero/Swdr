@@ -63,11 +63,11 @@ export function ProjectPulse({ tiles, steps, onOpen, now = new Date() }: {
   // Responsive contract: on a phone the brief leads and the metrics follow two-up; from tablet width the metrics are the
   // at-a-glance strip above the brief.
   const phone = useMediaQuery('(max-width: 640px)');
-  const metrics = <Grid columns={{ minWidth: 150, repeat: 'fit' }} gap={3}>
+  const metrics = <Grid className="project-figures" columns={{ minWidth: 152, repeat: 'fit' }} gap={0}>
       {tiles.map(tile => <ClickableCard key={tile.id} label={`${tile.label}: ${tile.value}. ${tile.detail}`} padding={4} onClick={() => tile.target && onOpen(tile.target)}>
         <VStack gap={1} minHeight="100%">
           <Text type="supporting" color="secondary" weight="semibold">{tile.label}</Text>
-          <Text size="2xl" weight="semibold" hasTabularNumbers style={tile.tone ? { color: TONE_VALUE[tile.tone] } : undefined}>{tile.value}</Text>
+          <Text size="lg" weight="semibold" hasTabularNumbers style={tile.tone ? { color: TONE_VALUE[tile.tone] } : undefined}>{tile.value}</Text>
           <Text type="supporting" color="secondary">{tile.detail}</Text>
           {tile.progress !== undefined && <ProgressBar label={`${tile.label} progress`} isLabelHidden value={tile.progress} variant={tile.tone ? TONE_BAR[tile.tone] : 'accent'} />}
         </VStack>
@@ -87,7 +87,7 @@ export function ProjectPulse({ tiles, steps, onOpen, now = new Date() }: {
           <Icon icon={CircleCheck} color="success" />
           <Text color="secondary">You are clear: no blockers, risks or overdue upkeep. A good day to write.</Text>
         </HStack> : <>
-          <Card variant="blue" padding={5} aria-label="Today's focus" role="region">
+          <Card variant="muted" padding={5} aria-label="Today's focus" role="region">
             <HStack gap={4} align="start" wrap="wrap" justify="between">
               <VStack gap={2} style={{ flex: '1 1 24rem', minWidth: 0 }}>
                 <Text type="label" color="accent">Start here</Text>
@@ -119,6 +119,7 @@ export function ProjectPulse({ tiles, steps, onOpen, now = new Date() }: {
     </Card>;
 
   return <VStack as="section" gap={5} aria-label="Project pulse">
-    {phone ? <>{briefCard}{metrics}</> : <>{metrics}{briefCard}</>}
+    {metrics}
+    <details className="brief-review"><summary>Daily brief · {brief.summary}</summary>{briefCard}</details>
   </VStack>;
 }

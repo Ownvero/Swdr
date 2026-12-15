@@ -1,23 +1,11 @@
 import { BLOCK_KINDS, newBlock } from '../model';
 import type { Block, BlockKind, DocumentModel } from '../model';
-import { isUppercaseElement } from './layout';
+import { ELEMENTS } from './pm/elements';
 
-export const elementNames: Record<BlockKind, string> = {
-  scene: 'Scene heading', action: 'Action', character: 'Character', parenthetical: 'Parenthetical',
-  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'Act', note: 'Note'
-};
+export const elementNames = Object.fromEntries(BLOCK_KINDS.map(kind => [kind, ELEMENTS[kind].label])) as Record<BlockKind, string>;
 
 export function nextElement(kind: BlockKind): BlockKind {
-  switch (kind) {
-    case 'character':
-    case 'parenthetical':
-      return 'dialogue';
-    case 'transition':
-    case 'act':
-      return 'scene';
-    default:
-      return 'action';
-  }
+  return ELEMENTS[kind].enter;
 }
 
 export function cycleElement(kind: BlockKind, direction: number): BlockKind {
@@ -27,7 +15,7 @@ export function cycleElement(kind: BlockKind, direction: number): BlockKind {
 export function withElement(block: Block, kind: BlockKind): Block {
   if (block.kind === kind) return block;
   return {
-    ...block, kind, text: isUppercaseElement(kind) ? block.text.toUpperCase() : block.text,
+    ...block, kind,
     sceneId: kind === 'scene' ? block.sceneId ?? newBlock('scene').sceneId : block.sceneId,
     dual: kind === 'character' ? block.dual : undefined
   };

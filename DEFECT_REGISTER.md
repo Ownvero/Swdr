@@ -1,5 +1,28 @@
 # SWDR defect register
 
+## Private 1.0.0 candidate · 14 December 2026
+
+Current dispositions supersede the historical table below. P0 blocks distribution. P1 requires verification or a documented acceptance decision before release. P2 needs follow-up. The [requirement register](FEATURE_REGISTER.md) lists remaining functional and evidence gaps.
+
+| ID | Priority | Status | Impact, action and retest |
+| --- | --- | --- | --- |
+| D-01 | P0 | BLOCKED | No separate hosted database. Vercel manages this Neon organisation. Allocate a new empty free project in Marketplace, attach only to the dedicated Preview and repeat the [operator checks](docs/release-runbook.md). |
+| D-02 | P0 | BLOCKED | Ownership and prior rights, notices, signing, refund and support terms, price and distribution need [owner review](LICENCE_REGISTER.md). Do not sell or publicly distribute. |
+| D-08, D-11, D-29 | P1 | PARTIAL | Embedded searchable Noto text, mixed FDX metadata and DOCX emphasis now have local checks. CJK and general shaping are missing. Native Final Draft round trips, cross-vendor pagination and physical print still need accepted sources and devices. [Evidence](docs/release-evidence/v1/interchange/README.md) |
+| D-09, D-26, D-30 | P1 | PARTIAL | Six axe samples showed no automated violations. Installed Linux Ctrl-digit and 200% zoom passed. Incomplete checks, full focus order, screen readers, physical keyboards, international IME and installed Mac and Windows remain open. |
+| D-10 | P0 | BLOCKED | No real Stripe, model, mail or connector session. A read-only connector does not fund in-app AI. Verify signed webhooks, account restoration, refund races, connector scope and usage charges in approved test accounts. |
+| D-12 | P2 | BLOCKED | No production promotion or indexing authority. Keep the local edition private. |
+| D-23, D-27 | P1 | PARTIAL | Scope reductions and revoked review issuers now suppress more content. Confirmed revocation clears the team draft. Already copied material, an offline resume window and text entered by writers prevent absolute recall or spoiler guarantees. |
+| D-25 | P1 | PARTIAL | Reduced foreground work and entry JS. The 500 kB warning and sub-frame typing goal remain open. See [raw data and failed workloads](PERFORMANCE_REPORT.md). |
+| D-31 | P2 | VERIFIED | Reproduced timeouts at multiple sections during contention. Duplicate navigation commits and repeated overview lookups removed. All 12 Back and Forward destinations now have explicit checks and the 60-second limit remains. [Previous diagnostics](docs/research/v1-navigation.md) and [final repetitions](ACCEPTANCE_MATRIX.md). WebKit completed in 23.8 s alone and 34.4 s alongside both other engines on the frozen app. Trace-heavy hosts remain a sensitivity. |
+| D-32 | P1 | VERIFIED | During cold command opening an async chunk swallowed early typing. Chromium lost the line search in both themes and a dossier jump. Firefox lost both theme searches. Restored synchronous shell import at `6f6159d`. Exact immediate typing, options and target headings retained. |
+| D-33 | P2 | VERIFIED | Firefox pressed ArrowRight when only the focused portrait existed. A delayed-worker reproduction showed one node with indexing status, then five when ready and focus moved to Mara Quinn. The test now asserts five nodes before movement and completed indexing before checking a hidden character. Six consecutive engine combinations passed. A key pressed before neighbours exist is not queued. |
+| D-34 | P1 | PARTIAL | Pre-existing unmarked Studio storage deliberately preserves prior local tools. Anonymous proof of prior access cannot follow a fresh origin automatically. Browser state and copied unexpired proofs can be manipulated locally. Require server checks for every shared or chargeable operation. Owner review needed for the 90-day renewal window. |
+| D-35 | P1 | PARTIAL | Account closure checks credentials and membership. Sole ownership, key identities and billing history require resolution before deletion. Issue new guest review links and reauthenticate legacy access keys. [Procedure](docs/team-release-security.md) |
+| D-36 | P2 | PARTIAL | The source design-system check reports one warning grouping 1,980 styling, component and icon findings. Built application checks pass. Review findings with each changed surface, preserving accessible native semantics and editor behaviour. |
+
+## Earlier findings retained for traceability
+
 | ID | Priority | Status | Finding and disposition |
 | --- | --- | --- | --- |
 | D-01 | P0 | External | The original deployment project shares database variables with Preview. The protected dedicated Preview runs with a fail-closed team API. Vercel-managed Neon denied standalone preview provisioning through the connector. Hosted team release proof remains outstanding. |
@@ -20,6 +43,16 @@
 | D-16 | P1 | Fixed in candidate | A signed Stripe event from an unrelated checkout could grant Pro. Fulfillment now binds to an existing pending checkout and account. Live refund and chargeback reconciliation remains an operational gate. |
 | D-17 | P1 | Fixed in candidate | Baseline dev dependencies returned 11 npm advisories. Patched compatible build and lint tooling cleared the reported advisories with the production lock entries unchanged. |
 | D-18 | P1 | Fixed in candidate | Signing out from one tab could discard a pending draft in the shared team cache. Sign-out now checks the cache for pending edits, and the UI stays signed in when the server refuses the action. Existing live tabs do not receive a sign-out broadcast. |
-| D-19 | P1 | Open | In Firefox, the app Back button returned to the project overview after switching from a scoped story view to Write and reloading. Late text was still withheld in the reopened search. |
-| D-20 | P1 | Partial | The Firefox offline case raised `NS_ERROR_OFFLINE` with synthetic route abortion. A separate exact-build smoke used native offline simulation, verified uncached network rejection, and recovered the script. WebKit reported an internal error on both offline runs. |
-| D-21 | P2 | Partial | The WebKit HTTP loopback fixture did not send Secure cookies, and the mocked logout route needed separate service worker isolation. HTTPS AI and account follow-ups passed. HTTPS co-writing preserved both edits on both attempts, with a page error on the first and a clean rerun. The matrix failures remain recorded. |
+| D-19 | P1 | Resolved in test fixture | Firefox’s automation reload inserted a history entry. Native reload now verifies depth, navigation, cutoff and search. All seven original D-19 through D-21 failures were reproduced on the baseline and passed with corrected fixtures. [Evidence](docs/browser-recovery.md) |
+| D-20 | P1 | Resolved in test fixture | Browser emulation was inconsistent. The test now stops the actual server, proves an uncached request fails, types offline and verifies a second reload. WebKit's synthetic offline switch remains unreliable. |
+| D-21 | P2 | Resolved in test fixture | WebKit omitted Secure cookies on HTTP loopback. The real team tests now use ephemeral HTTPS. Only the mocked sign-out test blocks its service worker. The production cookie policy is unchanged. |
+| D-22 | P1 | Fixed in candidate | Offline edits could appear saved while still pending, or be overwritten by a poll. Pending state, explicit flushing, deferred reconciliation and browser recovery checks cover the observed races. Forced termination before persistence can still lose pending input. |
+| D-23 | P1 | Fixed in candidate | Role changes with identical text could leave Write editable. Access now updates independently of the text. Writers can copy a permitted unsynced version after downgrade. Narrower access removes restricted scripts. Revocation clears cached drafts including unsynced text. |
+| D-24 | P2 | Fixed in candidate | Clipboard refusal silently lost the invitation action in Chromium. Denied access now leaves a selected link with directions for manual copy. A permitted write is checked by paste. |
+| D-25 | P1 | Open | Local typing has not met the 16.7 ms p95 goal. The single-entry bundle exceeds Vite’s warning threshold. Cold large-network analysis still runs on the foreground thread. [Measurements](PERFORMANCE_REPORT.md) |
+| D-26 | P1 | External | Physical Mac and Windows number row, keyboard layout, assistive technology and installed-window checks remain open. F2 and the menu provide alternatives. [Guide](SHORTCUT_GUIDE.md) |
+| D-27 | P1 | Partial | Source projections restrict story evidence, selected text, suggestions, search and visible-story export. Unstructured text and file labels still require human review. Audience mode cannot confer or revoke access to the underlying project. |
+| D-28 | P2 | Fixed in candidate | The timed AV table had a dark-mode contrast ratio of 1.016 to 1. Matching the themed surface to the ink restored legibility. Both appearances passed in three engines. [Comparison](docs/release-evidence/studio/views/dark-23-av.webp) |
+| D-29 | P2 | Partial | Editable FDX round trips lost notes or metadata without a warning. All three independent FDX cases now warn. The original bytes remain available. Native revision and layout parity still need vendor evidence. |
+| D-30 | P2 | Partial | Automatic checks caught nested interactive chart controls and dark-mode project rows at 4.38 to 1. Both were fixed. Screen-reader navigation, real zoom, high contrast and device testing remain open. |
+| D-31 | P2 | Intermittent in test | The WebKit navigation tour reached the suite’s 60-second limit near the end of the 12-section loop under three-worker load. Unchanged assertions passed twice in isolation at 25.6 and 23.8 seconds. Keep the loaded result visible. |

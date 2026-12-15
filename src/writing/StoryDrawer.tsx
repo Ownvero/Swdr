@@ -12,8 +12,9 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { ArrowUpRight, BookOpen, HelpCircle, ScanSearch, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { DocumentModel, Project, SourceRef } from '../model';
-import { characterConnections, scriptDiscoveryPreview } from '../story/series-analysis';
-import { getStory, knowledgeStates, queryStory, sortStory } from '../story/series-model';
+import { useStoryAnalysis } from '../story/use-story-analysis';
+import { connectionsFor, scriptDiscoveryPreview } from '../story/series-analysis';
+import { openQuestion, getStory, knowledgeStates, queryStory, sortStory } from '../story/series-model';
 import { episodeCode, exactSource, orderedEpisodes } from '../story/source';
 import { storyStructure } from '../story/story-profile';
 import { Glyph } from '../story/StoryControls';
@@ -24,10 +25,12 @@ import { CharacterAvatar, EpisodeChip, QuietDotTag, relationshipStyle } from '..
  * production and AV workspaces: keeps characters, motivations, everyone they interact with,
  * relationship types and open story questions right beside the writer's pages.
  */
-export function StoryDrawer({ project, document, activeBlockId, docked = false, onOpenSource, onOpenSeries, onClose }: {
+export function StoryDrawer({ project, document, activeBlockId, storyAsOf, storyScope, docked = false, onOpenSource, onOpenSeries, onClose }: {
   project: Project;
   document: DocumentModel;
   activeBlockId?: string;
+  storyAsOf?: string;
+  storyScope?: import('../story/series-model').StoryScope;
   /** When true, mounts as a fixed right-hand sidebar outside the manuscript editor (e.g. Outline or Production). */
   docked?: boolean;
   onOpenSource: (source: SourceRef) => void;
@@ -65,14 +68,14 @@ export function StoryDrawer({ project, document, activeBlockId, docked = false, 
     () => activeSceneId ? structure.scenes.find(slot => slot.scene.id === activeSceneId) : undefined,
     [structure.scenes, activeSceneId]
   );
-  const asOfId = structure.mode === 'episodic' ? document.episodeId ?? structure.units[0]?.id : activeSlot?.scene.id;
+  const asOfId = storyAsOf ?? (structure.mode === 'episodic' ? document.episodeId ?? structure.units[0]?.id : activeSlot?.scene.id);
 
   const scoped = useMemo(
-    () => queryStory(project, activeData, { asOfId, documentId: document.id }),
-    [project, activeData, asOfId, document.id]
+    () => queryStory(project, activeData, { ...storyScope, asOfId, documentId: document.id }),
+    [project, activeData, asOfId, document.id, storyScope]
   );
   const openQuestions = useMemo(
-    () => knowledgeStates(project, scoped.points).filter(item => item.knowledge === 'Unresolved' || item.knowledge === 'Believes'),
+    () => knowledgeStates(project, scoped.points).filter(openQuestion),
     [project, scoped.points]
   );
 
@@ -92,9 +95,10 @@ export function StoryDrawer({ project, document, activeBlockId, docked = false, 
     [scoped.characters, inCurrent]
   );
 
+  const analysis = useStoryAnalysis(project, scoped, structure.units, sortedChars.length > 1);
   const connectionsByChar = useMemo(() => new Map(
-    sortedChars.map(person => [person.id, characterConnections(project, scoped, person.id, document.id)] as const)
-  ), [project, scoped, sortedChars, document.id]);
+    analysis ? sortedChars.map(person => [person.id, connectionsFor(analysis.network, person.id)] as const) : []
+  ), [analysis, sortedChars]);
 
   const needle = search.trim().toLocaleLowerCase('en-GB');
   const visibleChars = needle
@@ -105,15 +109,16 @@ export function StoryDrawer({ project, document, activeBlockId, docked = false, 
     : sortedChars;
 
   const workspaceTitle = structure.terms.workspaceTitle;
-  const scopeLabel = structure.mode === 'episodic'
+  const reveal = structure.units.find(unit => unit.id === storyAsOf);
+  const scopeLabel = storyAsOf ? (reveal ? 'As of ' + reveal.code : 'Selected reveal') : structure.mode === 'episodic'
     ? (episode ? `Spoiler-safe as of ${episodeCode(episode)}` : 'Series bible')
     : activeSlot
       ? `Spoiler-safe as of ${activeSlot.actLabel} · Sc ${activeSlot.scene.number}`
       : structure.terms.structureBadge;
   const currentBadgeLabel = structure.mode === 'episodic' ? 'In ep.' : 'In scene';
   const discovery = useMemo(
-    () => !activeData.characters.length ? scriptDiscoveryPreview(project, document.id) : undefined,
-    [activeData.characters.length, project, document.id]
+    () => !activeData.characters.length && !storyScope ? scriptDiscoveryPreview(project, document.id, asOfId) : undefined,
+    [activeData.characters.length, project, document.id, storyScope, asOfId]
   );
 
   const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -156,6 +161,7 @@ export function StoryDrawer({ project, document, activeBlockId, docked = false, 
           </HStack>
           <Badge variant="neutral" label={String(sortedChars.length)} />
         </HStack>
+        {sortedChars.length > 1 && !analysis && <Text type="supporting" size="xsm">Checking relationships…</Text>}
         {sortedChars.length > 4 && (
           <TextInput
             label="Filter characters"

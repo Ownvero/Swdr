@@ -37,6 +37,7 @@ export function useWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [recovered, setRecovered] = useState<RecoveredDraft[]>([]);
   const [stranded, setStranded] = useState<JournalEntry[]>([]);
+  const [edition, setEdition] = useState({ studio: false, samples: [] as string[] });
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -49,6 +50,7 @@ export function useWorkspace() {
       setRecovered(loaded.recovered);
       setStranded(loaded.stranded);
       setStatus('saved');
+      setEdition(loaded.edition);
       setReady(true);
     }).catch((cause: unknown) => {
       if (cancelled) return;
@@ -153,5 +155,5 @@ export function useWorkspace() {
 
   const hasLocalConflict = useCallback((id: string) => queues.current.get(id)?.hasConflict === true, []);
 
-  return { projects, ready, status, error, recovered, stranded, saveProject, updateProject, removeProject, retrySave, hasLocalConflict };
+  return { projects, edition, ready, status, error, recovered, stranded, saveProject, updateProject, removeProject, retrySave, hasLocalConflict };
 }

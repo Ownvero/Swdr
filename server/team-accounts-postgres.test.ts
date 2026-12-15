@@ -157,7 +157,11 @@ test('accounts, invitations and membership against PostgreSQL over HTTP', { skip
     await call('owner', 'grant', { projectId, email: email('writer'), role: 'viewer', episodeIds: [pilot.id] });
     const denied = await call<TeamProject>('writer', 'save', save({ ...before, version: 2 }, edit), 403);
     assert.match(denied.error ?? '', /Editing access is required/);
-    assert.equal((await call<TeamProject>('writer', 'open', { projectId })).data?.grant.role, 'viewer');
+    const readable = (await call<TeamProject>('writer', 'open', { projectId })).data!;
+    assert.equal(readable.grant.role, 'viewer');
+    assert.deepEqual(readable.project.documents.map(document => document.episodeId), [pilot.id]);
+    assert.deepEqual(denied.latest, readable);
+    assert.deepEqual(denied.conflicts, ['access']);
     await call('owner', 'grant', { projectId, email: email('writer'), role: 'viewer', episodeIds: null });
     assert.equal((await call<TeamProject>('writer', 'open', { projectId })).data?.project.documents.length, 2);
   });
@@ -273,5 +277,40 @@ test('accounts, invitations and membership against PostgreSQL over HTTP', { skip
     await call('keys', 'set-password', { password: passwordOf('keys') }, 409);
     await call('keys2', 'sign-in', { email: keyHolder.email, password: passwordOf('keys') });
     assert.equal((await call<TeamAccount>('keys2', 'session')).data?.name, 'Key Holder');
+    await call('keys2', 'delete-account', { email: keyHolder.email, password: passwordOf('keys') }, 409);
+    process.env.SWDR_TEAM_ACCOUNTS = JSON.stringify({ [keyHolder.email]: randomBytes(32).toString('hex') });
+    await call('keys', 'session', {}, 401);
+    await call('keys', 'open', { projectId }, 401);
+    await call('keys2', 'session');
+  });
+
+  await t.test('account closure requires fresh credentials, protects purchases and prevents orphaned manuscripts', async () => {
+    const remove = (who: string, status: number) =>
+      call(who, 'delete-account', { email: email(who), password: passwordOf(who) }, status);
+    await remove('owner', 409);
+    await call('owner', 'open', { projectId });
+    await call('writer', 'delete-account', { email: email('owner'), password: passwordOf('writer') }, 400);
+    await call('writer', 'delete-account', { email: email('writer'), password: 'not the password' }, 403);
+    await database.query("UPDATE swdr_team_users SET plan = 'pro' WHERE email = $1", [email('writer')]);
+    await remove('writer', 409);
+    await database.query("UPDATE swdr_team_users SET plan = 'free' WHERE email = $1", [email('writer')]);
+    await database.query('INSERT INTO swdr_stripe_checkouts(session_id, email) VALUES ($1, $2)', [run, email('writer')]);
+    await remove('writer', 409);
+    assert.equal((await database.query('SELECT 1 FROM swdr_stripe_checkouts WHERE session_id = $1', [run])).rowCount, 1);
+    await database.query('DELETE FROM swdr_stripe_checkouts WHERE session_id = $1', [run]);
+    const link = (await call<TeamInviteIssued>('owner', 'invite',
+      { projectId, email: email('writer'), role: 'editor', episodeIds: [pilot.id] })).data!;
+    await call('writer', 'accept-invite', { token: link.token });
+    await call('writer3', 'sign-in', { email: email('writer'), password: passwordOf('writer') });
+    await remove('writer', 200);
+    await call('writer3', 'session', {}, 401);
+    await call('writer3', 'open', { projectId }, 401);
+    await call('writer', 'sign-in', { email: email('writer'), password: passwordOf('writer') }, 401);
+    await call('owner', 'open', { projectId });
+    for (const table of ['users', 'credentials', 'sessions', 'grants', 'invitations', 'operations']) {
+      assert.equal((await database.query(`SELECT 1 FROM swdr_team_${table} WHERE email = $1`, [email('writer')])).rowCount, 0);
+    }
+    assert.equal((await database.query('SELECT 1 FROM swdr_team_lines WHERE project_id = $1 AND author = $2',
+      [projectId, 'Deleted member'])).rowCount, 1);
   });
 });

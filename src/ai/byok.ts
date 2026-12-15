@@ -6,6 +6,7 @@ export const KEY_PROVIDERS = [
   { id: 'anthropic', label: 'Claude (Anthropic)', hint: 'sk-ant-…', where: 'console.anthropic.com → API keys' },
   { id: 'openai', label: 'OpenAI (GPT)', hint: 'sk-…', where: 'platform.openai.com → API keys' },
   { id: 'gemini', label: 'Google Gemini', hint: 'AIza…', where: 'aistudio.google.com → Get API key (free tier)' },
+  { id: 'xai', label: 'Grok (xAI)', hint: 'xai-…', where: 'console.x.ai → API keys' },
   { id: 'groq', label: 'Groq', hint: 'gsk_…', where: 'console.groq.com → API keys (free tier)' },
   { id: 'mistral', label: 'Mistral', hint: '…', where: 'console.mistral.ai → API keys' },
   { id: 'openrouter', label: 'OpenRouter', hint: 'sk-or-…', where: 'or use Connect OpenRouter' }

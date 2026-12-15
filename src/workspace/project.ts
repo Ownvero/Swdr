@@ -113,3 +113,7 @@ export function resolveSource(project: Project, source: SourceRef): DocumentMode
   }
   return document;
 }
+
+export function episodeLabel(episode: Episode | undefined): string {
+  return episode ? `S${episode.season}E${String(episode.number).padStart(2, '0')} · ${episode.title}` : '';
+}

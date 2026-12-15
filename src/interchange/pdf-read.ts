@@ -299,7 +299,14 @@ function readLines(fragments: TextFragment[]): string {
   return lines.map((line, index) => {
     const previous = lines[index - 1]?.[0];
     const gap = previous && Math.abs(previous.y - line[0].y) > Math.max(previous.size, line[0].size, 12) * 1.45 ? '\n' : '';
-    return gap + line.sort((a, b) => a.x - b.x).map(item => item.text).join(' ');
+    // Adjacent styled runs can split a single word. Only infer a word
+    // boundary for separated runs, keeping spaces already in the text.
+    return gap + line.sort((a, b) => a.x - b.x).map((item, position) => {
+      const before = line[position - 1];
+      if (!before || /\s$/.test(before.text) || /^\s/.test(item.text)) return item.text;
+      const end = before.x + Array.from(before.text).length * before.size * 0.6;
+      return (Math.abs(item.x - end) < before.size * 0.3 ? '' : ' ') + item.text;
+    }).join('');
   }).join('\n');
 }
 

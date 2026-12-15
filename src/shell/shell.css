@@ -88,3 +88,15 @@
   overscroll-behavior: contain;
 }
 
+
+.shell-wordmark { display: inline-flex; align-items: center; gap: var(--spacing-2); font-weight: 500; }
+.shell-wordmark img { width: 1.35em; height: 1.35em; border-radius: var(--radius-element); }
+.shell-content:not(.is-writing) {
+  background-color: color-mix(in srgb, var(--color-background-body) 52%, var(--color-background-surface));
+}
+.shell-content:not(.is-writing) .page-heading h1 { overflow-wrap: anywhere; }
+.shell-actions { min-width: 0; }
+@media (max-width: 32rem) {
+  .shell-wordmark { font-size: var(--font-size-lg); letter-spacing: .08em; }
+  .shell-actions > a:has(svg) { padding: var(--spacing-1); }
+}

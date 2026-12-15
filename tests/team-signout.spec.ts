@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/browser';
 
+// Keep request interception authoritative for this mock. A controlling worker bypasses
+// Playwright routes in WebKit. The real service worker is exercised in offline.spec.ts.
+test.use({ serviceWorkers: 'block' });
+
 type CachedDraft = { head: { version: number }; draft?: { manuscript: string } };
 
 async function teamCache(page: Page, value?: CachedDraft): Promise<CachedDraft | undefined> {

@@ -254,7 +254,7 @@ test('shows every element shortcut in the element menu and applies the choice', 
   await trigger.click();
   const menu = page.getByRole('menu');
   await expect(menu.getByText('Tab to switch')).toBeVisible();
-  for (const label of ['Scene heading', 'Action', 'Character', 'Parenthetical', 'Dialogue', 'Transition', 'Shot', 'Note', 'Act']) {
+  for (const label of ['Scene heading', 'Action', 'Character', 'Parenthetical', 'Dialogue', 'Transition', 'Shot', 'General', 'Cast List', 'Note', 'New Act']) {
     await expect(menu.getByRole('menuitem', { name: new RegExp(`^${label}\\b(?!ion)`) })).toBeVisible();
   }
   await expect(menu.getByRole('menuitem', { name: /^Transition/ })).toContainText('6');

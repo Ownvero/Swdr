@@ -25,41 +25,50 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { newId, sceneList } from '../model';
-import type { Asset, DocumentModel, Project, WorkspaceViewProps } from '../model';
-import { PhotoDrop } from '../production/media';
-import { addAssets, removeAssets } from '../production/photos';
+import { newId, sceneList, sourceFor } from '../model';
+import type { DocumentModel, Project, WorkspaceViewProps } from '../model';
+import { useAccess, ProPrompt } from '../workspace/access';
+import { CharacterProfile } from './CharacterProfile';
+import { CharacterFormDialog } from './CharacterForm';
+import { addAssets } from '../production/photos';
 import { PageHeader } from '../shell/PageHeader';
 import { ArcTimeline } from './ArcTimeline';
+import { CharacterLibrary } from './CharacterLibrary';
 import { CharacterDossier } from './CharacterDossier';
 import type { DossierPane } from './CharacterDossier';
 import { MajorEventsTimeline } from './MajorEventsTimeline';
 import { RelationshipWeb } from './RelationshipWeb';
+import { StoryOverview } from './StoryOverview';
+import { STORY_TABS } from '../shell/navigation';
+import { StoryLanes, ReviewPrompts } from './StoryLanes';
+import { TIMINGS, MARKERS, FACTS, validateDetails, type RecordDetails } from './record-review';
 import { StoryMap } from './StoryMap';
-import { downloadText, fields, fileStem, sourceDocument, sourceText } from './source';
+import { downloadText, fileStem, sourceDocument, sourceText } from './source';
 import {
-  allPairConnections, canonStates, characterConnections, characterSummaryStats, flashbacks, pairKey,
-  scanProjectScripts, scriptDiscoveryPreview, stageDoublingAnalysis, storyChecks
+  canonStates, flashbacks, pairKey,
+  scanProjectScripts, scriptDiscoveryPreview, stageDoublingAnalysis
 } from './series-analysis';
 import {
-  approveCanon, CHARACTER_STATUSES, continuityConflicts, deleteCharacter, deleteStoryPoint, getStory, KNOWLEDGE,
-  queryStory, RELATIONSHIP_BONDS, RELATIONSHIPS, relationshipStates, revealTime, reviewException, saveCharacter,
+  approveCanon, continuityConflicts, deleteCharacter, deleteStoryPoint, getStory, KNOWLEDGE,
+  queryStory, storyEvidenceInScope, RELATIONSHIP_BONDS, RELATIONSHIPS, relationshipStates, revealTime, reviewException, saveCharacter,
   saveStoryPoint, sceneMatrix, sortStory, STORY_KINDS
 } from './series-model';
 import type {
-  Character, CharacterStatus, KnowledgeState, RelationshipDirection, RelationshipState, SceneMatrixRow, StoryKind,
-  StoryPoint, StoryState
+  Character, KnowledgeState, RelationshipDirection, RelationshipState, SceneMatrixRow, StoryKind,
+  StoryPoint, StoryScope, StoryState
 } from './series-model';
-import { storyBillings, storyStructure } from './story-profile';
+import { storyStructure } from './story-profile';
+import { useStoryAnalysis } from './use-story-analysis';
 import type { StoryStructure } from './story-profile';
 import { Choice, Empty, FormError, Glyph, initialSource, Pane, SourceButton, SourceFields, Split, StoryDialog } from './StoryControls';
-import { CanonBadge, CharacterAvatar, EpisodeChip, PointRows, QuietDotTag, relationshipStyle, typeLabels } from './StoryParts';
+import { CharacterAvatar, PointRows, QuietDotTag, relationshipStyle, typeLabels } from './StoryParts';
 import type { CanonLookup, PointPrefill } from './StoryParts';
 
-const PANES = ['Relationship web', 'Story map', 'Event ledger', 'Characters', 'Scene matrix', 'Arcs and continuity'] as const;
+const PANES = ['Overview', 'Characters', 'Relationship web', 'Event ledger', 'Story map', 'Arcs and continuity', 'Scene matrix'] as const;
 type View = (typeof PANES)[number];
 
 const PANE_ICONS: Record<View, typeof Network> = {
+  Overview: Clapperboard,
   'Relationship web': Network,
   'Story map': LayoutGrid,
   'Event ledger': CalendarClock,
@@ -69,156 +78,15 @@ const PANE_ICONS: Record<View, typeof Network> = {
 };
 
 const viewSlug = (pane: View) => pane.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+function selectedPane(tab?: string): View {
+  const index = STORY_TABS.findIndex(title => title.toLowerCase() === tab);
+  return PANES[index] ?? PANES.find(pane => viewSlug(pane) === tab) ?? 'Overview';
+}
 
 interface EditorProps {
   project: Project;
   document: DocumentModel;
   close: () => void;
-}
-
-function CharacterFormDialog({ project, document, character, save, onDelete, onPhotoUpdate, close }: EditorProps & {
-  character?: Character;
-  save: (character: Character) => boolean;
-  onDelete?: (characterId: string) => void;
-  onPhotoUpdate: (added: Asset[], removedIds: ReadonlyArray<string | undefined>) => void;
-}) {
-  const billings = storyBillings(project.kind);
-  const [name, setName] = useState(character?.name ?? '');
-  const [role, setRole] = useState(character?.role ?? '');
-  const [billing, setBilling] = useState(character?.billing ?? billings[0]);
-  const [status, setStatus] = useState<CharacterStatus>(character?.status ?? 'Active');
-  const [bio, setBio] = useState(character?.bio ?? '');
-  const [motivation, setMotivation] = useState(character?.motivation ?? '');
-  const [conflict, setConflict] = useState(character?.conflict ?? '');
-  const [notes, setNotes] = useState(character?.notes ?? '');
-  const [aliases, setAliases] = useState(character?.aliases.join('\n') ?? '');
-  const [photoAssetId, setPhotoAssetId] = useState(character?.photoAssetId);
-  const [assetIds, setAssetIds] = useState<string[]>(character?.assetIds ?? []);
-  const [source, setSource] = useState(character?.source ?? initialSource(project, document));
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [error, setError] = useState('');
-
-  const previewCharacter: Character = {
-    id: character?.id ?? 'preview',
-    name: name.trim() || 'Character',
-    role,
-    motivation,
-    conflict,
-    aliases: fields(aliases),
-    source: source ?? initialSource(project, document)!,
-    photoAssetId,
-    portraitUrl: character?.portraitUrl
-  };
-
-  function saveCharacterForm() {
-    if (!name.trim() || !source) {
-      setError('Enter a name and choose an exact source line.');
-      return;
-    }
-    if (save({
-      id: character?.id ?? newId(),
-      name: name.trim(),
-      role: role.trim(),
-      billing: billing.trim() || undefined,
-      status,
-      bio: bio.trim() || undefined,
-      motivation: motivation.trim(),
-      conflict: conflict.trim(),
-      notes: notes.trim() || undefined,
-      aliases: fields(aliases),
-      photoAssetId,
-      portraitUrl: character?.portraitUrl,
-      assetIds: assetIds.length ? assetIds : undefined,
-      source
-    })) close();
-  }
-
-  return <StoryDialog
-    title={character ? `Edit ${character.name}` : 'Add character'}
-    subtitle="Characters stay anchored to the exact script line where the audience first meets them."
-    width={760}
-    onClose={close}
-    onSubmit={saveCharacterForm}
-    footer={<HStack gap={2} justify="between" align="center" wrap="wrap" style={{ width: '100%' }}>
-      {character && onDelete ? (
-        confirmDelete ? (
-          <HStack gap={2} align="center">
-            <Text type="supporting" size="xsm" style={{ color: 'var(--color-text-error)' }}>Remove from working draft?</Text>
-            <Button size="sm" variant="destructive" label="Confirm delete" onClick={() => { onDelete(character.id); close(); }} />
-            <Button size="sm" variant="ghost" label="Keep" onClick={() => setConfirmDelete(false)} />
-          </HStack>
-        ) : (
-          <Button size="sm" variant="ghost" icon={<Glyph icon={Trash2} size="xsm" />} label="Delete character" onClick={() => setConfirmDelete(true)} />
-        )
-      ) : <HStack />}
-      <HStack gap={2} justify="end">
-        <Button label="Cancel" onClick={close} />
-        <Button type="submit" variant="primary" label="Save character" isDisabled={!source || !name.trim()} />
-      </HStack>
-    </HStack>}
-  >
-    <HStack gap={5} align="start" wrap="wrap">
-      <VStack as="aside" gap={3} width={200} hAlign="start">
-        <CharacterAvatar project={project} character={previewCharacter} size={96} shape="rounded" />
-        <PhotoDrop
-          label={photoAssetId ? 'Replace portrait' : 'Upload portrait'}
-          description="PNG or JPEG · resized to 512px"
-          onAssets={assets => {
-            const added = assets[0];
-            if (!added) return;
-            onPhotoUpdate(assets, photoAssetId ? [photoAssetId] : []);
-            setPhotoAssetId(added.id);
-          }}
-        />
-        {photoAssetId && (
-          <Link onClick={() => {
-            onPhotoUpdate([], [photoAssetId]);
-            setPhotoAssetId(undefined);
-          }}>
-            <Glyph icon={Trash2} size="xsm" /> Remove portrait
-          </Link>
-        )}
-      </VStack>
-
-      <VStack gap={3} style={{ flex: '1 1 22rem', minWidth: 0 }}>
-        <Grid columns={{ minWidth: 180, repeat: 'fit' }} gap={3}>
-          <TextInput label="Name" value={name} onChange={setName} isRequired />
-          <TextInput label="Role" value={role} onChange={setRole} placeholder="Protagonist, Investigator, Mentor" />
-          <Choice
-            label="Billing"
-            value={billing}
-            onChange={setBilling}
-            options={billings.map(value => ({ value, label: value }))}
-          />
-          <Choice
-            label="Status"
-            value={status}
-            onChange={value => setStatus(value as CharacterStatus)}
-            options={CHARACTER_STATUSES.map(value => ({ value, label: value }))}
-          />
-        </Grid>
-        <TextArea label="Character overview" value={bio} onChange={setBio} rows={2} placeholder="One-sentence summary of who they are when the story begins." />
-        <TextArea label="Core motivation" value={motivation} onChange={setMotivation} rows={2} />
-        <TextArea label="Conflict" value={conflict} onChange={setConflict} rows={2} />
-        <Grid columns={{ minWidth: 180, repeat: 'fit' }} gap={3}>
-          <TextArea label="Aliases, one per line" value={aliases} onChange={setAliases} rows={2} />
-          <TextArea label="Writer notes" value={notes} onChange={setNotes} rows={2} />
-        </Grid>
-        <SourceFields project={project} value={source} onChange={setSource} />
-        {project.assets.length > 0 && <CheckboxList
-          label="Attached project files"
-          density="compact"
-          value={assetIds}
-          onChange={setAssetIds}
-        >
-          {project.assets.filter(asset => asset.id !== photoAssetId).slice(0, 8).map(asset => (
-            <CheckboxListItem key={asset.id} value={asset.id} label={asset.name} />
-          ))}
-        </CheckboxList>}
-        <FormError>{error}</FormError>
-      </VStack>
-    </HStack>
-  </StoryDialog>;
 }
 
 function PointFormDialog({ project, document, data, point, prefill, save, onDelete, close }: EditorProps & {
@@ -234,13 +102,17 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
   const [storyOrder, setStoryOrder] = useState<number>(point?.storyOrder ?? 10);
   const [title, setTitle] = useState(point?.title ?? prefill?.title ?? '');
   const [detail, setDetail] = useState(point?.detail ?? '');
-  const [source, setSource] = useState(point?.source ?? prefill?.source ?? initialSource(project, document));
+  const [source, setSource] = useState(point?.source ?? prefill?.source ?? initialSource(project, document, data.scope));
   const [people, setPeople] = useState<string[]>(initialParticipants);
   const [fromCharId, setFromCharId] = useState<string>(initialParticipants[0] ?? '');
   const [toCharId, setToCharId] = useState<string>(initialParticipants[1] ?? '');
   const [relationship, setRelationship] = useState<RelationshipState>(point?.relationship ?? prefill?.relationship ?? 'Trust');
   const [direction, setDirection] = useState<RelationshipDirection>(point?.direction ?? prefill?.direction ?? 'mutual');
   const [bond, setBond] = useState<string>(point?.bond ?? prefill?.bond ?? '');
+  const [details, setDetails] = useState<RecordDetails>({
+    storyline: point?.storyline, timing: point?.timing, marker: point?.marker, storyDate: point?.storyDate,
+    factType: point?.factType, subject: point?.subject, value: point?.value
+  });
   const [factKey, setFactKey] = useState(point?.factKey ?? '');
   const [knowledge, setKnowledge] = useState<KnowledgeState>(point?.knowledge ?? 'Confirmed');
   const [causeId, setCauseId] = useState(point?.causeId ?? '');
@@ -267,7 +139,21 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
       return;
     }
 
+    const fields: RecordDetails = {
+      ...details, marker: kind === 'event' || kind === 'arc' ? details.marker : undefined,
+      storyline: details.storyline?.trim() || undefined, storyDate: details.storyDate?.trim() || undefined,
+      subject: details.factType ? details.subject?.trim() : undefined,
+      value: details.factType ? details.value?.trim() : undefined
+    };
+    try { validateDetails(fields); } catch (error) {
+      setError(error instanceof Error ? error.message : 'Review the story fields.');
+      return;
+    }
+    // A projected record can omit a cause outside the current reveal. Preserve that link on edits.
+    const priorCause = point && !point.causeId ? getStory(project).draft.points.find(item => item.id === point.id)?.causeId : undefined;
     const ok = save({
+      ...point,
+      ...fields,
       id: point?.id ?? newId(),
       kind,
       title: title.trim(),
@@ -280,7 +166,7 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
       bond: kind === 'relationship' ? (bond.trim() || undefined) : undefined,
       knowledge: kind === 'knowledge' ? knowledge : undefined,
       factKey: kind === 'knowledge' ? factKey.trim() : undefined,
-      causeId: kind === 'event' || kind === 'arc' ? causeId || undefined : undefined
+      causeId: kind === 'event' || kind === 'arc' || kind === 'knowledge' ? causeId || priorCause : undefined
     });
     if (ok) close();
   }
@@ -394,7 +280,31 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
 
       <TextInput label={kind === 'knowledge' ? 'Fact or open question' : 'Title'} value={title} onChange={setTitle} placeholder={kind === 'relationship' ? 'e.g. Nora trusts Elias with the timetable' : undefined} isRequired />
       <TextArea label="Detail" value={detail} onChange={setDetail} rows={2} />
-      <SourceFields project={project} value={source} onChange={setSource} />
+      <details className="thread-fields">
+        <summary>Storyline, timing and continuity</summary>
+        <Grid columns={{ minWidth: 185, repeat: 'fit' }} gap={3}>
+          <TextInput label="Storyline" value={details.storyline ?? ''} placeholder="e.g. The disappearance"
+            onChange={storyline => setDetails({ ...details, storyline })} />
+          <TextInput label="Story date" placeholder="YYYY-MM-DD or approximate" value={details.storyDate ?? ''}
+            onChange={storyDate => setDetails({ ...details, storyDate })} />
+          <Choice label="Chronology" value={details.timing ?? ''}
+            options={[{ value: '', label: 'In sequence' }, ...TIMINGS.map(label => ({value:label, label}))]}
+            onChange={timing => setDetails({ ...details, timing: (timing || undefined) as RecordDetails['timing'] })} />
+          {(kind === 'event' || kind === 'arc') && <Choice label="Story beat" value={details.marker ?? ''}
+            options={[{ value: '', label: 'Unmarked' }, ...MARKERS.map(label => ({value:label, label}))]}
+            onChange={marker => setDetails({ ...details, marker: (marker || undefined) as RecordDetails['marker'] })} />}
+          <Choice label="Continuity fact" value={details.factType ?? ''}
+            options={[{ value: '', label: 'None' }, ...FACTS.map(label => ({value:label, label}))]}
+            onChange={factType => setDetails({ ...details, factType: (factType || undefined) as RecordDetails['factType'] })} />
+          {details.factType && <>
+            <TextInput label="Subject" placeholder="e.g. Nora" value={details.subject ?? ''}
+              onChange={subject => setDetails({ ...details, subject })} />
+            <TextInput label="Recorded value" value={details.value ?? ''}
+              onChange={value => setDetails({ ...details, value })} />
+          </>}
+        </Grid>
+      </details>
+      <SourceFields project={project} scope={data.scope} value={source} onChange={setSource} />
 
       {!isPairKind && characterOptions.length > 0 && <CheckboxList
         label={`Characters${minPeople ? ` · Select ${minPeople}` : ''}`}
@@ -416,11 +326,11 @@ function PointFormDialog({ project, document, data, point, prefill, save, onDele
           options={KNOWLEDGE.map(state => ({ value: state, label: state }))}
         />
       </Grid>}
-      {(kind === 'event' || kind === 'arc') && events.length > 0 && <Choice
-        label="Caused by"
+      {(kind === 'event' || kind === 'arc' || kind === 'knowledge') && events.length > 0 && <Choice
+        label={kind === 'knowledge' ? 'Discovery event' : 'Caused by'}
         value={causeId}
         onChange={setCauseId}
-        options={[{ value: '', label: 'No recorded cause' }, ...events.map(event => ({ value: event.id, label: event.title }))]}
+        options={[{ value: '', label: kind === 'knowledge' ? 'No linked discovery' : 'No recorded cause' }, ...events.map(event => ({ value: event.id, label: event.title }))]}
       />}
       <FormError>{error}</FormError>
     </VStack>
@@ -432,7 +342,7 @@ function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }
   structure: StoryStructure;
   draft: StoryState;
   asOfId?: string;
-  onImport: (characters: Character[], points: StoryPoint[]) => void;
+  onImport: (characters: Character[], points: StoryPoint[]) => boolean;
   close: () => void;
 }) {
   const scan = useMemo(() => scanProjectScripts(project, draft, structure.document?.id, asOfId), [asOfId, draft, project, structure.document?.id]);
@@ -444,9 +354,15 @@ function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }
   const [chosenChars, setChosenChars] = useState<string[]>(() => coreCastCues);
   const [charFilter, setCharFilter] = useState('');
   const [chosenApps, setChosenApps] = useState<string[]>(() => scan.newAppearances.slice(0, 16).map((_, i) => String(i)));
-  const [chosenLinks, setChosenLinks] = useState<string[]>(() =>
-    draft.characters.length === 0 ? scan.suggestedLinks.slice(0, 8).map(item => item.key) : []
-  );
+  const [chosenLinks, setChosenLinks] = useState<string[]>([]);
+  const [appearanceLimit, setAppearanceLimit] = useState(30);
+  const [importError, setImportError] = useState('');
+  const advanced = useAccess().has('intelligence');
+  const newCues = new Set(scan.newCharacters.map(item => item.cueName.toLocaleLowerCase('en-GB')));
+  const chosenCues = new Set(chosenChars.map(cue => cue.toLocaleLowerCase('en-GB')));
+  const availableLinks = advanced ? scan.suggestedLinks.filter(link =>
+    [link.aKey, link.bKey].every(key => !newCues.has(key) || chosenCues.has(key))) : [];
+  const selectedLinks = availableLinks.filter(link => chosenLinks.includes(link.key));
   const [mapNewCharScenes, setMapNewCharScenes] = useState(true);
 
   const visibleNewChars = useMemo(() => {
@@ -460,7 +376,7 @@ function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }
   }, [charFilter, scan.newCharacters]);
 
   function apply() {
-    if (chosenChars.length + chosenApps.length + chosenLinks.length === 0) return;
+    if (chosenChars.length + chosenApps.length + selectedLinks.length === 0) return;
     const newCharacters: Character[] = scan.newCharacters
       .filter(item => chosenChars.includes(item.cueName))
       .map(item => ({
@@ -479,9 +395,6 @@ function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }
     const idByKey = new Map<string, string>();
     for (const person of [...draft.characters, ...newCharacters]) {
       idByKey.set(person.name.trim().toLocaleLowerCase('en-GB'), person.id);
-      for (const alias of person.aliases) idByKey.set(alias.trim().toLocaleLowerCase('en-GB'), person.id);
-      const first = person.name.split(/\s+/)[0]?.trim().toLocaleLowerCase('en-GB');
-      if (first && !idByKey.has(first)) idByKey.set(first, person.id);
     }
 
     const newPoints: StoryPoint[] = scan.newAppearances
@@ -498,9 +411,9 @@ function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }
 
     // Also map scene appearances for newly imported characters in the same pass so Story Map & Scene Matrix populate immediately.
     if (mapNewCharScenes && newCharacters.length > 0) {
-      const followUp = scanProjectScripts(project, { ...draft, characters: [...draft.characters, ...newCharacters] }, structure.document?.id, asOfId);
+      const followUp = scanProjectScripts(project, { ...draft, scope: draft.scope, characters: [...draft.characters, ...newCharacters] }, structure.document?.id, asOfId);
       const newIds = new Set(newCharacters.map(item => item.id));
-      for (const app of followUp.newAppearances.filter(item => newIds.has(item.characterId)).slice(0, 260)) {
+      for (const app of followUp.newAppearances.filter(item => newIds.has(item.characterId))) {
         newPoints.push({
           id: newId(),
           kind: 'appearance',
@@ -513,29 +426,32 @@ function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }
       }
     }
 
-    // Seed optional shared-scene relationship links (anchored to their first shared scene) so the Relationship Web lights up immediately.
-    for (const link of scan.suggestedLinks.filter(item => chosenLinks.includes(item.key))) {
+    // Shared cues prove presence only. Writers can confirm an interaction here,
+    // then assign a relationship explicitly in the network.
+    for (const link of selectedLinks) {
       const aId = idByKey.get(link.aKey);
       const bId = idByKey.get(link.bKey);
-      if (!aId || !bId || aId === bId) continue;
+      if (!aId || !bId || aId === bId) {
+        setImportError('Review the selected speakers before confirming an interaction.');
+        return;
+      }
       newPoints.push({
         id: newId(),
-        kind: 'relationship',
-        title: link.title,
-        detail: `Seeded from ${link.sharedScenes} shared scene${link.sharedScenes === 1 ? '' : 's'} in the script. Refine the relationship state as you develop the draft.`,
+        kind: 'interaction',
+        title: link.aName + ' and ' + link.bName + ' interact',
+        detail: 'Confirmed by the writer at the cited scene.',
         participants: [aId, bId],
-        relationship: 'Trust',
         source: link.source,
         storyOrder: link.storyOrder
       });
     }
 
-    onImport(newCharacters, newPoints);
-    close();
+    if (onImport(newCharacters, newPoints)) close();
+    else setImportError('The script changed or a source is unavailable. No changes were saved. Reopen the scan and review the selections.');
   }
 
-  const totalSelected = chosenChars.length + chosenApps.length + chosenLinks.length;
-  const isEmpty = !scan.newCharacters.length && !scan.newAppearances.length && !scan.suggestedLinks.length;
+  const totalSelected = chosenChars.length + chosenApps.length + selectedLinks.length;
+  const isEmpty = !scan.newCharacters.length && !scan.newAppearances.length && !availableLinks.length;
 
   return <StoryDialog
     title="Scan scripts for characters & appearances"
@@ -553,7 +469,7 @@ function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }
           <Text type="supporting" color="secondary" size="xsm">Press</Text>
           <Kbd keys="enter" />
           <Text type="supporting" color="secondary" size="xsm">
-            to import ({chosenChars.length} cast{chosenLinks.length ? ` · ${chosenLinks.length} links` : ''})
+            to import ({chosenChars.length} cast{selectedLinks.length ? ` · ${selectedLinks.length} links` : ''})
           </Text>
         </HStack>
         <HStack gap={2} align="center">
@@ -569,10 +485,12 @@ function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }
       </HStack>
     )}
   >
+    <FormError>{importError}</FormError>
+    {scan.ambiguousCues.length > 0 && <Text>More than one profile matches {scan.ambiguousCues.join(', ')}. Resolve those aliases to map their appearances.</Text>}
     {isEmpty ? (
       <Empty
-        title="Scripts are already in sync"
-        description={`Every speaking character and scene appearance found in your script is already recorded in ${structure.terms.workspaceTitle}.`}
+        title={scan.ambiguousCues.length ? 'No unambiguous additions' : 'Scripts are already in sync'}
+        description={scan.ambiguousCues.length ? 'No new records selected.' : `Every speaking character and scene appearance found in your script is already recorded in ${structure.terms.workspaceTitle}.`}
       />
     ) : <VStack gap={4}>
       {scan.newCharacters.length > 0 && <VStack gap={2}>
@@ -621,19 +539,19 @@ function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }
         )}
         <CheckboxInput
           label="Also record scene appearances for imported characters"
-          description="Populates the Story map, Scene matrix and character presence heatmaps automatically."
+          description="Link each profile to the scenes where the character speaks."
           value={mapNewCharScenes}
           onChange={setMapNewCharScenes}
         />
       </VStack>}
 
-      {scan.suggestedLinks.length > 0 && <CheckboxList
-        label={`Shared-scene character links (${scan.suggestedLinks.length} recurring pairs)`}
+      {availableLinks.length > 0 && <CheckboxList
+        label={`Confirm interactions in the first shared scene (${availableLinks.length} pairs)`}
         density="compact"
         value={chosenLinks}
         onChange={setChosenLinks}
       >
-        {scan.suggestedLinks.map(item => (
+        {availableLinks.map(item => (
           <CheckboxListItem
             key={item.key}
             value={item.key}
@@ -643,21 +561,25 @@ function ScriptScanDialog({ project, structure, draft, asOfId, onImport, close }
         ))}
       </CheckboxList>}
 
-      {scan.newAppearances.length > 0 && <CheckboxList
-        label={`Unrecorded scene appearances (${scan.newAppearances.length})`}
-        density="compact"
-        value={chosenApps}
-        onChange={setChosenApps}
-      >
-        {scan.newAppearances.slice(0, 30).map((item, idx) => (
-          <CheckboxListItem
-            key={`${item.characterId}-${idx}`}
-            value={String(idx)}
-            label={`${item.episodeLabel} · ${item.characterName}`}
-            description={item.sceneHeading}
-          />
-        ))}
-      </CheckboxList>}
+      {scan.newAppearances.length > 0 && <>
+        <CheckboxList
+          label={`Unrecorded scene appearances (${scan.newAppearances.length})`}
+          density="compact"
+          value={chosenApps}
+          onChange={setChosenApps}
+        >
+          {scan.newAppearances.slice(0, appearanceLimit).map((item, idx) => (
+            <CheckboxListItem
+              key={`${item.characterId}-${idx}`}
+              value={String(idx)}
+              label={`${item.episodeLabel} · ${item.characterName}`}
+              description={item.sceneHeading}
+            />
+          ))}
+        </CheckboxList>
+        {appearanceLimit < scan.newAppearances.length &&
+          <Button size="sm" label="Show more appearances" onClick={() => setAppearanceLimit(appearanceLimit + 30)} />}
+      </>}
     </VStack>}
   </StoryDialog>;
 }
@@ -781,11 +703,6 @@ interface MatrixTableRow extends Record<string, unknown> {
   row: SceneMatrixRow;
 }
 
-interface CharacterTableRow extends Record<string, unknown> {
-  id: string;
-  character: Character;
-}
-
 interface StageLoadRow extends Record<string, unknown> {
   id: string;
   character: Character;
@@ -804,7 +721,7 @@ export function SeriesView({
   onTabChange,
   characterId,
   onCharacterChange,
-  storyAsOf,
+  storyAsOf, storyScope, onScopeChange,
   onAsOfChange
 }: WorkspaceViewProps & {
   /** The story workspace named in the address, e.g. story-map. */
@@ -813,25 +730,40 @@ export function SeriesView({
   /** Optional deep-linked character dossier id from the route or command palette. */
   characterId?: string;
   onCharacterChange?: (characterId?: string) => void;
+  storyScope?: StoryScope;
+  onScopeChange?: (scope: StoryScope) => void;
   storyAsOf?: string;
   onAsOfChange?: (asOf: string) => void;
 }) {
+  const access = useAccess();
+  const advanced = access.has('intelligence');
   const structure = useMemo(() => storyStructure(project, document.id), [project, document.id]);
   const units = structure.units;
   const currentUnit = structure.mode === 'episodic'
     ? units.find(item => item.id === document.episodeId) ?? units[0]
     : undefined;
-  const [group, setGroup] = useState(currentUnit?.groupNumber ?? 0);
-  const [exact, setExact] = useState('');
+  const [localScope, setLocalScope] = useState<StoryScope>({});
+  const filters = onScopeChange ? storyScope : localScope;
+  const applyScope = onScopeChange ?? setLocalScope;
+  const group = filters?.season ?? currentUnit?.groupNumber ?? 0;
+  const exact = filters?.episodeId ?? '';
+  const focusedScene = filters?.sceneId;
+  const setExact = (unit: string) => applyScope({ season: group, episodeId: unit || undefined });
   const [localAsOf, setLocalAsOf] = useState(currentUnit?.id ?? '');
   const asOf = onAsOfChange ? storyAsOf ?? currentUnit?.id ?? '' : localAsOf;
-  const setAsOf = onAsOfChange ?? setLocalAsOf;
+  const setAsOf = (id: string) => {
+    (onAsOfChange ?? setLocalAsOf)(id);
+    setExact('');
+    setForm(undefined);
+    setHighlightedEventId('');
+  };
   const [version, setVersion] = useState('');
-  const [localView, setLocalView] = useState<View>(() => PANES.find(pane => viewSlug(pane) === tab) ?? 'Relationship web');
-  const view = onTabChange ? PANES.find(pane => viewSlug(pane) === tab) ?? 'Relationship web' : localView;
+  const [localView, setLocalView] = useState<View>(() => selectedPane(tab));
+  const view = onTabChange ? selectedPane(tab) : localView;
   const setView = (next: View) => {
     setLocalView(next);
-    onTabChange?.(viewSlug(next));
+    onTabChange?.(STORY_TABS[PANES.indexOf(next)]?.toLowerCase() ?? viewSlug(next));
+    setHighlightedEventId('');
   };
 
   const [focusedPerson, setFocusedPerson] = useState(characterId ?? '');
@@ -854,8 +786,6 @@ export function SeriesView({
 
   const [dossierPane, setDossierPane] = useState<DossierPane>('Overview');
   const [order, setOrder] = useState<'reveal' | 'story'>('reveal');
-  const [characterSearch, setCharacterSearch] = useState('');
-  const [characterLayout, setCharacterLayout] = useState<'cards' | 'table'>('cards');
   const [highlightedEventId, setHighlightedEventId] = useState('');
   const [form, setForm] = useState<
     | { kind: 'character'; item?: Character }
@@ -865,13 +795,13 @@ export function SeriesView({
   const [error, setError] = useState('');
 
   const store = useMemo(() => getStory(project), [project]);
-  const canon = version === 'draft' ? undefined : store.canon.find(item => item.id === version) ?? store.canon.at(-1);
+  const canon = !advanced || version === 'draft' ? undefined : store.canon.find(item => item.id === version) ?? store.canon.at(-1);
   const scope = useMemo(() => ({
     season: group || undefined,
-    episodeId: exact || undefined,
+    episodeId: exact || undefined, sceneId: focusedScene,
     asOfId: asOf || undefined,
     documentId: structure.mode === 'script' ? structure.document?.id : undefined
-  }), [group, exact, asOf, structure.mode, structure.document?.id]);
+  }), [group, exact, focusedScene, asOf, structure.mode, structure.document?.id]);
   const data = useMemo(() => queryStory(project, canon?.data ?? store.draft, scope), [project, canon?.data, store.draft, scope]);
   const editable = !readOnly && !canon;
   const person = data.characters.find(item => item.id === focusedPerson) ?? data.characters[0];
@@ -882,11 +812,10 @@ export function SeriesView({
     [project, data.points, person?.id]
   );
   const selectPerson = (id: string) => setFocusedPerson(id);
-  const introOf = (item: Character) => structure.unitCodeOfSource(item.source);
-  const setEditPoint = editable ? (point: StoryPoint) => setForm({ kind: 'point', item: point }) : undefined;
-  const setCreatePoint = editable ? (prefill: PointPrefill) => setForm({ kind: 'point', prefill }) : undefined;
+  const setEditPoint = advanced && editable ? (point: StoryPoint) => setForm({ kind: 'point', item: point }) : undefined;
+  const setCreatePoint = advanced && editable ? (prefill: PointPrefill) => setForm({ kind: 'point', prefill }) : undefined;
   const displayDossier = dossier && Boolean(person);
-  const canonLookup: CanonLookup = useMemo(() => canon ? undefined : canonStates(store), [canon, store]);
+  const canonLookup: CanonLookup = useMemo(() => !advanced || canon ? undefined : canonStates(store), [advanced, canon, store]);
   const cutoffIndex = asOf ? units.findIndex(item => item.id === asOf) : units.length - 1;
   const scopeUnits = useMemo(
     () => units.filter(item => (!group || item.groupNumber === group) && (!exact || item.id === exact)),
@@ -901,31 +830,24 @@ export function SeriesView({
     [project, data.points]
   );
   const conflicts = useMemo(() => continuityConflicts(data.points), [data.points]);
-  const checks = useMemo(
-    () => storyChecks(project, data, revealedUnits, structure.document?.id),
-    [project, data, revealedUnits, structure.document?.id]
-  );
+  const analysis = useStoryAnalysis(project, data, revealedUnits, advanced);
+  const pending = advanced && !analysis;
+  const checks = analysis?.checks ?? [];
   const draftCount = useMemo(
-    () => canonLookup ? [...canonLookup.values()].filter(state => state !== 'approved').length : 0,
-    [canonLookup]
+    () => canonLookup ? [...data.points, ...data.characters].filter(item => canonLookup.get(item.id) !== 'approved').length : 0,
+    [canonLookup, data]
   );
-  const statsByChar = useMemo(() => new Map(
-    data.characters.map(item => [item.id, characterSummaryStats(project, data, item.id, structure.document?.id)] as const)
-  ), [project, data, structure.document?.id]);
-  const connectionsCountByChar = useMemo(() => new Map(
-    data.characters.map(item => [item.id, characterConnections(project, data, item.id, structure.document?.id).length] as const)
-  ), [project, data, structure.document?.id]);
   const pairSummaryMap = useMemo(
-    () => new Map(allPairConnections(project, data, structure.document?.id).map(item => [item.pairKey, item] as const)),
-    [project, data, structure.document?.id]
+    () => new Map((view === 'Characters' || view === 'Scene matrix' ? analysis?.network.list ?? [] : []).map(item => [item.pairKey, item] as const)),
+    [view, analysis]
   );
   const stageReport = useMemo(
-    () => project.kind === 'stage' ? stageDoublingAnalysis(project, data, structure.document?.id) : undefined,
-    [data, project, structure.document?.id]
+    () => advanced && view === 'Arcs and continuity' && project.kind === 'stage' ? stageDoublingAnalysis(project, data, structure.document?.id) : undefined,
+    [advanced, view, data, project, structure.document?.id]
   );
   const discovery = useMemo(
-    () => (store.draft.characters.length === 0 ? scriptDiscoveryPreview(project, structure.document?.id, scope.asOfId) : undefined),
-    [project, scope.asOfId, store.draft.characters.length, structure.document?.id]
+    () => (store.draft.characters.length === 0 ? scriptDiscoveryPreview(project, structure.document?.id, scope.asOfId, scope) : undefined),
+    [project, scope, store.draft.characters.length, structure.document?.id]
   );
 
   function change(action: (p: Project) => Project, message: string): boolean {
@@ -946,7 +868,8 @@ export function SeriesView({
   }
 
   function exportVisible() {
-    const content = { projectId: project.id, scope, canonId: canon?.id, data };
+    // Review reasons are private editorial notes, even when both cited lines are visible.
+    const content = { projectId: project.id, scope, canonId: canon?.id, data: asOf ? { ...data, exceptions: [] } : data };
     downloadText(`${fileStem(project.title)}-visible-story.json`, JSON.stringify(content, null, 2), 'application/json');
     onStatus('Visible story records exported.');
   }
@@ -977,60 +900,57 @@ export function SeriesView({
     <SegmentedControlItem value="story" label="Story time" />
   </SegmentedControl>;
 
-  const filteredCharacters = data.characters.filter(item => {
-    const needle = characterSearch.trim().toLocaleLowerCase('en-GB');
-    if (!needle) return true;
-    return [item.name, item.role, item.billing, item.motivation, ...item.aliases].some(value => value?.toLocaleLowerCase('en-GB').includes(needle));
-  });
+  const connectionsCountByChar = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const pair of pairSummaryMap.values()) {
+      for (const id of [pair.a.id, pair.b.id]) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }, [pairSummaryMap]);
 
-  const matrixRows = sceneMatrix(data.points);
+  const matrixRows = useMemo(() => view === 'Scene matrix' ? sceneMatrix(data.points) : [], [view, data.points]);
   const sceneHeadingFor = (row: SceneMatrixRow) => {
     const doc = sourceDocument(project, row.source);
     return doc ? sceneList(doc).find(scene => scene.id === row.source.sceneId)?.heading : undefined;
   };
 
-  const activeGroupLabel = group
-    ? structure.groups.find(item => item.number === group)?.label ?? `${structure.terms.groupLabel} ${group}`
-    : structure.mode === 'episodic'
-      ? structure.terms.allGroupsLabel
-      : structure.terms.structureBadge;
+  const sceneOptions = useMemo(() => {
+    if (!exact) return [];
+    const visible = storyEvidenceInScope(project, { ...scope, sceneId: undefined });
+    return project.documents.filter(doc => structure.mode === 'episodic' ? doc.episodeId === exact : doc.id === structure.document?.id)
+      .flatMap(doc => sceneList(doc).filter(scene => visible(sourceFor(project, doc, { sceneId: scene.id })))
+        .map(scene => ({ value: scene.id, label: `${scene.number} · ${scene.heading || 'Untitled scene'}` })));
+  }, [exact, scope, project, structure]);
+  const restricted = Boolean(asOf || group || exact || focusedScene);
+  const allowApproval = editable && !restricted && !!(store.draft.points.length || store.draft.characters.length);
+  const approvalTip = restricted ? 'Select Writer and all acts or seasons to review and approve the full draft.' : undefined;
+  const storyMapView = view === 'Story map' || view === 'Scene matrix';
+  const showTab = (next: View) => { setDossier(false); setView(next); };
+  const selectedEvent = eventRows.find(point => point.id === highlightedEventId);
 
-  const openThreadCount = useMemo(
-    () => checks.filter(check => check.kind === 'open-thread').length,
-    [checks]
-  );
-
-  return <VStack gap={5} id="main-content" className="swdr-page" aria-label={`${structure.terms.workspaceTitle} workspace`}>
+  return <VStack gap={5} id="main-content" className="swdr-page studio-story" aria-label={`${structure.terms.workspaceTitle} workspace`}>
     <PageHeader
-      eyebrow={`${project.title} · ${activeGroupLabel}`}
       title={displayDossier && person ? person.name : structure.terms.workspaceTitle}
       subtitle={displayDossier && person
-        ? [person.role, 'Character dossier'].filter(Boolean).join(' · ')
+        ? [person.role, advanced ? 'Character dossier' : 'Character profile'].filter(Boolean).join(' · ')
         : `${canon ? 'Approved canon' : 'Working draft'} · ${project.title}`}
       actions={<HStack gap={2} align="center" wrap="wrap">
-        {structure.groups.length > 0 && (
-          <Choice
-            label={structure.terms.groupLabel}
-            isLabelHidden
-            size="sm"
-            width={145}
-            value={String(group)}
-            onChange={value => { setGroup(Number(value)); setExact(''); }}
-            options={groupOptions}
-          />
-        )}
-        {units.length > 0 && (
-          <Choice
-            label={structure.terms.asOfLabel}
-            isLabelHidden
-            size="sm"
-            width={184}
-            value={asOf}
-            onChange={value => { setAsOf(value); setExact(''); }}
-            options={asOfOptions}
-          />
-        )}
-        {displayDossier && (
+        {units.length > 0 && <>
+          <SegmentedControl label="Story perspective" size="sm" value={asOf ? 'audience' : 'writer'}
+            onChange={value => {
+              if (value === 'writer') {
+                setAsOf('');
+                applyScope({ season: 0 });
+              } else setAsOf(currentUnit?.id ?? units[0].id);
+            }}>
+            <SegmentedControlItem label="Writer" value="writer" />
+            <SegmentedControlItem label="Audience" value="audience" />
+          </SegmentedControl>
+          <Choice label={structure.terms.asOfLabel} isLabelHidden size="sm" width={180}
+            value={asOf} onChange={setAsOf} options={asOfOptions}/>
+        </>}
+        {displayDossier && <Button size="sm" label="All characters" onClick={() => showTab('Characters')} />}
+        {displayDossier && advanced && (
           <Button
             size="sm"
             label="Relationship web"
@@ -1041,68 +961,49 @@ export function SeriesView({
       </HStack>}
     />
 
-    {!displayDossier && data.characters.length > 0 && (
-      <Card padding={0} style={{ background: 'var(--color-background-surface)', border: '1px solid var(--color-border)' }}>
-        <Grid columns={{ minWidth: 140, repeat: 'fit' }} gap={0}>
-          {[
-            { label: 'Cast in scope', value: String(data.characters.length), meta: `${structure.groups.length} ${structure.terms.groupLabel.toLowerCase()}${structure.groups.length === 1 ? '' : 's'}` },
-            { label: 'Relationships', value: String(pairSummaryMap.size), meta: `${edges.length} active state${edges.length === 1 ? '' : 's'}` },
-            { label: structure.mode === 'episodic' ? 'Episodes' : 'Scenes mapped', value: String(revealedUnits.length), meta: `of ${units.length} visible` },
-            { label: conflicts.length ? 'Canon conflicts' : 'Open threads', value: String(conflicts.length || openThreadCount), meta: conflicts.length ? 'Needs review' : openThreadCount ? 'Awaiting payoff' : 'All resolved', highlight: conflicts.length > 0 }
-          ].map((stat, idx) => (
-            <VStack
-              key={stat.label}
-              gap={0.5}
-              style={{
-                padding: 'var(--spacing-3) var(--spacing-4)',
-                borderLeft: idx > 0 ? '1px solid var(--color-border)' : undefined
-              }}
-            >
-              <Text type="supporting" color="secondary" size="xsm">{stat.label}</Text>
-              <HStack gap={2} align="end">
-                <Text
-                  size="lg"
-                  weight="semibold"
-                  style={{
-                    fontVariantNumeric: 'tabular-nums',
-                    color: stat.highlight ? 'var(--color-text-error)' : 'var(--color-text-primary)'
-                  }}
-                >
-                  {stat.value}
-                </Text>
-                <Text type="supporting" color="secondary" size="xsm" style={{ fontVariantNumeric: 'tabular-nums' }}>{stat.meta}</Text>
-              </HStack>
-            </VStack>
-          ))}
-        </Grid>
-      </Card>
+    {!displayDossier && (
+      <TabList value={view === 'Scene matrix' ? 'Story map' : view} onChange={value => setView(value as View)} hasDivider aria-label="Series workspaces">
+        {(advanced ? STORY_TABS : STORY_TABS.slice(0, 2)).map((label, index) => {
+          const pane = PANES[index];
+          return <Tab key={pane} value={pane} label={label} icon={<Glyph icon={PANE_ICONS[pane]} size="sm" />}
+            endContent={pane === 'Characters' && data.characters.length > 0 ? <Badge variant="neutral" label={String(data.characters.length)} />
+              : pane === 'Arcs and continuity' && conflicts.length > 0 ? <Badge variant="warning" label={String(conflicts.length)} /> : undefined}/>;
+        })}
+      </TabList>
     )}
-
-    {!canon && draftCount > 0 && (
-      <Banner
-        status="warning"
-        title={`${draftCount} record${draftCount === 1 ? '' : 's'} not yet approved as canon`}
-        description="Working draft records carry a draft tag and stay separate from approved canon snapshots until you approve them."
-        endContent={editable ? (
-          <Button
-            variant="primary"
-            size="sm"
-            label="Approve canon"
-            icon={<Glyph icon={CheckCircle2} size="xsm" />}
-            isDisabled={!store.draft.points.length && !store.draft.characters.length}
-            onClick={() => {
-              if (change(approveCanon, 'Approved canon snapshot saved.')) setVersion('');
-            }}
-          />
-        ) : undefined}
-      />
-    )}
+    <HStack gap={2} align="center" wrap="wrap" className="story-filters" role="group" aria-label="Story scope">
+      {structure.groups.length > 0 && <Choice label={structure.terms.groupLabel} isLabelHidden size="sm" width={138}
+        value={String(group)} onChange={value => { applyScope({ season: Number(value) }); setHighlightedEventId(''); }} options={groupOptions} />}
+      {units.length > 0 && <Choice label={structure.terms.exactFilterLabel} isLabelHidden size="sm" width={192}
+        value={exact} onChange={setExact} options={exactFilterOptions} />}
+      {exact && (sceneOptions.length > 1 || focusedScene) && <Choice label="Scene in scope" isLabelHidden size="sm" width={194}
+        value={focusedScene ?? ''} onChange={value => applyScope({ season: group, episodeId: exact, sceneId: value || undefined })}
+        options={[{ value: '', label: 'All scenes' }, ...sceneOptions]} />}
+      {advanced && <Choice label="Canon or draft" isLabelHidden size="sm" width={154}
+        value={canon?.id ?? 'draft'} onChange={value => { setVersion(value); setForm(undefined); }} options={versionOptions} />}
+      <Button variant="ghost" size="sm" label="Export visible story" icon={<Glyph icon={Download} size="xsm" />} onClick={exportVisible} />
+      {advanced && storyMapView && !displayDossier && <Button size="sm" label={view === 'Scene matrix' ? 'Storylines' : 'Scene matrix'}
+        onClick={() => setView(view === 'Scene matrix' ? 'Story map' : 'Scene matrix')} />}
+    </HStack>
+    {editable && <HStack align="center" gap={2} wrap="wrap">
+      <Button size="sm" label="Scan scripts" icon={<Glyph icon={ScanSearch} size="xsm" />} onClick={() => setForm({ kind: 'scan' })} />
+      <Button size="sm" label={displayDossier ? 'Edit character' : 'Add character'}
+        isDisabled={Boolean(scope.asOfId)} tooltip={scope.asOfId ? 'Choose Writer to edit character details.' : undefined}
+        icon={<Glyph icon={Plus} size="xsm" />} onClick={() => setForm({ kind: 'character', item: displayDossier ? person : undefined })} />
+      {advanced && <>
+        <Button size="sm" label="Add record" variant="primary" icon={<Glyph icon={Plus} size="xsm" />} onClick={() => setForm({ kind: 'point' })} />
+        <Button size="sm" variant="ghost" label="Approve canon" icon={<Glyph icon={CheckCircle2} size="xsm" />}
+          isDisabled={!allowApproval} tooltip={approvalTip}
+          onClick={() => { if (allowApproval && change(approveCanon, 'Approved canon snapshot saved.')) setVersion(''); }} />
+        {draftCount > 0 && <Text type="supporting" color="secondary">{draftCount} record{draftCount === 1 ? '' : 's'} not yet approved as canon</Text>}
+      </>}
+    </HStack>}
 
     {editable && discovery && discovery.speakingRoles > 0 && (
       <Banner
         status="info"
         title={`Found ${discovery.speakingRoles} speaking character${discovery.speakingRoles === 1 ? '' : 's'} across ${discovery.scenes} scene${discovery.scenes === 1 ? '' : 's'} in ${project.title}`}
-        description={`${discovery.groups} ${discovery.groups === 1 ? discovery.groupLabel : `${discovery.groupLabel}s`} detected${discovery.sharedPairs ? ` · ${discovery.sharedPairs} shared-scene pair${discovery.sharedPairs === 1 ? '' : 's'}` : ''}${discovery.topNames.length ? ` (${discovery.topNames.join(', ')})` : ''}. Scan the script to populate your Relationship web, Story map, Character dossiers and Scene matrix in one step.`}
+        description={`${discovery.groups} ${discovery.groups === 1 ? discovery.groupLabel : `${discovery.groupLabel}s`} detected${discovery.sharedPairs ? ` · ${discovery.sharedPairs} shared-scene pair${discovery.sharedPairs === 1 ? '' : 's'}` : ''}${discovery.topNames.length ? ` (${discovery.topNames.join(', ')})` : ''}. Review the lines before adding characters and shared scenes to the draft.`}
         endContent={
           <Button
             variant="primary"
@@ -1115,82 +1016,15 @@ export function SeriesView({
       />
     )}
 
-    <VStack gap={3}>
-      {!displayDossier && (
-        <TabList value={view} onChange={value => setView(value as View)} hasDivider aria-label="Series workspaces">
-          {PANES.map(pane => (
-            <Tab
-              key={pane}
-              value={pane}
-              label={pane}
-              icon={<Glyph icon={PANE_ICONS[pane]} size="sm" />}
-              endContent={pane === 'Characters' && data.characters.length > 0 ? <Badge variant="neutral" label={String(data.characters.length)} />
-                : pane === 'Arcs and continuity' && conflicts.length > 0 ? <Badge variant="warning" label={String(conflicts.length)} />
-                : undefined}
-            />
-          ))}
-        </TabList>
-      )}
-
-      <HStack gap={2} align="center" justify="between" wrap="wrap">
-        <HStack gap={2} align="center" wrap="wrap">
-          {units.length > 0 && (
-            <Choice
-              label={structure.terms.exactFilterLabel}
-              isLabelHidden
-              size="sm"
-              width={215}
-              value={exact}
-              onChange={setExact}
-              options={exactFilterOptions}
-            />
-          )}
-          <Choice
-            label="Canon or draft"
-            isLabelHidden
-            size="sm"
-            width={160}
-            value={canon?.id ?? 'draft'}
-            onChange={value => { setVersion(value); setForm(undefined); }}
-            options={versionOptions}
-          />
-          <Button size="sm" label="Export visible story" icon={<Glyph icon={Download} size="xsm" />} onClick={exportVisible} />
-        </HStack>
-
-        {editable && <HStack gap={2} align="center" wrap="wrap">
-          <Button size="sm" label="Scan scripts" icon={<Glyph icon={ScanSearch} size="xsm" />} onClick={() => setForm({ kind: 'scan' })} />
-          <Button
-            size="sm"
-            label={displayDossier ? 'Edit character' : 'Add character'}
-            icon={<Glyph icon={Plus} size="xsm" />}
-            onClick={() => setForm({ kind: 'character', item: displayDossier ? person : undefined })}
-          />
-          <Button size="sm" label="Add record" icon={<Glyph icon={Plus} size="xsm" />} onClick={() => setForm({ kind: 'point' })} />
-          <Button
-            size="sm"
-            variant="primary"
-            label="Approve canon"
-            isDisabled={!store.draft.points.length && !store.draft.characters.length}
-            onClick={() => {
-              if (change(approveCanon, 'Approved canon snapshot saved.')) setVersion('');
-            }}
-          />
-        </HStack>}
-      </HStack>
-    </VStack>
-
     <FormError>{error}</FormError>
 
-    {form?.kind === 'character' && (
+    {form?.kind === 'character' && !scope.asOfId && (
       <CharacterFormDialog
         key={form.item?.id ?? 'new-character'}
         project={project}
         document={document}
         character={form.item}
         close={() => setForm(undefined)}
-        onPhotoUpdate={(added, removed) => {
-          onProjectChange(currentProject => removeAssets(addAssets(currentProject, added), removed));
-        }}
         onDelete={id => {
           if (change(p => deleteCharacter(p, id), 'Character removed from working draft.')) {
             if (focusedPerson === id) {
@@ -1199,20 +1033,20 @@ export function SeriesView({
             }
           }
         }}
-        save={character => {
-          const saved = change(p => saveCharacter(p, character), 'Character saved.');
+        save={(character, added) => {
+          const saved = change(p => saveCharacter(addAssets(p, added), character), 'Character saved.');
           if (saved) setFocusedPerson(character.id);
           return saved;
         }}
       />
     )}
 
-    {form?.kind === 'point' && (
+    {advanced && form?.kind === 'point' && (
       <PointFormDialog
         key={form.item?.id ?? `new-${form.prefill?.kind ?? 'record'}-${form.prefill?.participants?.join('-') ?? ''}`}
         project={project}
         document={document}
-        data={store.draft}
+        data={data}
         point={form.item}
         prefill={form.prefill}
         close={() => setForm(undefined)}
@@ -1228,21 +1062,23 @@ export function SeriesView({
         draft={data}
         asOfId={scope.asOfId}
         close={() => setForm(undefined)}
-        onImport={(newChars, newPoints) => {
-          change(currentProject => {
-            let next = currentProject;
-            for (const character of newChars) next = saveCharacter(next, character);
-            for (const point of newPoints) {
-              try { next = saveStoryPoint(next, point); } catch { /* skip invalid out-of-order point */ }
-            }
-            return next;
-          }, `Imported ${newChars.length + newPoints.length} script records to working draft.`);
-        }}
+        onImport={(newChars, newPoints) => change(currentProject => {
+          let next = currentProject;
+          for (const character of newChars) next = saveCharacter(next, character);
+          for (const point of newPoints) next = saveStoryPoint(next, point);
+          return next;
+        }, `Imported ${newChars.length + newPoints.length} script records to working draft.`)}
       />
     )}
 
-    {displayDossier && person ? (
+    {pending && <Text role="status" color="secondary">Checking story evidence…</Text>}
+    {!advanced && displayDossier && person ? (
+      <CharacterProfile project={project} data={data} person={person} onOpen={onOpenSource} />
+    ) : !advanced && view !== 'Overview' && view !== 'Characters' ? (
+      <ProPrompt feature="intelligence" />
+    ) : pending && (displayDossier || view !== 'Relationship web') ? null : displayDossier && person && analysis ? (
       <CharacterDossier
+        network={analysis.network}
         project={project}
         structure={structure}
         person={person}
@@ -1254,13 +1090,17 @@ export function SeriesView({
         onOpen={onOpenSource}
         onEdit={setEditPoint}
         onCreatePoint={setCreatePoint}
-        onEditCharacter={editable ? () => setForm({ kind: 'character', item: person }) : undefined}
+        onEditCharacter={editable && !scope.asOfId ? () => setForm({ kind: 'character', item: person }) : undefined}
         onSelectPerson={id => { selectPerson(id); openDossier(id); }}
         canon={canonLookup}
       />
     ) : <>
+      {!advanced && <HStack><ProPrompt feature="intelligence" compact /></HStack>}
+      {view === 'Overview' && <StoryOverview advanced={advanced} project={project} data={data} units={revealedUnits}
+        structure={structure} checks={checks} conflicts={conflicts.length} onOpen={onOpenSource} onDossier={openDossier} onTab={setView} />}
       {view === 'Relationship web' && <VStack gap={5}>
         <RelationshipWeb
+          network={analysis?.network}
           project={project}
           structure={structure}
           person={person}
@@ -1269,7 +1109,7 @@ export function SeriesView({
           interactions={interactions}
           points={data.points}
           select={selectPerson}
-          dossier={() => openDossier()}
+          dossier={openDossier} scope={scope} units={scopeUnits} onAsOfChange={setAsOf}
           onOpen={onOpenSource}
           onEdit={setEditPoint}
           onCreatePoint={setCreatePoint}
@@ -1290,7 +1130,8 @@ export function SeriesView({
         />
       </VStack>}
 
-      {view === 'Story map' && (
+      {view === 'Story map' && <VStack gap={5}>
+        <StoryLanes project={project} structure={structure} data={data} order="reveal" draftBeats={!canon} onOpen={onOpenSource} onEdit={setEditPoint} />
         <StoryMap
           project={project}
           structure={structure}
@@ -1302,7 +1143,7 @@ export function SeriesView({
           states={canonLookup}
           onDossier={id => { selectPerson(id); openDossier(id); }}
         />
-      )}
+      </VStack>}
 
       {view === 'Event ledger' && <Pane
         title="Event ledger"
@@ -1313,6 +1154,7 @@ export function SeriesView({
         actions={orderToggle}
         padding={5}
       >
+        <StoryLanes key={order} project={project} structure={structure} data={data} order={order} onOpen={onOpenSource} onEdit={setEditPoint} />
         <Chronology
           project={project}
           structure={structure}
@@ -1322,7 +1164,7 @@ export function SeriesView({
           onSelect={setHighlightedEventId}
         />
         <PointRows
-          rows={highlightedEventId ? eventRows.filter(point => point.id === highlightedEventId) : eventRows}
+          rows={selectedEvent ? [selectedEvent] : eventRows}
           project={project}
           onOpen={onOpenSource}
           onEdit={setEditPoint}
@@ -1336,139 +1178,20 @@ export function SeriesView({
         </HStack>}
       </Pane>}
 
-      {view === 'Characters' && <Pane
-        title="Characters"
-        description={`${data.characters.length} character${data.characters.length === 1 ? '' : 's'} visible in this scope`}
-        actions={<HStack gap={2} align="center" wrap="wrap">
-          <TextInput
-            label="Search characters"
-            isLabelHidden
-            type="search"
-            size="sm"
-            width={220}
-            placeholder="Search name, role or alias"
-            hasClear
-            value={characterSearch}
-            onChange={setCharacterSearch}
-          />
-          <SegmentedControl label="Character layout" size="sm" value={characterLayout} onChange={value => setCharacterLayout(value as 'cards' | 'table')}>
-            <SegmentedControlItem value="cards" label="Cards" />
-            <SegmentedControlItem value="table" label="Table" />
-          </SegmentedControl>
-        </HStack>}
-        padding={5}
-      >
-        {filteredCharacters.length > 0 ? (
-          characterLayout === 'cards' ? (
-            <Grid columns={{ minWidth: 260, repeat: 'fill' }} gap={4}>
-              {filteredCharacters.map(item => {
-                const stats = statsByChar.get(item.id);
-                const connCount = connectionsCountByChar.get(item.id) ?? 0;
-                return <Card role="article" key={item.id} variant="muted" padding={4}>
-                  <VStack gap={3} minHeight="100%" justify="between">
-                    <VStack gap={2}>
-                      <HStack gap={3} align="center">
-                        <CharacterAvatar project={project} character={item} size={60} shape="rounded" decorative />
-                        <VStack gap={0.5} style={{ minWidth: 0, flex: 1 }}>
-                          <HStack gap={1.5} align="center" wrap="wrap">
-                            <Heading level={3}>{item.name}</Heading>
-                            {item.status && item.status !== 'Active' && <QuietDotTag label={item.status} />}
-                          </HStack>
-                          <Text type="supporting" color="secondary" size="sm">
-                            {[item.role || 'Character', item.billing].filter(Boolean).join(' · ')}
-                          </Text>
-                        </VStack>
-                      </HStack>
-                      {(item.bio || item.motivation) && (
-                        <Text type="supporting" color="secondary" maxLines={2}>{item.bio || item.motivation}</Text>
-                      )}
-                      <HStack gap={2} align="center" wrap="wrap">
-                        <QuietDotTag label={`Introduced ${introOf(item)}`} mono />
-                        <Text type="supporting" color="secondary" size="xsm">
-                          {stats?.records ?? 0} record{(stats?.records ?? 0) === 1 ? '' : 's'} · {connCount} connection{connCount === 1 ? '' : 's'}
-                        </Text>
-                        <CanonBadge id={item.id} states={canonLookup} />
-                      </HStack>
-                    </VStack>
-
-                    <HStack gap={2} align="center" justify="between" wrap="wrap">
-                      <Button size="sm" variant="primary" label="Open dossier" onClick={() => { selectPerson(item.id); openDossier(item.id); }} />
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        label="Focus in web"
-                        onClick={() => { selectPerson(item.id); setView('Relationship web'); }}
-                      />
-                    </HStack>
-                  </VStack>
-                </Card>;
-              })}
-            </Grid>
-          ) : (
-            <Table<CharacterTableRow>
-              density="compact"
-              hasHover
-              idKey="id"
-              data={filteredCharacters.map(character => ({ id: character.id, character }))}
-              columns={[
-                {
-                  key: 'character',
-                  header: 'Character',
-                  width: proportional(3, { minWidth: 200 }),
-                  renderCell: ({ character }) => (
-                    <HStack gap={3} align="center">
-                      <CharacterAvatar project={project} character={character} size={36} decorative />
-                      <VStack gap={0} hAlign="start">
-                        <Link onClick={() => { selectPerson(character.id); openDossier(character.id); }}>
-                          <Text weight="semibold">{character.name}</Text>
-                        </Link>
-                        <Text type="supporting" color="secondary" size="xsm">{character.role || 'Character'}</Text>
-                      </VStack>
-                    </HStack>
-                  )
-                },
-                {
-                  key: 'intro',
-                  header: 'Introduced',
-                  width: pixel(120),
-                  renderCell: ({ character }) => <EpisodeChip project={project} episodeId={character.source.episodeId} source={character.source} />
-                },
-                {
-                  key: 'records',
-                  header: 'Records',
-                  width: pixel(84),
-                  align: 'end',
-                  renderCell: ({ character }) => <Text weight="semibold">{statsByChar.get(character.id)?.records ?? 0}</Text>
-                },
-                {
-                  key: 'links',
-                  header: 'Links',
-                  width: pixel(76),
-                  align: 'end',
-                  renderCell: ({ character }) => connectionsCountByChar.get(character.id) ?? 0
-                },
-                {
-                  key: 'actions',
-                  header: 'Dossier',
-                  width: pixel(130),
-                  align: 'end',
-                  renderCell: ({ character }) => (
-                    <Button size="sm" label="Open dossier" onClick={() => { selectPerson(character.id); openDossier(character.id); }} />
-                  )
-                }
-              ]}
-            />
-          )
-        ) : (
-          <Empty
-            title={data.characters.length ? 'No matching characters' : 'No characters in this view'}
-            description={data.characters.length ? 'Try a different search term or broaden the scope.' : 'Add characters or scan your script to populate the cast register.'}
-          />
-        )}
-      </Pane>}
+      {view === 'Characters' && <CharacterLibrary
+        advanced={advanced}
+        key={asOf}
+        project={project}
+        data={data}
+        structure={structure}
+        canon={canonLookup}
+        connections={connectionsCountByChar}
+        open={id => { selectPerson(id); openDossier(id); }}
+        focus={id => { selectPerson(id); setView('Relationship web'); }}
+      />}
 
       {view === 'Scene matrix' && <Pane
-        title="Scene and interaction matrix"
+        title="Scene and interaction matrix" label="Scene matrix"
         description={`${matrixRows.length} scene${matrixRows.length === 1 ? '' : 's'} with recorded appearances or interactions`}
         padding={5}
       >
@@ -1580,6 +1303,7 @@ export function SeriesView({
       </Pane>}
 
       {view === 'Arcs and continuity' && <VStack gap={5}>
+        <ReviewPrompts project={project} structure={structure} data={data} onOpen={onOpenSource} onEdit={setEditPoint} />
         <ArcTimeline
           project={project}
           structure={structure}
@@ -1722,20 +1446,22 @@ export function SeriesView({
                           </HStack>
                           {exception && <QuietDotTag dotColor="var(--color-success)" label="Reviewed exception" />}
                         </HStack>
+                        {!exception && <Text color="secondary" type="supporting">Compare the sources and story times. Edit a record or mark an intentional exception.</Text>}
                         <VStack gap={1.5}>
                           {problem.records.map(point => (
                             <HStack key={point.id} gap={2} align="center" justify="between" wrap="wrap">
-                              <Text type="supporting">{sourceText(project, point.source) || point.title}</Text>
+                              <Text type="supporting">{point.value && <strong>{point.value} · </strong>}{sourceText(project, point.source) || point.title}</Text>
+                              {setEditPoint && <Button size="sm" variant="ghost" label="Edit record" onClick={() => setEditPoint(point)} />}
                               <SourceButton project={project} source={point.source} onOpen={onOpenSource} />
                             </HStack>
                           ))}
                         </VStack>
-                        {exception && (
+                        {exception && !asOf && (
                           <Text type="supporting" color="secondary">
                             <Text as="span" weight="semibold" type="supporting">Reviewed exception</Text> · {exception.reason}
                           </Text>
                         )}
-                        {editable && (
+                        {editable && !asOf && (
                           <ConflictReviewForm
                             defaultValue={exception?.reason}
                             onSave={reason => change(p => reviewException(p, problem.id, reason, problem.records.map(point => point.id)), 'Continuity exception reviewed.')}

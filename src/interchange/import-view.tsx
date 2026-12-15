@@ -1,3 +1,8 @@
+import { useAccess } from '../workspace/access';
+import { Button } from '@astryxdesign/core/Button';
+import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
 import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpFromLine, FileText, FolderPlus, Layers, ListOrdered, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BLOCK_KINDS, newId, PROJECT_KINDS, sceneList } from '../model';
@@ -6,8 +11,7 @@ import { paginateDocument } from '../writing/layout';
 import { timedRows, timingLabel } from '../writing/av-timing';
 import { inferSeriesTitle, orderedFolders, parseEpisodeFromFilename } from '../workspace/organize';
 import type { BatchImportEntry } from '../workspace/organize';
-import { MAX_FILE_BYTES } from './container';
-import { fileFormats, pathExtension, readImport } from './intake';
+import { checkImportSize, fileFormats, pathExtension, readImport } from './intake';
 import type { IntakeResult } from './intake';
 import { acceptAvRevision, acceptRevision, reviewAvRevision, reviewRevision } from './reconcile';
 import { elementLabel } from './screenplay';
@@ -93,7 +97,7 @@ function isEpisodicKind(kind: ProjectKind): boolean {
 }
 
 async function readBytes(file: File, signal: AbortSignal): Promise<Uint8Array> {
-  if (file.size > MAX_FILE_BYTES) throw new Error('This file exceeds the 24 MB import limit.');
+  checkImportSize(file.name, file.size);
   const reader = file.stream().getReader();
   const bytes = new Uint8Array(file.size);
   const cancel = () => { void reader.cancel().catch(() => undefined); };
@@ -117,6 +121,7 @@ async function readBytes(file: File, signal: AbortSignal): Promise<Uint8Array> {
 
 function patchBlock(block: Block, text: string, kind: BlockKind): Block {
   const next = { ...block, kind, text };
+  if (block.text !== text || block.kind !== kind) delete next.fdxRuns;
   if (kind === 'scene') next.sceneId ??= newId();
   else {
     delete next.sceneId;
@@ -135,7 +140,24 @@ function sortBatchRows(rows: BatchRow[]): BatchRow[] {
   return [...ready, ...failed];
 }
 
+function UnlockBackup({ unlock }: { unlock: (phrase: string) => void }) {
+  const [phrase, setPhrase] = useState('');
+  return <VStack as="form" gap={4} hAlign="start" style={{ maxWidth: '28rem' }}
+    onSubmit={event => { event.preventDefault(); if (phrase) unlock(phrase); }}>
+    <h2>Unlock encrypted backup</h2>
+    <Text>Enter the original passphrase to review this backup on your device. SWDR cannot recover a lost passphrase.</Text>
+    <TextInput label="Backup passphrase" type="password" autoComplete="off" hasAutoFocus width="100%" value={phrase} onChange={setPhrase} />
+    <Button label="Unlock backup" type="submit" variant="primary" isDisabled={!phrase} />
+  </VStack>;
+}
+
 export function ImportView({ project, projects = [], document, initialTab, onImportDocument, onImportBatch, onRestoreProject, onStatus, onCancel }: Props) {
+  const access = useAccess();
+  function checkFormat(file: File) {
+    if (pathExtension(file.name) === 'fdx' && !access.has('fdx')) {
+      throw new Error('Final Draft import requires Pro. You can import a Fountain or PDF copy in Free.');
+    }
+  }
   const chooser = useRef<HTMLInputElement>(null);
   const seriesChooser = useRef<HTMLInputElement>(null);
   const current = useRef<AbortController | undefined>(undefined);
@@ -199,6 +221,7 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
 
   const projectFolders = useMemo(() => project ? orderedFolders(project) : [], [project]);
   const file = files[index];
+  const encrypted = file && pathExtension(file.name) === 'swdrx';
   const review: Review | undefined = result?.type === 'archive' ? undefined : result;
   const isAv = draft?.kind === 'av';
   const needsMapping = missing.some(field => field !== avFields.duration || !timingOptional);
@@ -248,7 +271,7 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
     void load(queue[0], mode);
   }
 
-  async function load(next: File, as: ImportMode) {
+  async function load(next: File, as: ImportMode, passphrase?: string) {
     current.current?.abort();
     const controller = new AbortController();
     current.current = controller;
@@ -256,8 +279,10 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
     setError('');
     setPending(true);
     try {
+      if (pathExtension(next.name) === 'swdrx' && passphrase === undefined) return;
+      checkFormat(next);
       const bytes = await readBytes(next, controller.signal);
-      const parsed = await readImport(next.name, bytes, as, controller.signal);
+      const parsed = await readImport(next.name, bytes, as, controller.signal, passphrase);
       controller.signal.throwIfAborted();
       setResult(parsed);
       if (parsed.type === 'script') {
@@ -315,6 +340,7 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
         setBatchReading({ done: i, total: capped.length, currentName: item.name });
         const parsedName = parseEpisodeFromFilename(item.name, startingEp + i, defaultSeason);
         try {
+          checkFormat(item);
           const bytes = await readBytes(item, controller.signal);
           const parsed = await readImport(item.name, bytes, mode, controller.signal);
           controller.signal.throwIfAborted();
@@ -638,6 +664,9 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
       if (picked.length) void loadSeriesFiles(picked, batchRows.length > 0);
     }} />
 
+    {!access.has('fdx') && <VStack hAlign="start">
+      <Button label="Final Draft interchange · Pro" variant="ghost" size="sm" onClick={access.plans} />
+    </VStack>}
     {showModeSwitch && <div className="import-mode-switch" role="tablist" aria-label="Import workflow">
       <button type="button" role="tab" aria-selected={intakeFlow === 'single'}
         className={intakeFlow === 'single' ? 'is-active' : ''}
@@ -654,7 +683,7 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
     {intakeFlow === 'single' && !file && <section className="import-pick">
       <div className="import-pick-icon"><ArrowUpFromLine size={24}/></div>
       <h2>Choose source files</h2>
-      <p>Screenplay, stageplay, two-column AV or a complete project archive.</p>
+      <p>Screenplay, stageplay, two-column AV, project archive (.swdr) or encrypted backup (.swdrx).</p>
       <label>Read Word files as <select aria-label="Read Word files as" value={mode} onChange={event => recast(event.target.value as ImportMode)}>
         <option value="screenplay">Script paragraphs</option><option value="av">AV table</option>
       </select></label>
@@ -688,8 +717,11 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
       <button type="button" onClick={resetSeriesBatch}>Cancel upload</button>
     </section>}
 
+    {intakeFlow === 'single' && file && encrypted && !pending && !result &&
+      <UnlockBackup key={index} unlock={phrase => void load(file, mode, phrase)} />}
+
     {intakeFlow === 'single' && pending && <section className="import-pick" aria-live="polite">
-      <FileText size={22}/><h2>Reading source</h2><p>{file?.name}</p>
+      <FileText size={22}/><h2>{encrypted ? 'Unlocking backup' : 'Reading source'}</h2><p>{file?.name}</p>
       <button type="button" onClick={resetBatch}>Cancel import</button>
     </section>}
 
@@ -697,7 +729,7 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
       <div><strong>{result || batchRows.length ? 'Action needed' : 'This file needs attention'}</strong><p>{error}</p></div>
       {intakeFlow === 'single' && file && !result && <div className="actions">
         {pathExtension(file.name) === 'docx' && <button type="button" onClick={() => recast(mode === 'av' ? 'screenplay' : 'av')}>Read as {mode === 'av' ? 'script' : 'AV table'}</button>}
-        <button type="button" onClick={() => void load(file, mode)}><RotateCcw size={14}/> Retry</button>
+        {!encrypted && <button type="button" onClick={() => void load(file, mode)}><RotateCcw size={14}/> Retry</button>}
         {index + 1 < files.length && <button type="button" onClick={goNext}>Skip file</button>}
       </div>}
     </section>}
@@ -869,6 +901,7 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
 
     {intakeFlow === 'single' && result?.type === 'archive' && <section className="import-archive-summary">
       <h2>{result.project.title}</h2>
+      {encrypted && <Text as="p">The backup is unlocked. Restoring saves a regular working copy on this device.</Text>}
       <dl><div><dt>Documents</dt><dd>{result.project.documents.length}</dd></div>
         <div><dt>Named versions</dt><dd>{result.project.snapshots.length}</dd></div>
         <div><dt>Assets</dt><dd>{result.project.assets.length}</dd></div></dl>
@@ -1030,7 +1063,7 @@ export function ImportView({ project, projects = [], document, initialTab, onImp
           ? <button type="button" onClick={resetSeriesBatch} disabled={committing}><ArrowLeft size={15}/> Back to source</button>
           : <span/>}
       <div className="actions">
-        {intakeFlow === 'single' && file && !pending && index + 1 < files.length && result && <button type="button" onClick={goNext} disabled={committing}>Skip file</button>}
+        {intakeFlow === 'single' && file && !pending && index + 1 < files.length && (result || (encrypted && !error)) && <button type="button" onClick={goNext} disabled={committing}>Skip file</button>}
         <button type="button" className="quiet" disabled={committing} onClick={() => { resetBatch(); resetSeriesBatch(); onCancel?.(); }}>Cancel</button>
         {intakeFlow === 'single' && result && <button className="primary" type="button" disabled={blocked || committing} onClick={() => void save()}>
           {committing ? 'Saving…' : result.type === 'archive' ? 'Restore project' : 'Import draft'}

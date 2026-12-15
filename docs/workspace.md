@@ -44,7 +44,7 @@ This is the model Google Docs uses — a central server ordering changes — car
 ### Security design
 
 - **Passwords** are hashed with Node's `crypto.scrypt` (N = 2^15, r = 8, p = 1, 32-byte key, 16-byte random salt per user), compared with `timingSafeEqual`. Unknown emails run the same derivation against a decoy so timing does not reveal accounts. The scheme and parameters are stored with each hash so they can be raised later. Rules: 10–256 characters, not the email address, not a well-known password, not one repeated character. Emails are NFKC-normalised, trimmed and lower-cased.
-- **Sessions** are random 256-bit tokens. Only their SHA-256 digest is stored, with an expiry (7 days for password sign-in, 12 hours for access keys). The cookie is `HttpOnly; Secure; SameSite=Strict; Path=/api/team` — Strict is a superset of Lax and the cookie is only needed by same-origin API calls. **Sign out** deletes the session row. A password session ends if the account is deleted; an access-key session ends when its key is removed from `SWDR_TEAM_ACCOUNTS`.
+- **Sessions** are random 256-bit tokens. Only their SHA-256 digest is stored, with an expiry (7 days for password sign-in, 12 hours for access keys). The cookie is `HttpOnly; Secure; SameSite=Strict; Path=/api/team` — Strict is a superset of Lax and the cookie is only needed by same-origin API calls. **Sign out** deletes the session row. A password session ends if the account is deleted; an access-key session ends when its key is changed or removed from `SWDR_TEAM_ACCOUNTS`.
 - **Invitation links** carry a 256-bit single-use token in the URL fragment (never sent to servers or logs). The database keeps only its digest, the invited email, role, scope, inviter and expiry. Acceptance requires the matching email and locks the invitation row, so a link cannot be used twice.
 - **Membership needs proof.** New people get access only through an invitation link. An owner cannot add an arbitrary account by typing its email (operator-provisioned access-key accounts excepted). A new account never inherits access left behind under the same email.
 - **Brute-force protection.** Failed password sign-ins are counted per email (5 per hour) and per IP address (30 per hour) in `swdr_team_login_attempts`, keyed by SHA-256 of the email or address. Over the limit the scope is locked for 30 seconds, doubling per further failure up to 15 minutes. Account creation is limited to 10 per address per hour. Addresses come from Vercel's `x-real-ip`/`x-forwarded-for`; a self-hosted deployment needs a proxy that overwrites those headers.
@@ -69,7 +69,7 @@ Set them as server-side, sensitive variables. Never prefix them with `VITE_`.
 - `swdr_team_login_attempts` (hashed scope, failure count, window, lock)
 - `swdr_team_sessions.method` and `.created_at`, `swdr_team_grants.added_at`, and indexes on session email/expiry and grant email
 
-To disable an account, delete its row from `swdr_team_users` (its password and sessions stop working) and remove its rows from `swdr_team_grants`.
+To close a password account, sign in, return to **Team projects**, then choose **Delete team account** in the account menu. Review [the safeguards, retained data and operator checks](team-release-security.md). Do not delete a user row by hand. It can cascade into purchase records and leave project access behind.
 
 ### Set up your team workspace on Vercel
 

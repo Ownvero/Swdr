@@ -3,6 +3,8 @@ import type { Block, DocumentModel, Project } from '../model';
 const DATABASE = 'swdr-workspace';
 const PROJECT_STORE = 'projects';
 const CACHE_STORE = 'cache';
+const INSTALL = 'local-edition-v1';
+const SAMPLE = 'sample/';
 const JOURNAL = 'swdr:journal:';
 const RECOVERED = 'swdr:recovered:';
 
@@ -45,7 +47,9 @@ function openDatabase(): Promise<IDBDatabase> {
     const request = indexedDB.open(DATABASE, 1);
     request.onupgradeneeded = () => {
       request.result.createObjectStore(PROJECT_STORE, { keyPath: 'id' });
-      request.result.createObjectStore(CACHE_STORE);
+      // Only newly created databases receive the Free default. The older schema had no
+      // edition marker and promised all local Studio tools. Keep version 1 for rollback.
+      request.result.createObjectStore(CACHE_STORE).put('free', INSTALL);
     };
     request.onsuccess = () => {
       request.result.onversionchange = () => {
@@ -272,7 +276,28 @@ function readJournal(): Array<[string, JournalEntry]> {
   return result.sort((left, right) => left[1].at - right[1].at);
 }
 
+export async function rememberSamples(ids: string[]) {
+  const db = await openDatabase();
+  return transact<void>(db, CACHE_STORE, 'readwrite', (store, finish) => {
+    for (const id of ids) store.put(true, SAMPLE + id);
+    finish(undefined);
+  });
+}
+
+async function localEdition() {
+  const db = await openDatabase();
+  return transact<{ studio: boolean; samples: string[] }>(db, CACHE_STORE, 'readonly', (store, finish) => {
+    const read = store.get(INSTALL);
+    const keys = store.getAllKeys(IDBKeyRange.bound(SAMPLE, SAMPLE + '\uffff'));
+    keys.onsuccess = () => finish({
+      studio: read.result === undefined,
+      samples: keys.result.map(key => String(key).slice(SAMPLE.length))
+    });
+  });
+}
+
 interface OpenWorkspace {
+  edition: { studio: boolean; samples: string[] };
   records: Map<string, ProjectRecord>;
   recovered: RecoveredDraft[];
   stranded: JournalEntry[];
@@ -324,6 +349,7 @@ async function recoverWorkspace(): Promise<OpenWorkspace> {
   }
   clearJournal([...applied]);
   return {
+    edition: await localEdition(),
     records: lostRace ? new Map((await allRecords()).map(record => [record.id, record])) : records,
     recovered: await readRecoveredDrafts(),
     stranded: journal.filter(([key]) => !applied.has(key)).map(([, entry]) => entry)

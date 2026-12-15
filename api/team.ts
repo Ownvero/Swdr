@@ -3,10 +3,12 @@ import { readSignupMode } from '../server/team-auth.js';
 import { ensureSchema } from '../server/team-migrate.js';
 import { getPool } from '../server/team-db.js';
 import { asObject, idField, TeamFault } from '../server/team-model.js';
-import { aiAllowance, createCheckout, requirePro } from '../server/team-billing.js';
+import { aiAllowance, createCheckout, LIMITS, upgradeRequired } from '../server/team-billing.js';
+import { purchaseLicence } from '../server/team-licence.js';
 import { connectorStatus, createConnectorLink, revokeConnectorLinks } from '../server/team-mcp.js';
 import { completeReset, recoverWithKey, requestReset } from '../server/team-reset.js';
-import { aiModels, chargeAi, openRouterKey, readAiRequest, readKeys, streamAi } from '../server/team-ai.js';
+import { HOSTED_LIMITS } from '../src/workspace/entitlements.js';
+import { aiBudget, aiModels, authoriseAiRequest, chargeAi, openRouterKey, readAiRequest, readKeys, streamAi } from '../server/team-ai.js';
 import { conflictDetails, readAccounts, requireAccount, runTeamAction } from '../server/team-service.js';
 
 /**
@@ -100,13 +102,14 @@ export default async function handler(req: TeamRequest, res: ServerResponse): Pr
       res.end(JSON.stringify({ data: { email } }));
       return;
     }
-    if (request.action === 'checkout' || request.action === 'connector' || request.action === 'connector-create' || request.action === 'connector-revoke') {
+    if (request.action === 'licence' || request.action === 'checkout' || request.action === 'connector' || request.action === 'connector-create' || request.action === 'connector-revoke') {
       const account = await requireAccount(database, accounts, cookie);
       let data: unknown;
-      if (request.action === 'checkout') data = await createCheckout(database, account, origin);
-      else if (request.action === 'connector') data = { ...await connectorStatus(database, account.email, accounts), allowed: account.plan === 'pro' };
+      if (request.action === 'licence') data = await purchaseLicence(database, account.email);
+      else if (request.action === 'checkout') data = await createCheckout(database, account, origin);
+      else if (request.action === 'connector') data = { ...await connectorStatus(database, account.email, accounts), allowed: LIMITS[account.plan ?? 'free'].connector };
       else if (request.action === 'connector-create') {
-        requirePro(account.plan ?? 'free', 'The Claude and ChatGPT connector');
+        if (!LIMITS[account.plan ?? 'free'].connector) upgradeRequired('The Claude and ChatGPT connector');
         data = await createConnectorLink(database, account, accounts, idField(request.projectId, 'project ID'), origin);
       }
       else { await revokeConnectorLinks(database, account.email); data = { active: false }; }
@@ -119,16 +122,18 @@ export default async function handler(req: TeamRequest, res: ServerResponse): Pr
       return;
     }
     if (request.action === 'ai-models') {
-      await requireAccount(database, accounts, cookie);
-      res.end(JSON.stringify({ data: await aiModels(process.env, readKeys(request.keys)) }));
+      const account = await requireAccount(database, accounts, cookie);
+      const listing = await aiModels(process.env, readKeys(request.keys));
+      res.end(JSON.stringify({ data: { ...listing, specialists: HOSTED_LIMITS[account.plan ?? 'free'].specialists, budget: await aiBudget(database, account.email, listing.models) } }));
       return;
     }
     if (request.action === 'ai') {
       // The AI partner streams plain text; everything up to the first byte can still fail as JSON.
       const account = await requireAccount(database, accounts, cookie);
       const ask = readAiRequest(request);
+      await authoriseAiRequest(ask, account.plan ?? 'free');
       // Requests on the user's own key cost the workspace nothing; a higher ceiling still stops misuse.
-      await chargeAi(database, account.email, ask.model?.startsWith('mine-') ? 500 : aiAllowance(account.plan ?? 'free'));
+      await chargeAi(database, account.email, ask.model?.startsWith('mine-') ? 500 : aiAllowance(account.plan ?? 'free'), ask.model);
       const abort = new AbortController();
       res.once('close', () => { if (!res.writableFinished) abort.abort(); });
       let started = false;

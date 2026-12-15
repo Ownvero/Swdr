@@ -2,7 +2,7 @@ export const PROJECT_KINDS = ['film', 'series', 'stage', 'documentary', 'commerc
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
 export const DOCUMENT_KINDS = ['screenplay', 'stageplay', 'av'] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
-export const BLOCK_KINDS = ['scene', 'action', 'character', 'parenthetical', 'dialogue', 'transition', 'shot', 'act', 'note'] as const;
+export const BLOCK_KINDS = ['scene', 'action', 'character', 'parenthetical', 'dialogue', 'transition', 'shot', 'act', 'note', 'general', 'castList'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export type Paper = 'letter' | 'a4';
 
@@ -11,15 +11,24 @@ export type TextStyle = (typeof TEXT_STYLES)[number];
 /** An inline style over [from, to) of a block's text. */
 export interface StyleRange { from: number; to: number; style: TextStyle }
 
+export interface FdxRevisions {
+  settings: Partial<Record<'ActiveSet' | 'Location' | 'RevisionMode' | 'RevisionsShown' | 'ShowAllMarks' | 'ShowAllSets' | 'ShowPageColor', string>>;
+  sets: Partial<Record<'ID' | 'Color' | 'FullRevision' | 'Mark' | 'Name' | 'PageColor' | 'Style', string>>[];
+}
+
 export interface Block {
   id: string;
   kind: BlockKind;
+  /** Unknown FDX paragraph name, retained while edited as General. */
+  customType?: string;
   text: string;
   sceneId?: string;
   sceneNumber?: string;
   dual?: 'left' | 'right';
   alternate?: string[];
   revision?: string;
+  /** Run boundaries of an imported mixed-revision paragraph. Editing it starts a fresh block revision. */
+  fdxRuns?: Array<{ end: number; id?: string }>;
   styles?: StyleRange[];
 }
 
@@ -37,6 +46,10 @@ export interface Beat {
   title: string;
   notes: string;
   act?: 1 | 2 | 3;
+  /** A writer-named thread shared across acts. */
+  storyline?: string;
+  /** The beat introducing this payoff or prerequisite in the same document. */
+  setupBeatId?: string;
   sceneId?: string;
   source?: SourceRef;
 }
@@ -91,6 +104,8 @@ export interface DocumentModel {
   beats: Beat[];
   lockedPages?: LockedPage[];
   revisionLabel?: string;
+  fdxSource?: true;
+  fdxRevisions?: FdxRevisions;
   showSceneNumbers?: boolean;
   comments?: ScriptComment[];
 }

@@ -12,12 +12,12 @@ const writer = { name: 'Wes Writer', email: 'wes@live.test', password: 'paper ti
 let server: TeamServer;
 test.beforeAll(async () => {
   test.setTimeout(120_000);
-  server = await startTeamServer({ signup: 'open' });
+  server = await startTeamServer({ tls: true, signup: 'open' });
 });
 test.afterAll(async () => { await server?.stop(); });
 
 async function context(browser: Browser): Promise<BrowserContext> {
-  return browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', baseURL: server.origin });
+  return browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', baseURL: server.origin, ignoreHTTPSErrors: true });
 }
 
 async function openDoubt(page: Page) {
@@ -35,7 +35,6 @@ test('two writers see each other live and both keep their words in the same line
     const writerPage = await writerContext.newPage();
     for (const page of [ownerPage, writerPage]) page.on('pageerror', error => faults.push(error.message));
 
-    await ownerPage.goto('/');
     await loadDemo(ownerPage);
     await ownerPage.goto('/#team');
     await ownerPage.getByRole('tab', { name: 'Create account' }).click();
@@ -80,11 +79,43 @@ test('two writers see each other live and both keep their words in the same line
     // Both edit the same line at once: the writer at the end, the owner at the start.
     await line(ownerPage).click();
     await ownerPage.keyboard.press('Home');
-    await Promise.all([ownerPage.keyboard.type('Late at night, '), writerPage.keyboard.type(' The clock ticks.')]);
+    // Span at least one 800 ms collaborator poll while both carets are moving.
+    await Promise.all([ownerPage.keyboard.type('Late at night, ', { delay: 60 }), writerPage.keyboard.type(' The clock ticks.', { delay: 60 })]);
     for (const page of [ownerPage, writerPage]) {
       await expect(line(page)).toContainText(/^Late at night, .*The clock ticks\.$/, { timeout: 20_000 });
     }
     await expect(ownerPage.getByText('An edit overlaps a change from another writer.')).toHaveCount(0);
+
+    // Interrupt just the writer's transport. The second profile stays online so
+    // we can prove the pending text survives a restart before the server sees it.
+    const status = writerPage.locator('.team-save-status');
+    await expect(status).toHaveText('Saved locally · Team synced');
+    await writerContext.route('**/api/team', route => route.abort('internetdisconnected'));
+    await expect(status).toHaveText('Saved locally · Offline', { timeout: 15_000 });
+    const merged = await line(writerPage).innerText();
+    const updated = merged + ' The tide turns.';
+    await line(writerPage).click();
+    // The merged dialogue wraps. End alone would stop on the current visual line.
+    await line(writerPage).evaluate(node => {
+      const selection = node.ownerDocument.getSelection();
+      selection?.selectAllChildren(node);
+      selection?.collapseToEnd();
+    });
+    await writerPage.keyboard.type(' The tide turns.');
+    await expect(line(writerPage)).toHaveText(updated);
+    await expect(status).toHaveText('Saved locally · Offline', { timeout: 15_000 });
+    await writerPage.close();
+    const resumed = await writerContext.newPage();
+    resumed.on('pageerror', error => faults.push(error.message));
+    await resumed.goto('/#team');
+    const recovered = resumed.locator('.team-save-status');
+    await expect(recovered).toHaveText('Saved locally · Offline', { timeout: 15_000 });
+    await openDoubt(resumed);
+    await expect(line(resumed)).toHaveText(updated);
+    await expect(line(ownerPage)).toHaveText(merged);
+    await writerContext.unroute('**/api/team');
+    await expect(recovered).toHaveText('Saved locally · Team synced', { timeout: 15_000 });
+    await expect(line(ownerPage)).toHaveText(updated, { timeout: 20_000 });
     expect(faults).toEqual([]);
   } finally {
     await ownerContext.close();

@@ -127,11 +127,21 @@ export function wrapManuscriptText(text: string, characters: number): string[] {
   return lines;
 }
 
+// Unchanged model blocks retain identity between local edits. Cache their
+// plain wrapped lines, never their page position, scene number or neighbours.
+const lineCache = new WeakMap<Block, {
+  width: number; stageplay: boolean; lane?: Lane; text: string; lines: PreparedLine[];
+}>();
+
 function prepare(block: Block, geometry: PageGeometry, stageplay: boolean, lane?: Lane): PreparedLine[] {
+  const cached = !block.styles?.length && lineCache.get(block);
+  if (cached && cached.width === geometry.width && cached.stageplay === stageplay && cached.lane === lane
+      && cached.text === block.text && cached.lines[0].kind === block.kind
+      && cached.lines[0].blockId === block.id && cached.lines[0].revision === block.revision) return cached.lines;
   const box = elementBox(block.kind, geometry, lane, stageplay);
   const source = manuscriptText(block);
   let cursor = 0;
-  return wrapManuscriptText(source, Math.floor(box.width / geometry.glyphWidth + 1e-8)).map(text => {
+  const lines = wrapManuscriptText(source, Math.floor(box.width / geometry.glyphWidth + 1e-8)).map(text => {
     const line: PreparedLine = { ...box, blockId: block.id, kind: block.kind, text, revision: block.revision };
     if (block.styles?.length && text) {
       const start = source.indexOf(text, cursor);
@@ -145,6 +155,8 @@ function prepare(block: Block, geometry: PageGeometry, stageplay: boolean, lane?
     }
     return line;
   });
+  if (!block.styles?.length) lineCache.set(block, { width: geometry.width, stageplay, lane, text: block.text, lines });
+  return lines;
 }
 
 function titlePageLines(title: TitlePage, geometry: PageGeometry): LaidOutLine[] {
@@ -197,7 +209,7 @@ export function paginateDocument(document: DocumentModel, options: { includeNote
   const stageplay = document.kind === 'stageplay';
   const numbering = (document as DocumentModel & { showSceneNumbers?: boolean }).showSceneNumbers !== false;
   const blocks = options.includeNotes ? document.blocks : document.blocks.filter(block => block.kind !== 'note');
-  const present = new Set(blocks.map(block => block.id));
+  const present = new Set(document.lockedPages?.length ? blocks.map(block => block.id) : []);
   const anchors = new Map<string, string>();
   const reserved = new Set<string>();
   for (const anchor of document.lockedPages ?? []) {
@@ -235,7 +247,7 @@ export function paginateDocument(document: DocumentModel, options: { includeNote
   }
 
   function startElement(kind: BlockKind, keepWith: number): void {
-    const gap = row > 0 && (kind === 'scene' || kind === 'character' || kind === 'action' || kind === 'transition' || kind === 'act' || kind === 'shot' || kind === 'note') ? 1 : 0;
+    const gap = row > 0 && kind !== 'dialogue' && kind !== 'parenthetical' ? 1 : 0;
     if (row + gap + keepWith > lineCapacity) newPage();
     else row += gap;
   }

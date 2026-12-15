@@ -81,6 +81,11 @@ CREATE TABLE IF NOT EXISTS swdr_team_reviews (
 -- Every statement is idempotent so the whole file can be re-applied to an existing database.
 
 ALTER TABLE swdr_team_sessions ADD COLUMN IF NOT EXISTS method text NOT NULL DEFAULT 'access-key';
+ALTER TABLE swdr_team_sessions ADD COLUMN IF NOT EXISTS key_version text;
+ALTER TABLE swdr_team_reviews ADD COLUMN IF NOT EXISTS issuer text;
+-- Earlier text history did not record whether the source was a private annotation.
+ALTER TABLE swdr_team_lines ADD COLUMN IF NOT EXISTS episode_visible boolean NOT NULL DEFAULT false;
+ALTER TABLE swdr_team_notes ADD COLUMN IF NOT EXISTS episode_visible boolean NOT NULL DEFAULT false;
 ALTER TABLE swdr_team_sessions ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS swdr_team_sessions_email ON swdr_team_sessions (email);
 CREATE INDEX IF NOT EXISTS swdr_team_sessions_expiry ON swdr_team_sessions (expires_at);
@@ -147,6 +152,8 @@ CREATE TABLE IF NOT EXISTS swdr_ai_usage (
   PRIMARY KEY (email, day)
 );
 
+ALTER TABLE swdr_ai_usage ADD COLUMN IF NOT EXISTS reserved_cents integer NOT NULL DEFAULT 0;
+
 -- Plans: free or the lifetime Pro upgrade bought through Stripe.
 ALTER TABLE swdr_team_users ADD COLUMN IF NOT EXISTS plan text NOT NULL DEFAULT 'free';
 ALTER TABLE swdr_team_users ADD COLUMN IF NOT EXISTS pro_since timestamptz;
@@ -157,6 +164,20 @@ CREATE TABLE IF NOT EXISTS swdr_stripe_checkouts (
   email text NOT NULL REFERENCES swdr_team_users (email) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(),
   fulfilled_at timestamptz
+);
+
+-- Keep old checkouts and manual Pro grants intact. Never use email alone to apply a refund.
+ALTER TABLE swdr_stripe_checkouts ADD COLUMN IF NOT EXISTS payment_intent text;
+ALTER TABLE swdr_stripe_checkouts ADD COLUMN IF NOT EXISTS refunded_at timestamptz;
+ALTER TABLE swdr_stripe_checkouts ADD COLUMN IF NOT EXISTS subtotal integer;
+ALTER TABLE swdr_stripe_checkouts ADD COLUMN IF NOT EXISTS currency text;
+CREATE UNIQUE INDEX IF NOT EXISTS swdr_stripe_payment ON swdr_stripe_checkouts (payment_intent);
+CREATE INDEX IF NOT EXISTS swdr_stripe_customer ON swdr_stripe_checkouts (email);
+
+-- Stripe can deliver a full refund before the corresponding completed session.
+CREATE TABLE IF NOT EXISTS swdr_stripe_refunds (
+  payment_intent text PRIMARY KEY,
+  refunded_at timestamptz NOT NULL DEFAULT now()
 );
 
 -- Password reset links (digest only), single use, one hour.

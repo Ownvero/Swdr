@@ -16,7 +16,8 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { ArrowUpRight, Link2, X } from 'lucide-react';
 import type { ComponentType, KeyboardEvent, PropsWithChildren, ReactNode, SVGProps } from 'react';
-import { sceneList } from '../model';
+import { sceneList, sourceFor } from '../model';
+import { storyEvidenceInScope, type StoryScope } from './series-model';
 import type { DocumentModel, Project, SourceRef } from '../model';
 import { exactSource, sourceDocument, sourceLabel } from './source';
 
@@ -180,25 +181,33 @@ export function StoryDialog({ title, subtitle, onClose, onSubmit, footer, width 
   </AstryxDialog>;
 }
 
-export function initialSource(project: Project, document: DocumentModel): SourceRef | undefined {
-  const screenplay = sceneList(document).length ? document : project.documents.find(item => sceneList(item).length);
-  return screenplay && exactSource(project, screenplay, sceneList(screenplay)[0].blockId);
+function visibleScenes(project: Project, scope?: StoryScope) {
+  const allowed = scope && storyEvidenceInScope(project, scope);
+  return (doc: DocumentModel) => sceneList(doc).filter(scene => !allowed || allowed(sourceFor(project, doc, { sceneId: scene.id })));
+}
+
+export function initialSource(project: Project, document: DocumentModel, scope?: StoryScope): SourceRef | undefined {
+  const scenes = visibleScenes(project, scope);
+  const screenplay = scenes(document).length ? document : project.documents.find(item => scenes(item).length);
+  return screenplay && exactSource(project, screenplay, scenes(screenplay)[0].blockId);
 }
 
 /** Three linked Astryx Selectors choosing an exact immutable script line. */
-export function SourceFields({ project, value, onChange }: {
+export function SourceFields({ project, value, onChange, scope }: {
   project: Project;
   value?: SourceRef;
+  scope?: StoryScope;
   onChange: (source: SourceRef | undefined) => void;
 }) {
-  const documents = project.documents.filter(document => sceneList(document).length);
+  const available = visibleScenes(project, scope);
+  const documents = project.documents.filter(document => available(document).length);
   const selected = value && sourceDocument(project, value);
   const retained = selected && !documents.some(document => document.id === selected.id && document.revisionId === selected.revisionId);
   const entries = retained ? [selected, ...documents] : documents;
   const key = (document: DocumentModel) => `${document.id}:${document.revisionId}`;
-  const scenes = selected ? sceneList(selected) : [];
+  const scenes = selected ? available(selected) : [];
   const start = scenes.find(scene => scene.id === value?.sceneId);
-  const end = start && scenes.find(scene => scene.index > start.index)?.index;
+  const end = start && selected && sceneList(selected).find(scene => scene.index > start.index)?.index;
   const blocks = start && selected ? selected.blocks.slice(start.index, end) : [];
 
   return <Grid columns={{ minWidth: 170, repeat: 'fit' }} gap={3}>
@@ -208,7 +217,7 @@ export function SourceFields({ project, value, onChange }: {
       placeholder="Select a script with a scene"
       onChange={nextKey => {
         const document = entries.find(item => key(item) === nextKey);
-        onChange(document && exactSource(project, document, sceneList(document)[0].blockId));
+        onChange(document && exactSource(project, document, available(document)[0].blockId));
       }}
       options={entries.map(document => ({
         value: key(document),
@@ -233,10 +242,10 @@ export function SourceFields({ project, value, onChange }: {
       onChange={blockId => {
         if (selected) onChange(exactSource(project, selected, blockId));
       }}
-      options={blocks.map((block, index) => ({
+      options={blocks.flatMap((block, index) => scope?.asOfId && block.kind === 'note' ? [] : [{
         value: block.id,
         label: `${(start?.index ?? 0) + index + 1} · ${block.text.slice(0, 95) || block.kind}`
-      }))}
+      }])}
     />
   </Grid>;
 }

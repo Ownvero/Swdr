@@ -12,7 +12,9 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
-import { useMediaQuery } from '@astryxdesign/core/hooks';
+import { Slider } from '@astryxdesign/core/Slider';
+import { RelationshipCanvas } from './RelationshipCanvas';
+import { matchingTurns } from './relationship-layout';
 import { VStack } from '@astryxdesign/core/VStack';
 import {
   ArrowLeftRight, ArrowRight, BookOpen, Clapperboard, Compass, Flame, Flag, MessageSquare, Plus, Target, Users, X
@@ -20,42 +22,17 @@ import {
 import { useMemo, useState } from 'react';
 import type { Project, WorkspaceViewProps } from '../model';
 import {
-  allPairConnections, characterConnections, characterSummaryStats, findCastMatch, pairKey
+  connectionsFor, characterSummaryStats, findCastMatch, pairKey
 } from './series-analysis';
-import type { CastPairSummary, PairConnection } from './series-analysis';
+import type { CastPairSummary, PairConnection, StoryNetwork } from './series-analysis';
 import { RELATIONSHIPS, sortStory } from './series-model';
-import type { Character, RelationshipState, StoryPoint } from './series-model';
-import type { StoryStructure } from './story-profile';
-import { Choice, Glyph, Pane, PaneHeading, SourceButton, Split } from './StoryControls';
+import type { Character, RelationshipState, StoryPoint, StoryScope } from './series-model';
+import type { StoryStructure, StoryUnit } from './story-profile';
+import { Choice, Glyph, Pane, SourceButton, Split } from './StoryControls';
 import { CanonBadge, CharacterAvatar, EpisodeChip, PointRows, QuietDotTag, relationshipStyle, stateTag } from './StoryParts';
 import type { CanonLookup, PointPrefill } from './StoryParts';
 
-const WIDTH = 960;
-const HEIGHT = 600;
-
-interface Placed {
-  person: Character;
-  x: number;
-  y: number;
-}
-
 type InspectorTab = 'Connections' | 'Overview' | 'Journey' | 'Scenes' | 'Notes';
-
-interface VisualEdge {
-  id: string;
-  pairKey: string;
-  from: Placed;
-  to: Placed;
-  kind: 'mutual' | 'directed' | 'interaction';
-  state?: RelationshipState;
-  bond?: string;
-  turns: number;
-  interactionsCount: number;
-  sharedScenes: number;
-  /** Perpendicular curve offset when rendering two opposite directed arcs between the same pair. */
-  curveOffset: number;
-  sourcePoint?: StoryPoint;
-}
 
 const HONORIFICS = new Set(['dr.', 'dr', 'mr.', 'mr', 'mrs.', 'mrs', 'ms.', 'ms', 'miss', 'prof.', 'prof', 'sir', 'lord', 'lady', 'director', 'inspector', 'judge', 'captain', 'detective', 'agent', 'officer', 'rev.', 'father', 'sister']);
 
@@ -65,101 +42,13 @@ function shortName(name: string): string {
   return parts[0] ?? name;
 }
 
-function ring(people: Character[], rx: number, ry: number, offset = -Math.PI / 2): Placed[] {
-  return people.map((person, index) => {
-    const angle = offset + (index / Math.max(1, people.length)) * Math.PI * 2;
-    return { person, x: WIDTH / 2 + Math.cos(angle) * rx, y: HEIGHT / 2 + Math.sin(angle) * ry };
-  });
-}
-
-function focusRing(people: Character[]): Placed[] {
-  const offset = people.length === 2 ? Math.PI
-    : people.length === 3 ? -Math.PI / 2
-    : people.length === 6 ? -Math.PI * (2 / 3)
-    : -Math.PI * 0.75;
-  return ring(people, 384, 224, offset).map(item => ({
-    ...item,
-    x: Math.min(WIDTH - 112, Math.max(112, item.x)),
-    y: Math.min(HEIGHT - 86, Math.max(76, item.y))
-  }));
-}
-
-const pct = (value: number, total: number) => `${(value / total) * 100}%`;
-
-/** Builds a clean connector (straight for mutual focus, offset arcs for dual directed edges, inward curves for cast chords). */
-function connectorGeometry(
-  a: Placed,
-  b: Placed,
-  padA: number,
-  padB: number,
-  options: { focusCentreId?: string; curveInward?: boolean; curveOffset?: number; obstacles: Placed[] }
-) {
-  const ax = a.x;
-  const ay = a.y - 12;
-  const bx = b.x;
-  const by = b.y - 12;
-  const dx = bx - ax;
-  const dy = by - ay;
-  const dist = Math.hypot(dx, dy) || 1;
-  const ux = dx / dist;
-  const uy = dy / dist;
-  // Unit normal perpendicular to A→B
-  const nx = -uy;
-  const ny = ux;
-
-  const x1 = ax + ux * padA;
-  const y1 = ay + uy * padA;
-  const x2 = bx - ux * padB;
-  const y2 = by - uy * padB;
-
-  const midX = (x1 + x2) / 2;
-  const midY = (y1 + y2) / 2;
-
-  let path = `M ${x1} ${y1} L ${x2} ${y2}`;
-  let lx = midX;
-  let ly = midY;
-
-  if (options.curveOffset) {
-    const cx = midX + nx * options.curveOffset;
-    const cy = midY + ny * options.curveOffset;
-    path = `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`;
-    lx = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
-    ly = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
-  } else if (options.focusCentreId) {
-    const t = a.person.id === options.focusCentreId ? 0.52 : 0.48;
-    lx = x1 + (x2 - x1) * t;
-    ly = y1 + (y2 - y1) * t;
-  } else if (options.curveInward) {
-    const cx = midX + (WIDTH / 2 - midX) * 0.24;
-    const cy = midY + (HEIGHT / 2 - midY) * 0.24;
-    path = `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`;
-    lx = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
-    ly = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
-  }
-
-  // Gently nudge edge pills away from any non-endpoint character card they pass close to.
-  for (const node of options.obstacles) {
-    if (node.person.id === a.person.id || node.person.id === b.person.id) continue;
-    const ox = lx - node.x;
-    const oy = ly - (node.y + 8);
-    const od = Math.hypot(ox, oy);
-    if (od < 116 && od > 1) {
-      const push = (116 - od) * 0.68;
-      lx += (ox / od) * push;
-      ly += (oy / od) * push;
-    }
-  }
-
-  return {
-    path,
-    lx: Math.min(WIDTH - 78, Math.max(78, lx)),
-    ly: Math.min(HEIGHT - 36, Math.max(36, ly))
-  };
-}
-
 export function RelationshipWeb({
   project,
+  network,
   structure,
+  scope,
+  units = structure.units,
+  onAsOfChange,
   person,
   characters,
   edges,
@@ -173,200 +62,71 @@ export function RelationshipWeb({
   states
 }: {
   project: Project;
+  network?: StoryNetwork;
   structure: StoryStructure;
+  scope?: StoryScope;
+  units?: StoryUnit[];
+  onAsOfChange?: (id: string) => void;
   person?: Character;
   characters: Character[];
   edges: StoryPoint[];
   points: StoryPoint[];
   interactions: StoryPoint[];
   select: (id: string) => void;
-  dossier: () => void;
+  dossier: (id: string) => void;
   onOpen: WorkspaceViewProps['onOpenSource'];
   onEdit?: (point: StoryPoint) => void;
   onCreatePoint?: (prefill: PointPrefill) => void;
   states: CanonLookup;
 }) {
-  const isWideGraph = useMediaQuery('(min-width: 560px)');
-  const [category, setCategory] = useState<RelationshipState | ''>('');
-  const [mode, setMode] = useState<'focus' | 'cast'>('focus');
-  const [showScenePartners, setShowScenePartners] = useState(true);
+  const [category, setCategory] = useState('');
+  const [mode, setMode] = useState<'focus' | 'cast' | 'groups' | 'list'>('focus');
+  const [partners, setPartners] = useState({ focus: true, cast: false, groups: false, list: true });
   const [pair, setPair] = useState('');
-  const [hoveredId, setHoveredId] = useState('');
-  const [hoveredPair, setHoveredPair] = useState('');
+  const [limit, setLimit] = useState(32);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('Connections');
-
-  const dataSnapshot = useMemo(() => ({ characters, points, exceptions: [] }), [characters, points]);
-  const allPairs = useMemo(
-    () => allPairConnections(project, dataSnapshot, structure.document?.id),
-    [project, dataSnapshot, structure.document?.id]
-  );
-  const pairByKey = useMemo(() => new Map(allPairs.map(item => [item.pairKey, item])), [allPairs]);
-  const connections = useMemo(
-    () => person ? characterConnections(project, dataSnapshot, person.id, structure.document?.id) : [],
-    [project, dataSnapshot, person, structure.document?.id]
-  );
-
-  // Filter pairs by selected relationship category and scene-partner visibility
-  const pairMatchesFilter = (summary: CastPairSummary): boolean => {
-    const hasFormal = Boolean(summary.mutual || summary.aToB || summary.bToA);
-    if (!hasFormal) return !category && showScenePartners && mode === 'focus';
-    if (!category) return true;
-    return summary.mutual?.relationship === category
-      || summary.aToB?.relationship === category
-      || summary.bToA?.relationship === category;
-  };
-
-  const filteredPairs = useMemo(
-    () => allPairs.filter(pairMatchesFilter),
-    [allPairs, category, showScenePartners, mode]
-  );
+  const dataSnapshot = useMemo(() => ({ characters, points, scope, exceptions: [] }), [characters, points, scope]);
+  const allPairs = useMemo(() => network?.list ?? [], [network]);
+  const connections = useMemo(() => person && network ? connectionsFor(network, person.id) : [], [network, person]);
+  const bonds = useMemo(() => [...new Set(edges.map(item => item.bond).filter((bond): bond is string => Boolean(bond)))].sort(), [edges]);
+  const filter = category.startsWith('bond:') && !bonds.includes(category.slice(5)) ? '' : category;
+  const focused = mode === 'focus';
+  const showScenePartners = partners[mode];
+  const filteredPairs = useMemo(() => allPairs.filter(summary => {
+    if (focused && summary.a.id !== person?.id && summary.b.id !== person?.id) return false;
+    if (filter) return matchingTurns(summary, filter).length > 0;
+    return showScenePartners || summary.mutual || summary.aToB || summary.bToA;
+  }), [allPairs, filter, focused, person, showScenePartners]);
+  const linked = useMemo(() => new Set(filteredPairs.flatMap(item => [item.a.id, item.b.id])), [filteredPairs]);
+  const people = useMemo(() => {
+    if (!person || !focused) return characters;
+    return [person, ...characters.filter(item => item.id !== person.id && linked.has(item.id))];
+  }, [person, characters, focused, linked]);
+  const groups = useMemo(() => {
+    const grouped = new Map<string, CastPairSummary[]>();
+    if (mode !== 'list' && mode !== 'groups') return grouped;
+    const name = (item: CastPairSummary) => mode === 'list' ? '' : item.bond || 'No bond specified';
+    const sorted = [...filteredPairs].sort((a, b) => name(a).localeCompare(name(b)) || a.a.name.localeCompare(b.a.name)
+      || a.b.name.localeCompare(b.b.name));
+    for (const item of sorted.slice(0, limit)) {
+      const group = grouped.get(name(item)) ?? [];
+      group.push(item);
+      grouped.set(name(item), group);
+    }
+    return grouped;
+  }, [filteredPairs, mode, limit]);
 
   const code = (point: StoryPoint) => structure.unitCodeOfSource(point.source);
-  const linkCount = (id: string) => filteredPairs.filter(item => item.a.id === id || item.b.id === id).length;
-
-  const neighbours = useMemo(() => {
-    if (!person) return [];
-    const ids = new Set<string>();
-    for (const item of filteredPairs) {
-      if (item.a.id === person.id) ids.add(item.b.id);
-      else if (item.b.id === person.id) ids.add(item.a.id);
-    }
-    // Order neighbours by richness of connection from `connections`
-    const rank = new Map(connections.map((conn, idx) => [conn.other.id, idx]));
-    return characters
-      .filter(item => ids.has(item.id))
-      .sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
-  }, [person, filteredPairs, connections, characters]);
-
-  const placed: Placed[] = useMemo(() => {
-    if (!person) return [];
-    return mode === 'focus'
-      ? [{ person, x: WIDTH / 2, y: HEIGHT / 2 - 4 }, ...focusRing(neighbours)]
-      : ring(characters, 368, 206);
-  }, [person, mode, neighbours, characters]);
-
-  const at = useMemo(() => new Map(placed.map(item => [item.person.id, item])), [placed]);
-
-  // Build visual edges: mutual = bidirectional ↔, asymmetric = separate curved A→B & B→A arcs, interaction/scene = dashed partner line
-  const visualEdges: VisualEdge[] = useMemo(() => {
-    const result: VisualEdge[] = [];
-    for (const summary of filteredPairs) {
-      const nodeA = at.get(summary.a.id);
-      const nodeB = at.get(summary.b.id);
-      if (!nodeA || !nodeB) continue;
-      if (mode === 'focus' && person && summary.a.id !== person.id && summary.b.id !== person.id) continue;
-
-      const hasAB = Boolean(summary.aToB && (!category || summary.aToB.relationship === category));
-      const hasBA = Boolean(summary.bToA && (!category || summary.bToA.relationship === category));
-      const hasMutual = Boolean(summary.mutual && (!category || summary.mutual.relationship === category));
-
-      if (hasAB || hasBA) {
-        const dualCurve = (hasAB && hasBA) || (hasMutual && (hasAB || hasBA)) ? 34 : 0;
-        if (hasAB && summary.aToB) {
-          result.push({
-            id: `${summary.pairKey}:ab:${summary.aToB.id}`,
-            pairKey: summary.pairKey,
-            from: nodeA,
-            to: nodeB,
-            kind: 'directed',
-            state: summary.aToB.relationship,
-            bond: summary.aToB.bond || summary.bond,
-            turns: summary.relationshipTurns.length,
-            interactionsCount: summary.interactions.length,
-            sharedScenes: summary.sharedScenes,
-            curveOffset: dualCurve || 22,
-            sourcePoint: summary.aToB
-          });
-        }
-        if (hasBA && summary.bToA) {
-          result.push({
-            id: `${summary.pairKey}:ba:${summary.bToA.id}`,
-            pairKey: summary.pairKey,
-            from: nodeB,
-            to: nodeA,
-            kind: 'directed',
-            state: summary.bToA.relationship,
-            bond: summary.bToA.bond || summary.bond,
-            turns: summary.relationshipTurns.length,
-            interactionsCount: summary.interactions.length,
-            sharedScenes: summary.sharedScenes,
-            curveOffset: dualCurve || 22,
-            sourcePoint: summary.bToA
-          });
-        }
-        if (hasMutual && summary.mutual && !hasAB && !hasBA) {
-          result.push({
-            id: `${summary.pairKey}:m:${summary.mutual.id}`,
-            pairKey: summary.pairKey,
-            from: nodeA,
-            to: nodeB,
-            kind: 'mutual',
-            state: summary.mutual.relationship,
-            bond: summary.mutual.bond || summary.bond,
-            turns: summary.relationshipTurns.length,
-            interactionsCount: summary.interactions.length,
-            sharedScenes: summary.sharedScenes,
-            curveOffset: 0,
-            sourcePoint: summary.mutual
-          });
-        }
-      } else if (hasMutual && summary.mutual) {
-        result.push({
-          id: `${summary.pairKey}:m:${summary.mutual.id}`,
-          pairKey: summary.pairKey,
-          from: nodeA,
-          to: nodeB,
-          kind: 'mutual',
-          state: summary.mutual.relationship,
-          bond: summary.mutual.bond || summary.bond,
-          turns: summary.relationshipTurns.length,
-          interactionsCount: summary.interactions.length,
-          sharedScenes: summary.sharedScenes,
-          curveOffset: 0,
-          sourcePoint: summary.mutual
-        });
-      } else if (!category && showScenePartners && (summary.interactions.length > 0 || summary.sharedScenes > 0)) {
-        result.push({
-          id: `${summary.pairKey}:scene`,
-          pairKey: summary.pairKey,
-          from: nodeA,
-          to: nodeB,
-          kind: 'interaction',
-          turns: 0,
-          interactionsCount: summary.interactions.length,
-          sharedScenes: summary.sharedScenes,
-          curveOffset: 0
-        });
-      }
-    }
-    return result;
-  }, [filteredPairs, at, mode, person, category, showScenePartners]);
-
-  const edgeGeoms = useMemo(() => new Map(visualEdges.map(edge => {
-    const padA = mode === 'focus' && edge.from.person.id === person?.id ? 64 : mode === 'focus' ? 52 : 48;
-    const padB = mode === 'focus' && edge.to.person.id === person?.id ? 64 : mode === 'focus' ? 52 : 48;
-    return [edge.id, connectorGeometry(edge.from, edge.to, padA, padB, {
-      focusCentreId: mode === 'focus' && edge.curveOffset === 0 ? person?.id : undefined,
-      curveInward: mode === 'cast' && edge.curveOffset === 0,
-      curveOffset: edge.curveOffset,
-      obstacles: placed
-    })] as const;
-  })), [visualEdges, mode, person?.id, placed]);
-
-  const isActiveEdge = (edge: VisualEdge) => {
-    if (hoveredPair) return edge.pairKey === hoveredPair;
-    if (hoveredId) return edge.from.person.id === hoveredId || edge.to.person.id === hoveredId;
-    if (pair) return edge.pairKey === pair;
-    return !person || edge.from.person.id === person.id || edge.to.person.id === person.id;
-  };
-
-  const unlinked = person ? characters.length - 1 - neighbours.length : 0;
-  const selectedSummary = pair ? pairByKey.get(pair) : undefined;
+  const selectedSummary = pair ? allPairs.find(item => item.pairKey === pair) : undefined;
   const selectedTurns = selectedSummary?.relationshipTurns ?? [];
   const pairPeople = selectedSummary ? [selectedSummary.a, selectedSummary.b] : [];
   const pairInteractions = selectedSummary?.interactions ?? [];
-  const usedStates = new Set(visualEdges.map(edge => edge.state).filter((s): s is RelationshipState => Boolean(s)));
-  const hasScenePartnerEdges = visualEdges.some(edge => edge.kind === 'interaction');
+  const visibleFormalEdges = edges.filter(edge =>
+    (!filter || edge.relationship === filter || 'bond:' + edge.bond === filter)
+    && (!focused || (person && edge.participants.includes(person.id)))
+  );
+  const cursor = scope?.asOfId ? units.findIndex(item => item.id === scope.asOfId) : units.length - 1;
+  const changePerson = (id: string) => { select(id); setPair(''); };
 
   // Character quick-inspector datasets (memoized)
   const personPoints = useMemo(
@@ -381,290 +141,67 @@ export function RelationshipWeb({
   );
   const castLink = useMemo(() => person ? findCastMatch(project, person) : undefined, [project, person]);
 
-  // Show pills for focus mode, hovered/selected edges, and active character's edges in Whole Cast mode
-  const pillEdges = visualEdges.filter(edge =>
-    mode === 'focus'
-    || edge.pairKey === pair
-    || edge.pairKey === hoveredPair
-    || (hoveredId && (edge.from.person.id === hoveredId || edge.to.person.id === hoveredId))
-    || (!hoveredId && !hoveredPair && person && (edge.from.person.id === person.id || edge.to.person.id === person.id))
-  );
-
-  const visibleFormalEdges = edges.filter(edge =>
-    (!category || edge.relationship === category)
-    && (mode === 'cast' || (person && edge.participants.includes(person.id)))
-  );
-
-  const graphPanel = <Pane label="Relationship web" padding={5}>
-    <PaneHeading
-      title="Relationship web"
-      level={2}
-      actions={<HStack gap={2} align="center" wrap="wrap">
-        <SegmentedControl label="Web layout" size="sm" value={mode} onChange={value => setMode(value as 'focus' | 'cast')}>
-          <SegmentedControlItem value="focus" label="Focus" />
-          <SegmentedControlItem value="cast" label="Whole cast" />
-        </SegmentedControl>
-        {person && characters.length > 1 && <Choice
-          label="Selected character"
-          isLabelHidden
-          size="sm"
-          width={168}
-          value={person.id}
-          onChange={id => { select(id); setPair(''); }}
-          options={characters.map(item => ({ value: item.id, label: item.name }))}
-        />}
-        <Choice
-          label="Relationship type"
-          isLabelHidden
-          size="sm"
-          width={176}
-          value={category}
-          onChange={value => setCategory(value as RelationshipState | '')}
-          options={[{ value: '', label: 'All relationships' }, ...RELATIONSHIPS.map(state => ({ value: state, label: state }))]}
-        />
-        <ToggleButton
-          size="sm"
-          label="Scene partners"
-          isPressed={showScenePartners}
-          onPressedChange={setShowScenePartners}
-        >
-          Scene partners
-        </ToggleButton>
+  const graphPanel = <Pane label="Relationship web" padding={3}>
+    <HStack align="center" gap={2} wrap="wrap">
+      <SegmentedControl label="Web layout" size="sm" value={mode}
+        onChange={value => { setMode(value as typeof mode); setLimit(32); setPair(''); }}>
+        <SegmentedControlItem value="focus" label="Focus" />
+        <SegmentedControlItem value="cast" label="Whole cast" />
+        <SegmentedControlItem value="groups" label="Groups" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>
+      <ToggleButton size="sm" label="Scene partners" isIconOnly icon={<Glyph icon={Clapperboard} />}
+        tooltip="Include shared scenes and interactions without an assigned relationship"
+        isDisabled={Boolean(filter)} isPressed={showScenePartners && !filter}
+        onPressedChange={value => { setPartners({ ...partners, [mode]: value }); setPair(''); }}
+      />
+      {person && characters.length > 1 && <Choice
+        label="Selected character" isLabelHidden size="sm" width="10rem"
+        value={person.id} onChange={changePerson}
+        options={characters.map(item => ({ value: item.id, label: item.name }))}
+      />}
+      <Choice
+        label="Relationship type" isLabelHidden size="sm" width="10.5rem"
+        value={filter}
+        onChange={value => { setCategory(value); setPair(''); setLimit(32); }}
+        options={[{ value: '', label: 'All relationships' }, ...RELATIONSHIPS.map(state => ({ value: state, label: state })),
+          ...bonds.map(bond => ({ value: 'bond:' + bond, label: bond }))]}
+      />
+    </HStack>
+    {onAsOfChange && units.length > 1 && cursor >= 0 && !scope?.sceneId &&
+      <HStack gap={3} align="center">
+        <Text type="supporting" color="secondary">Reveal</Text>
+        <Slider label="Relationship reveal" isLabelHidden min={0} max={units.length - 1} step={1}
+          value={cursor} formatValue={value => units[value]?.code ?? ''} valueDisplay="text"
+          containerStyle={{ flex: 1, minWidth: 0 }}
+          marks={units.flatMap((unit, index) => unit.isGroupStart && index > 0 ? [{ value: index }] : [])}
+          onChange={(value: number) => { if (units[value]) onAsOfChange(units[value].id); }} />
       </HStack>}
-    />
-
     {person ? <>
-      <Card
-        className="swdr-story-canvas"
-        padding={0}
-        role="group"
-        aria-label={mode === 'focus' ? `Relationship web for ${person.name}` : 'Relationship web for the whole cast'}
-        style={{
-          position: 'relative',
-          aspectRatio: isWideGraph ? `${WIDTH} / ${HEIGHT}` : '4 / 4.2',
-          minHeight: isWideGraph ? '470px' : '380px',
-          overflow: 'hidden',
-          border: '1px solid var(--color-border)'
-        }}
-      >
-        <svg
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          preserveAspectRatio="none"
-          aria-hidden="true"
-          focusable="false"
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-        >
-          <defs>
-            {RELATIONSHIPS.map(state => (
-              <marker
-                key={state}
-                id={`swdr-arrow-${state.toLowerCase()}`}
-                viewBox="0 0 10 10"
-                refX="8"
-                refY="5"
-                markerWidth="5.5"
-                markerHeight="5.5"
-                orient="auto-start-reverse"
-              >
-                <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill={relationshipStyle[state].stroke} />
-              </marker>
-            ))}
-          </defs>
-          {visualEdges.map(edge => {
-            const geom = edgeGeoms.get(edge.id)!;
-            const style = edge.state ? relationshipStyle[edge.state] : undefined;
-            const stroke = style ? style.stroke : 'var(--color-border-emphasized)';
-            const dash = style ? style.dash : '4 5';
-            const strokeWidth = style ? Math.min(2.2, style.width) : 1.5;
-            const isSelected = pair === edge.pairKey;
-            const focused = isActiveEdge(edge);
-            const markerUrl = edge.state ? `url(#swdr-arrow-${edge.state.toLowerCase()})` : undefined;
-            return <g key={edge.id}>
-              <path
-                d={geom.path}
-                fill="none"
-                stroke={stroke}
-                strokeDasharray={dash}
-                strokeWidth={strokeWidth + (isSelected ? 1.4 : 0)}
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-                opacity={focused || isSelected ? 0.88 : 0.14}
-                markerStart={edge.kind === 'mutual' ? markerUrl : undefined}
-                markerEnd={edge.kind === 'mutual' || edge.kind === 'directed' ? markerUrl : undefined}
-                style={{ transition: 'opacity var(--duration-fast) ease', pointerEvents: 'none' }}
-              />
-              {/* Wide invisible hit target so EVERY edge in both Focus and Whole Cast mode is clickable */}
-              <path
-                d={geom.path}
-                fill="none"
-                stroke="transparent"
-                strokeWidth="16"
-                style={{ cursor: 'pointer', pointerEvents: 'stroke' }}
-                onMouseEnter={() => setHoveredPair(edge.pairKey)}
-                onMouseLeave={() => setHoveredPair('')}
-                onClick={() => setPair(isSelected ? '' : edge.pairKey)}
-              />
-            </g>;
-          })}
-        </svg>
-
-        {pillEdges.map(edge => {
-          const geom = edgeGeoms.get(edge.id)!;
-          const isSelected = pair === edge.pairKey;
-          const style = edge.state ? relationshipStyle[edge.state] : undefined;
-          const dirSymbol = edge.kind === 'directed' ? '→ ' : edge.kind === 'mutual' ? '↔ ' : '';
-          const pillText = edge.state
-            ? `${dirSymbol}${edge.state}${edge.turns > 1 ? ` · ${edge.turns}` : ''}`
-            : edge.interactionsCount > 0
-              ? `${edge.interactionsCount} int.`
-              : `${edge.sharedScenes} sc.`;
-          const tooltip = edge.state
-            ? `${edge.from.person.name} ${edge.kind === 'directed' ? '→' : '↔'} ${edge.to.person.name}: ${edge.state}${edge.bond ? ` (${edge.bond})` : ''}`
-            : `${edge.from.person.name} & ${edge.to.person.name}: ${edge.interactionsCount ? `${edge.interactionsCount} interactions` : `${edge.sharedScenes} shared scenes`}`;
-          const ariaLabel = edge.state
-            ? `${edge.from.person.name} and ${edge.to.person.name}: ${edge.state}. Show relationship history`
-            : `${edge.from.person.name} and ${edge.to.person.name}: ${pillText}. Show connection details`;
-          return <button
-            type="button"
-            key={`label-${edge.id}`}
-            title={tooltip}
-            aria-pressed={isSelected}
-            aria-label={ariaLabel}
-            onMouseEnter={() => setHoveredPair(edge.pairKey)}
-            onMouseLeave={() => setHoveredPair('')}
-            onClick={() => setPair(isSelected ? '' : edge.pairKey)}
-            style={{
-              position: 'absolute',
-              left: pct(geom.lx, WIDTH),
-              top: pct(geom.ly, HEIGHT),
-              transform: 'translate(-50%, -50%)',
-              zIndex: isSelected ? 6 : 5,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              minHeight: 0,
-              padding: isWideGraph ? '3px 8px' : '2px 6px',
-              borderRadius: 'var(--radius-sm)',
-              border: `1px ${edge.kind === 'interaction' ? 'dashed' : 'solid'} ${isSelected && style ? style.stroke : 'var(--color-border)'}`,
-              background: isSelected && style ? style.tint : 'var(--color-background-surface)',
-              color: isSelected && style ? style.ink : 'var(--color-text-primary)',
-              fontSize: 'var(--font-size-xs)',
-              fontWeight: 500,
-              fontVariantNumeric: 'tabular-nums',
-              lineHeight: 1.25,
-              whiteSpace: 'nowrap',
-              cursor: 'pointer'
-            }}
-          >
-            {style && <svg width="6" height="6" viewBox="0 0 6 6" aria-hidden="true" style={{ flexShrink: 0 }}>
-              <circle cx="3" cy="3" r="3" fill={style.stroke} />
-            </svg>}
-            {pillText}
-          </button>;
-        })}
-
-        {placed.map(({ person: item, x, y }) => {
-          const isCentre = mode === 'focus' && item.id === person.id;
-          const isSelected = item.id === person.id;
-          const links = linkCount(item.id);
-          const avatarSize = isWideGraph
-            ? (isCentre ? 72 : mode === 'focus' ? 60 : 48)
-            : (isCentre ? 48 : 36);
-          return <button
-            type="button"
-            key={item.id}
-            data-story-node={item.id}
-            aria-label={isCentre ? `Open dossier for ${item.name}` : undefined}
-            aria-pressed={mode === 'cast' ? isSelected : undefined}
-            onMouseEnter={() => setHoveredId(item.id)}
-            onMouseLeave={() => setHoveredId('')}
-            onClick={() => {
-              if (isCentre) dossier();
-              else { select(item.id); setPair(''); }
-            }}
-            style={{
-              position: 'absolute',
-              left: pct(x, WIDTH),
-              top: pct(y, HEIGHT),
-              transform: 'translate(-50%, -50%)',
-              zIndex: isSelected ? 5 : 4,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '4px',
-              minHeight: 0,
-              border: 'none',
-              background: 'transparent',
-              textAlign: 'center',
-              cursor: 'pointer',
-              maxWidth: isWideGraph ? (mode === 'cast' ? '148px' : '172px') : '114px'
-            }}
-          >
-            <CharacterAvatar
-              project={project}
-              character={item}
-              size={avatarSize}
-              highlighted={isSelected}
-              decorative
-            />
-            <VStack
-              gap={0}
-              hAlign="center"
-              style={{
-                padding: '2px 8px',
-                borderRadius: 'var(--radius-sm)',
-                background: 'color-mix(in srgb, var(--color-background-surface) 92%, transparent)'
-              }}
-            >
-              <Text weight="semibold" size={isWideGraph ? (isCentre ? 'base' : 'sm') : 'xsm'} style={{ whiteSpace: 'nowrap' }}>{item.name}</Text>
-              <Text type="supporting" color="secondary" size="xsm" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                {item.role || 'Character'}{mode === 'cast' ? ` · ${links} link${links === 1 ? '' : 's'}` : ''}
-              </Text>
-              <CanonBadge id={item.id} states={states} />
-            </VStack>
-          </button>;
-        })}
-      </Card>
-
-      <HStack gap={4} align="center" justify="between" wrap="wrap">
-        <HStack gap={4} align="center" wrap="wrap" aria-label="Relationship key">
-          {RELATIONSHIPS.filter(state => usedStates.has(state)).map(state => <HStack as="span" key={state} gap={1.5} align="center">
-            <Card
-              padding={0}
-              aria-hidden="true"
-              style={{
-                width: '22px',
-                height: '0px',
-                border: 'none',
-                borderTop: `${relationshipStyle[state].width}px ${relationshipStyle[state].dash ? 'dashed' : 'solid'} ${relationshipStyle[state].stroke}`,
-                borderRadius: 0
-              }}
-            />
-            <Text type="supporting" color="secondary">{state}</Text>
-          </HStack>)}
-          {hasScenePartnerEdges && <HStack as="span" gap={1.5} align="center">
-            <Card
-              padding={0}
-              aria-hidden="true"
-              style={{
-                width: '22px',
-                height: '0px',
-                border: 'none',
-                borderTop: '2px dashed var(--color-border-emphasized)',
-                borderRadius: 0
-              }}
-            />
-            <Text type="supporting" color="secondary">Shared scenes</Text>
-          </HStack>}
-        </HStack>
-        {mode === 'focus' && unlinked > 0 && <Text type="supporting" color="secondary">
-          {unlinked} other character{unlinked === 1 ? '' : 's'} not yet connected to {shortName(person.name)}
-        </Text>}
-      </HStack>
-
-      {!visualEdges.length && <Text type="supporting" color="secondary">No connections in this view. Add a relationship or scan scripts to map who interacts with whom.</Text>}
-
+      {mode === 'focus' || mode === 'cast' ? <RelationshipCanvas
+        project={project} person={person} people={people} selected={selectedSummary?.pairKey ?? ''}
+        pairs={filteredPairs} filter={filter} focused={focused} states={states}
+        select={changePerson} inspect={setPair} dossier={dossier} />
+        : <VStack gap={3} role="region" aria-label={mode === 'groups' ? 'Pairs by bond' : 'Relationship list'}>
+          {[...groups].map(([title, entries]) => <VStack key={title} gap={1}>
+            {title && <Heading level={3}>{title}</Heading>}
+            {entries.map(entry => <Item key={entry.pairKey} density="compact"
+              label={<HStack gap={2} align="center">
+                <CharacterAvatar project={project} character={entry.a} size={32} decorative />
+                <CharacterAvatar project={project} character={entry.b} size={32} decorative />
+                <Link onClick={() => setPair(entry.pairKey)}>{entry.a.name} &amp; {entry.b.name}</Link>
+              </HStack>}
+              description={matchingTurns(entry, filter).map(turn => turn.direction === 'directed'
+                ? shortName(turn.participants[0] === entry.a.id ? entry.a.name : entry.b.name) + ' → ' + turn.relationship
+                : '↔ ' + turn.relationship).join(' · ') || (entry.interactions.length ? 'Recorded interaction' : 'Shared scene')}
+              endContent={<Button label="Inspect" size="sm" variant="ghost" onClick={() => setPair(entry.pairKey)} />}
+            />)}
+          </VStack>)}
+          {filteredPairs.length > limit && <Button label="Show more pairs" size="sm" onClick={() => setLimit(limit + 32)} />}
+        </VStack>}
+      {network && !filteredPairs.length && <Text type="supporting" color="secondary">
+        {filter ? 'No connections match this filter.' : 'No connections yet. Add a relationship or include scene partners.'}
+      </Text>}
       {visibleFormalEdges.length > 0 && <Collapsible
         defaultIsOpen={false}
         trigger={<HStack gap={2} align="center">
@@ -718,7 +255,7 @@ export function RelationshipWeb({
     if (conn.sharedScenes > 0) metaParts.push(`${conn.sharedScenes} shared scene${conn.sharedScenes === 1 ? '' : 's'}`);
     return <VStack as="li" key={conn.pairKey} gap={0} style={{ listStyle: 'none' }}>
       {idx > 0 && <Divider />}
-      <VStack gap={1.5} style={{ paddingBlock: 'var(--spacing-2-5, 10px)' }}>
+      <VStack gap={1.5} style={{ paddingBlock: 'var(--spacing-2-5)' }}>
         <HStack gap={2} align="center" justify="between" wrap="wrap">
           <HStack gap={2} align="center" style={{ minWidth: 0, flex: 1 }}>
             <CharacterAvatar project={project} character={conn.other} size={32} decorative />
@@ -770,7 +307,7 @@ export function RelationshipWeb({
                 label={`${shortName(conn.other.name)} → ${shortName(person.name)}: ${conn.incoming.relationship}`}
               />
             )}
-            {conn.mutual?.relationship && !conn.outgoing && !conn.incoming && (
+            {conn.mutual?.relationship && (
               <QuietDotTag
                 dotColor={relationshipStyle[conn.mutual.relationship].stroke}
                 label={`↔ ${conn.mutual.relationship}`}
@@ -816,6 +353,8 @@ export function RelationshipWeb({
               <Glyph icon={ArrowLeftRight} size="xsm" color="secondary" />
               <Text type="label" color="secondary">Both sides of this relationship</Text>
             </HStack>
+            {selectedSummary.asymmetric && selectedSummary.mutual?.relationship &&
+              <Text size="sm">Mutual · {selectedSummary.mutual.relationship}</Text>}
             {selectedSummary.asymmetric ? (
               <VStack gap={1.5}>
                 <HStack gap={2} align="center" justify="between" wrap="wrap">
@@ -894,7 +433,7 @@ export function RelationshipWeb({
         {selectedTurns.length > 0 && (
           <VStack as="ol" gap={3} style={{ margin: 0, padding: 0, listStyle: 'none' }}>
             {selectedTurns.map(({ point, previous }, idx) => {
-              const state = point.relationship ?? 'Trust';
+              const state = point.relationship;
               const fromChar = characters.find(c => c.id === point.participants[0]);
               const toChar = characters.find(c => c.id === point.participants[1]);
               const dirLabel = point.direction === 'directed' && fromChar && toChar
@@ -902,14 +441,14 @@ export function RelationshipWeb({
                 : 'Mutual ↔';
               return <HStack as="li" key={point.id} gap={3} align="start" style={{ listStyle: 'none' }}>
                 <VStack gap={1} hAlign="center" style={{ paddingTop: 'var(--spacing-1)', flex: 'none' }}>
-                  <StatusDot variant={statusVariantOf(state)} label={state} />
+                  {state && <StatusDot variant={statusVariantOf(state)} label={state} />}
                   {idx < selectedTurns.length - 1 && (
                     <Card
                       padding={0}
                       aria-hidden="true"
                       style={{
-                        width: '2px',
-                        height: '44px',
+                        width: 'var(--spacing-0-5)',
+                        height: 'var(--spacing-10)',
                         border: 'none',
                         background: 'var(--color-border-emphasized)',
                         borderRadius: 0
@@ -949,14 +488,15 @@ export function RelationshipWeb({
             compact
             empty="No recorded interactions between them in this view."
           />
-          {selectedSummary.sharedScenes > 0 && selectedSummary.firstSharedSource && !pairInteractions.length && (
-            <HStack gap={2} align="center" justify="between" wrap="wrap">
-              <Text type="supporting" color="secondary" size="xsm">
-                They speak together in {selectedSummary.sharedScenes} script scene{selectedSummary.sharedScenes === 1 ? '' : 's'}.
-              </Text>
-              <SourceButton project={project} source={selectedSummary.firstSharedSource} onOpen={onOpen} label="First shared scene" />
-            </HStack>
-          )}
+          {selectedSummary.sharedScenes > 0 && <VStack gap={1}>
+            <Text type="supporting" color="secondary">Both have cues in {selectedSummary.sharedScenes} scene{selectedSummary.sharedScenes === 1 ? '' : 's'}.</Text>
+            <SourceButton project={project} source={selectedSummary.sharedSources[0]} onOpen={onOpen} label="First shared scene" />
+            {selectedSummary.sharedScenes > 1 && <Collapsible trigger="Other shared scenes">
+              <VStack gap={2}>{selectedSummary.sharedSources.slice(1).map(source =>
+                <SourceButton key={source.documentId + source.blockId} project={project} source={source} onOpen={onOpen} />
+              )}</VStack>
+            </Collapsible>}
+          </VStack>}
         </VStack>
 
         <HStack gap={2} wrap="wrap">
@@ -965,7 +505,7 @@ export function RelationshipWeb({
             size="sm"
             variant="ghost"
             label={`Open ${shortName(item.name)}`}
-            onClick={() => { select(item.id); dossier(); }}
+            onClick={() => dossier(item.id)}
           />)}
         </HStack>
       </VStack>
@@ -1015,7 +555,7 @@ export function RelationshipWeb({
                 />
               )}
             </HStack>
-            {connections.length > 0 ? (
+            {!network ? <Text type="supporting">Indexing scene partners…</Text> : connections.length > 0 ? (
               <VStack as="ul" gap={0} style={{ margin: 0, padding: 0, listStyle: 'none' }}>
                 {connections.map((conn, idx) => renderConnectionRow(conn, idx))}
               </VStack>
@@ -1157,7 +697,7 @@ export function RelationshipWeb({
 
           <Divider />
           <VStack gap={2}>
-            <Button variant="primary" label="Open character dossier" icon={<Glyph icon={ArrowRight} />} onClick={dossier} />
+            <Button variant="primary" label="Open character dossier" icon={<Glyph icon={ArrowRight} />} onClick={() => dossier(person.id)} />
             {personStats?.latestPoint && (
               <Button
                 variant="secondary"

@@ -329,7 +329,7 @@
   border: 1px solid var(--swdr-w-line);
   border-radius: 10px;
   overflow: hidden;
-  background: var(--swdr-w-paper);
+  background: var(--swdr-w-chrome);
 }
 .swdr-av-table.swdr-av-with-images { --swdr-av-columns: minmax(138px, 15%) repeat(2, minmax(0, 1fr)) minmax(115px, 15%); }
 .swdr-av-tablehead, .swdr-av-row { display: grid; grid-template-columns: var(--swdr-av-columns); }
@@ -484,7 +484,18 @@
   min-height: 12pt;
   line-height: 12pt;
 }
-.swdr-pm > .swdr-el:first-child, .swdr-pm > .swdr-dual:first-child, .swdr-el.swdr-page-top { margin-top: 0; }
+.swdr-segment { display: flow-root; contain: layout style; }
+/* Offscreen sections keep their measured height. Continuous and compact
+   layout reflow freely, so they keep browser layout active everywhere. */
+@media screen {
+  .swdr-manuscript-scroll:not(.swdr-compact):not(.swdr-continuous) .swdr-pm[data-measured] > .swdr-segment:not(:first-of-type):not(:last-of-type) {
+    content-visibility: auto;
+    overflow-clip-margin: 1em;
+  }
+}
+.swdr-pm > :is(.swdr-el, .swdr-dual):first-child,
+.swdr-pm > .swdr-segment:first-child > :is(.swdr-el, .swdr-dual):first-child,
+.swdr-el.swdr-page-top { margin-top: 0; }
 .swdr-el-scene, .swdr-el-character, .swdr-el-transition, .swdr-el-shot, .swdr-el-act { text-transform: uppercase; }
 .swdr-el-scene, .swdr-el-act { font-weight: 700; }
 .swdr-el-character { --x: 252pt; width: calc(var(--avail) - 144pt + .6px); }
@@ -671,7 +682,8 @@
 .swdr-compact .swdr-el-character { --cx: 34%; }
 .swdr-compact .swdr-el-parenthetical { --cx: 24%; --cw: 60%; margin-top: 0; }
 .swdr-compact .swdr-el-dialogue { --cx: 14%; --cw: 76%; margin-top: 0; }
-.swdr-compact .swdr-pm > .swdr-el:first-child { margin-top: 0; }
+.swdr-compact .swdr-pm > .swdr-el:first-child,
+.swdr-compact .swdr-pm > .swdr-segment:first-child > .swdr-el:first-child { margin-top: 0; }
 .swdr-compact .swdr-el[data-scene-number]::before { left: auto; right: calc(100% + 4px); width: auto; font-size: 11px; }
 .swdr-compact .swdr-el[data-scene-number]::after,
 .swdr-compact .swdr-el[data-revision]::after { display: none; }
@@ -828,4 +840,46 @@
   font: 600 9pt/12pt system-ui, sans-serif;
   color: #7a6a3a;
   letter-spacing: .02em;
+}
+
+/* Keep the writer's controls together and reserve the lower margin for draft status. */
+.swdr-write-toolbar { padding-inline: var(--spacing-4); }
+.swdr-w-tools-gap { flex: 1; }
+.swdr-write-save { font-size: inherit; margin-inline-end: var(--spacing-3); }
+.swdr-write-footer { padding-inline: var(--spacing-4); }
+.swdr-finder { flex-wrap: wrap; max-width: calc(100% - var(--spacing-10)); }
+.swdr-finder .swdr-w-quiet[aria-pressed=true] { background: var(--color-background-muted); color: var(--color-text-accent); }
+.swdr-finder [aria-label="Whole words"] { text-decoration: underline; }
+.swdr-typewriter { padding-block: 38dvh 50dvh; }
+.swdr-continuous:not(.swdr-compact) .swdr-pm { min-height: 80dvh; padding-block: 48pt 72pt; }
+.swdr-compact .swdr-pm { font-size: calc(.9375rem * var(--swdr-zoom, 1)); }
+
+@media (max-width: 60rem) {
+  .swdr-write-toolbar { gap: var(--spacing-0-5); padding-inline: var(--spacing-2); }
+  .swdr-write-toolbar :is(.ai-trigger, .script-tools-trigger, .export-actions > summary) {
+    font-size: 0;
+    gap: 0;
+    min-inline-size: 2rem;
+    padding-inline: var(--spacing-2);
+  }
+  .swdr-write-toolbar .script-tools-goal { display: none; }
+  .swdr-write-toolbar .swdr-w-element-trigger { min-width: 0; }
+  .swdr-write-toolbar .swdr-w-divider { display: none; }
+}
+@media (max-width: 42rem) {
+  .swdr-write-footer { gap: var(--spacing-1); padding-inline: var(--spacing-2); }
+  .swdr-write-footer:not(.swdr-writing-focus *) > span:last-child,
+  .swdr-w-page-control > :is(.swdr-w-element-name, [aria-hidden=true]:nth-last-child(2)) { display: none; }
+  .swdr-write-save { margin: 0; }
+  .swdr-w-tools-gap { flex: 0 0 100%; }
+  .swdr-write-toolbar { justify-content: space-between; }
+  .swdr-finder { max-width: unset; }
+}
+@media (max-width: 28rem) {
+  .swdr-write-toolbar .swdr-w-element-trigger { gap: var(--spacing-1); padding-inline: var(--spacing-1); font-size: var(--font-size-sm); }
+  .swdr-write-footer { padding-inline: var(--spacing-1); }
+  .swdr-write-footer .swdr-w-page-control { font-size: var(--font-size-xs); }
+}
+@media (max-width: 23rem) {
+  .swdr-w-page-control > :is(.swdr-w-words, [aria-hidden=true]) { display: none; }
 }

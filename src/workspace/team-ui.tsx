@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { ArrowLeft, Clock3, FileText, Home, Link, MessageCircle, Users } from 'lucide-react';
 import { sourceFor } from '../model';
 import type { DocumentModel, Project, SourceRef, WorkspaceViewProps } from '../model';
 import { issueDocument, resolveSource } from './project';
 import { accountApi, clearInviteToken, readInviteToken } from './account-api';
+import { clearLicence, refreshLicence, restorePurchase } from './licence';
 import { AccountMenu, InvitationPrompt, TeamAuthPage } from './account-ui';
 import type { AuthResult } from './account-ui';
 import { errorMessage, TeamRequestError, teamRequest, useTeamDraft } from './team-client';
@@ -18,6 +19,7 @@ import './team.css';
 export interface TeamRenderProps extends WorkspaceViewProps {
   grant: TeamGrant;
   localStatus: TeamLocalStatus;
+  onPendingDraft: (flush?: () => void) => void;
   serverStatus: TeamServerStatus;
   selectedSource?: SourceRef;
   openDocument: (id: string) => void;
@@ -111,9 +113,9 @@ function IssuedLinkPanel({ project, onIssue, onShare, onRevoke, canShare, disabl
 }
 
 export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWorkspaceProps) {
-  const draft = useTeamDraft();
-  const { state, resume, forget } = draft;
   const [account, setAccount] = useState<TeamAccount>();
+  const [checkingPayment, setCheckingPayment] = useState(() =>
+    new URLSearchParams(window.location.hash.split('?')[1]).get('upgraded') === '1');
   const email = account?.email;
   const [config, setConfig] = useState<TeamConfig>();
   const [inviteToken, setInviteToken] = useState(readInviteToken);
@@ -127,15 +129,26 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
   const [documentId, setDocumentId] = useState('');
   const [source, setSource] = useState<SourceRef>();
   const [panel, setPanel] = useState<Panel>();
-  const [notes, setNotes] = useState<TeamNote[]>([]);
-  const [history, setHistory] = useState<LineChange[]>([]);
+  const [feedback, setNotes] = useState<{ scope: string; rows: TeamNote[] }>();
+  const [changes, setHistory] = useState<{ scope: string; rows: LineChange[] }>();
   const [blockId, setBlockId] = useState('');
+  const resetSession = useCallback(() => {
+    setAccount(undefined);
+    setProjects([]);
+    setNotes(undefined);
+    setHistory(undefined);
+    setSource(undefined);
+    setBlockId('');
+    setPanel(undefined);
+  }, []);
+  const draft = useTeamDraft(resetSession);
+  const { state, resume, forget } = draft;
 
   useEffect(() => {
     let cancelled = false;
     const start = async () => {
       if (/[?&]upgraded=1/.test(window.location.hash)) {
-        setMessage('Payment received — thank you. SWDR Pro unlocks within a minute.');
+        setMessage('Checking your purchase with SWDR…');
         window.history.replaceState(window.history.state, '', '#team');
       }
       void accountApi.config().then(value => { if (!cancelled) setConfig(value); }, () => undefined);
@@ -148,6 +161,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
         const session = await accountApi.session();
         if (cancelled) return;
         setAccount(session);
+        refreshLicence();
         const list = await teamRequest<TeamListing[]>('list');
         if (cancelled) return;
         setProjects(list);
@@ -169,6 +183,33 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
     void start();
     return () => { cancelled = true; };
   }, [forget, resume]);
+
+  useEffect(() => {
+    if (!email || !checkingPayment) return;
+    let cancelled = false;
+    let timer: number;
+    const check = async (attempts: number) => {
+      try {
+        const session = await accountApi.session();
+        if (cancelled || session.email !== email) return;
+        if (session.billing && session.plan === 'pro') {
+          setAccount(session);
+          const restored = await restorePurchase();
+          if (!cancelled) setMessage(restored ? 'SWDR Pro is ready on this device.' : 'No active purchase was found.');
+        } else if (attempts > 1) {
+          timer = window.setTimeout(() => { void check(attempts - 1); }, 5000);
+          return;
+        } else {
+          setMessage('Payment has not been confirmed. Try Restore purchase in Plans later before paying again.');
+        }
+      } catch (error) {
+        if (!cancelled) setMessage(errorMessage(error));
+      }
+      if (!cancelled) setCheckingPayment(false);
+    };
+    void check(12);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [checkingPayment, email]);
 
   const handle = async <T,>(work: () => Promise<T>): Promise<T | undefined> => {
     setBusy(true);
@@ -192,7 +233,10 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
 
   const onSignedIn = async (result: AuthResult) => {
     await forget();
-    setAccount(result.account);
+    clearLicence();
+    refreshLicence();
+    const signed = await accountApi.session().catch(() => result.account);
+    setAccount(signed);
     setMessage(undefined);
     if (result.inviteUsed) finishInvite();
     setProjects(await teamRequest<TeamListing[]>('list').catch(() => []));
@@ -219,18 +263,29 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
     setSigningOut(true);
     try {
       await draft.signOut(accountApi.signOut);
-      setAccount(undefined);
-      setProjects([]);
+      resetSession();
     } finally {
       setSigningOut(false);
     }
   });
 
+  const removeAccount = async (address: string, password: string) => {
+    if (signingOut) throw new Error('Please wait for sign-out to finish.');
+    setSigningOut(true);
+    try {
+      await draft.signOut(() => accountApi.deleteAccount(address, password), true);
+      resetSession();
+      setMessage('Your team account was deleted. Local projects are still on this device.');
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   const selectDocument = useCallback((next: string) => {
     setDocumentId(next);
     setSource(undefined);
     setBlockId('');
-    setHistory([]);
+    setHistory(undefined);
   }, []);
 
   const openProject = (projectId: string, initial?: TeamProject) => void handle(async () => {
@@ -268,17 +323,23 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
   }, [project]);
 
   const projectId = project?.id;
+  // Pending responses from another project, document or grant must never
+  // render in the next scope, even if its block IDs happen to match.
+  const accessScope = JSON.stringify([projectId, grant?.email, grant?.role, grant?.episodeIds]);
+  const notes = feedback?.scope === accessScope ? feedback.rows : [];
   const refreshNotes = useCallback(async () => {
-    if (projectId) setNotes(await teamRequest<TeamNote[]>('notes', { projectId }));
-  }, [projectId]);
+    if (projectId) setNotes({ scope: accessScope, rows: await teamRequest<TeamNote[]>('notes', { projectId }) });
+  }, [projectId, accessScope]);
 
   const currentDocumentId = document?.id;
+  const lineScope = JSON.stringify([accessScope, currentDocumentId, blockId]);
+  const history = changes?.scope === lineScope ? changes.rows : [];
   const refreshHistory = useCallback(async () => {
     if (!projectId || !currentDocumentId || !blockId) return;
-    setHistory(await teamRequest<LineChange[]>('history', {
+    setHistory({ scope: lineScope, rows: await teamRequest<LineChange[]>('history', {
       projectId, documentId: currentDocumentId, blockId
-    }));
-  }, [blockId, currentDocumentId, projectId]);
+    }) });
+  }, [blockId, currentDocumentId, projectId, lineScope]);
 
   useEffect(() => {
     if (panel === 'history' && blockId) void refreshHistory().catch(error => setMessage(errorMessage(error)));
@@ -306,7 +367,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
         <span role="status" className="team-save-status">{localLabels[draft.localStatus]} · {serverLabels[draft.serverStatus]}</span>
         <button onClick={() => { void draft.flush(); }} disabled={draft.serverStatus === 'syncing' || draft.serverStatus === 'conflict'}>Sync</button>
       </>}
-      {account && <span className="team-ax team-account"><AccountMenu account={account} onSignOut={signOut} onAccountChange={setAccount} /></span>}
+      {account && <span className="team-ax team-account"><AccountMenu account={account} onSignOut={signOut} onAccountChange={setAccount} onDelete={project ? undefined : removeAccount} /></span>}
     </header>
     <div className="team-body">
       {(message || draft.message) && <p role="status" className="team-message">{message || draft.message}</p>}
@@ -348,10 +409,11 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
           {editor && <button onClick={() => showPanel('review')} aria-expanded={panel === 'review'}><Link size={15}/> Issue &amp; review</button>}
         </div>
         {state?.conflict && <section className="team-panel" aria-label="Edit conflict">
-          <h3>Another writer changed this draft</h3>
-          <p>Choose whether to keep your version in the draft history before reopening the synced version.</p>
+          <h3>{state.conflict.paths.includes('access') ? 'Your unsynced edits are saved on this device' : 'Another writer changed this draft'}</h3>
+          <p>{editor ? 'Choose whether to keep your version in the draft history before reopening the synced version.'
+            : 'You now have read-only access. Copy your edits before reopening the team draft.'}</p>
           <div className="team-inline-form">
-            <button onClick={() => draft.resolve('stash')}>Stash my script</button>
+            {editor && <button onClick={() => draft.resolve('stash')}>Stash my script</button>}
             <button onClick={() => draft.resolve('server')}>Discard local edit and use team draft</button>
           </div>
         </section>}
@@ -386,7 +448,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
         </section>}
         {panel === 'history' && document && <section className="team-panel" aria-label="Line history">
           <h3>Line history</h3>
-          <LinePicker document={document} value={blockId} onChange={value => { setHistory([]); setBlockId(value); }} />
+          <LinePicker document={document} value={blockId} onChange={value => { setHistory(undefined); setBlockId(value); }} />
           {blockId && history.length === 0 && <p>No saved changes to this line.</p>}
           <ul className="team-notes">
             {history.map(change => <li key={change.version}>
@@ -403,14 +465,14 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
             </li>)}
           </ul>
         </section>}
-        {panel === 'review' && current && editor && <IssuedLinkPanel project={project} canShare={administer} disabled={busy || !connected}
+        {panel === 'review' && current && editor && <IssuedLinkPanel key={accessScope} project={project} canShare={administer} disabled={busy || !connected}
           onIssue={label => draft.edit(value => issueDocument(value, current.id, label).project)}
           onShare={(snapshotId, hours) => handle(async () => (await teamRequest<{ key: string }>('create-review', { projectId, snapshotId, hours })).key)}
           onRevoke={async key => { await handle(async () => { await teamRequest('revoke-review', { projectId, key }); }); }}
         />}
-        {document && renderWorkspace({
+        {document && <Fragment key={accessScope}>{renderWorkspace({
           project, document, grant, readOnly: !canEditDocument,
-          localStatus: draft.localStatus, serverStatus: draft.serverStatus,
+          localStatus: draft.localStatus, serverStatus: draft.serverStatus, onPendingDraft: draft.onPendingDraft,
           selectedSource: source, openDocument: selectDocument, onOpenSource: openSource, setPace: draft.setPace,
           onStatus: setMessage,
           onProjectChange: mutation => {
@@ -425,7 +487,7 @@ export function TeamWorkspace({ localProjects, onHome, renderWorkspace }: TeamWo
                 : item)
             }));
           }
-        })}
+        })}</Fragment>}
         {!document && <p>No documents are available in your episode scope.</p>}
       </section>}
     </div>

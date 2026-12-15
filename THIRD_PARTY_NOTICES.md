@@ -58,3 +58,7 @@ These notices cover the production npm package entries in the SWDR lockfile. Ret
 | [zod](https://registry.npmjs.org/zod/-/zod-4.6.7.tgz) | 4.6.7 | MIT | [LICENSE](LICENSES/zod@4.6.7/LICENSE) |
 
 The [Astryx core licence](https://github.com/meta/astryx/blob/5051ea96a35307183e9f3fab7fadcc7b0d649e45/LICENSE), [StyleX licence](https://github.com/facebook/stylex/blob/d7e6174c5384c64b87bc5fde1f57eedd7c11c5aa/LICENSE) and [Standard Webhooks library licence](https://github.com/standard-webhooks/standard-webhooks/blob/daee8284cfe9d4e435ec16e3e68a8f30084d6aaf/libraries/LICENSE) come from the exact upstream release tag or registry git revision. The pg-types and pgpass MIT texts are reproduced from the pinned upstream READMEs.
+
+## Embedded PDF typeface
+
+SWDR includes Noto Sans Mono Regular 2.006, copyright 2015 Google LLC, under the [SIL Open Font License 1.1](LICENSES/noto-sans-mono@2.006/OFL.txt). The unmodified TrueType file comes from [Debian fonts-noto-mono 20201225-2](https://packages.debian.org/bookworm/fonts-noto-mono). Its SHA-256 is `6b692c4b6d15ccf59f1c1fe8d11cb8a92f51960f3e9f1f523781755a3af7e29f`. The offline PDF exporter carries the compressed font and the glyph IDs for single-cell characters. The source tree includes a reproducible conversion script under `src/interchange/fonts`.

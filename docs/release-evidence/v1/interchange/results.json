@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-14",
+  "platform": "Linux x86_64",
+  "poppler": "25.03.0",
+  "openDraftCommit": "6e96f2879dcc7dc655db35b6ef9825194016ceb7",
+  "replays": [
+    {
+      "source": "37c0b48847ea4c349cddb6b0188645de4f57ab0b",
+      "local": {
+        "tests": 46,
+        "pass": 46,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "corpus": {
+        "fdx": 11,
+        "fountain": 9
+      },
+      "backup": {
+        "assets": 4,
+        "documents": 24,
+        "rawBytes": 20971520,
+        "encryptedBytes": 20980136,
+        "fullRestore": true,
+        "interruptedRestoreRejected": true
+      },
+      "offline": {
+        "node": "v24.22.3",
+        "chromium": "148.0.7778.96",
+        "webZipSha256": "252d15a7745ad90a96465e8cd53a93d92191c3cb2b543e925e37f63570496bcc",
+        "module": "assets/pdf-write-C5JGo6WQ.js",
+        "pdf": {
+          "a4": {
+            "bytes": 261630,
+            "pages": 2,
+            "sourceSha256": "dd6abe4aaf70c1ed28a63fe2255738056d45204b2220556cac99468572b9a359",
+            "offlineSha256": "dd6abe4aaf70c1ed28a63fe2255738056d45204b2220556cac99468572b9a359",
+            "popplerFontAndText": true
+          },
+          "letter": {
+            "bytes": 261441,
+            "pages": 2,
+            "sourceSha256": "601f1672a2e8258c0fbb549a1a4583ab77f47a53772b70fea90195c661f22b63",
+            "offlineSha256": "601f1672a2e8258c0fbb549a1a4583ab77f47a53772b70fea90195c661f22b63",
+            "popplerFontAndText": true
+          }
+        }
+      }
+    },
+    {
+      "source": "6f6159d2da4d51c4a2b6e19ca1ce2a8b19f0f2bf",
+      "local": {
+        "tests": 46,
+        "pass": 46,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "corpus": {
+        "fdx": 11,
+        "fountain": 9
+      },
+      "backup": {
+        "assets": 4,
+        "documents": 24,
+        "rawBytes": 20971520,
+        "encryptedBytes": 20980118,
+        "fullRestore": true,
+        "interruptedRestoreRejected": true
+      },
+      "offline": {
+        "node": "v24.22.3",
+        "chromium": "148.0.7778.96",
+        "webZipSha256": "af3e863fbb21730be4adb710f51567f155bcf32c2ac39be09b38e2bd29b7d1ac",
+        "module": "assets/pdf-write-DiWLFhyn.js",
+        "pdf": {
+          "a4": {
+            "bytes": 261630,
+            "pages": 2,
+            "sourceSha256": "dd6abe4aaf70c1ed28a63fe2255738056d45204b2220556cac99468572b9a359",
+            "offlineSha256": "dd6abe4aaf70c1ed28a63fe2255738056d45204b2220556cac99468572b9a359",
+            "popplerFontAndText": true
+          },
+          "letter": {
+            "bytes": 261441,
+            "pages": 2,
+            "sourceSha256": "601f1672a2e8258c0fbb549a1a4583ab77f47a53772b70fea90195c661f22b63",
+            "offlineSha256": "601f1672a2e8258c0fbb549a1a4583ab77f47a53772b70fea90195c661f22b63",
+            "popplerFontAndText": true
+          }
+        }
+      }
+    }
+  ],
+  "verifiedRenderHashes": {
+    "a4-1.png": "14f55788f2bfdc1ab704bd471f70d683f99d9c4d80d7450afd2b0eaad4a12d96",
+    "a4-2.png": "994b8b5dbb90f37cc5d8e40047f9de95412e1b692620300e9ced99d87aed4aeb",
+    "letter-1.png": "229b5f9cfc70910a52eeb7a7408d4e193bbf4b9030ad3c588d7b66d89791b5bf",
+    "letter-2.png": "e7f7fe1fead57d3497e8e8f72199ec36d0c75b017f1424a5b4bbd7e940eabdf8"
+  }
+}

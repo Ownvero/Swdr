@@ -50,6 +50,9 @@ interface ProductionProps extends WorkspaceViewProps {
   tab?: string;
   onTabChange?: (tab: string) => void;
   /** Opens Film / Stage / Series / Story Intelligence (optionally directly to a character dossier). */
+  storyScope?: import('../story/series-model').StoryScope;
+  storyAsOf?: string;
+  onClearStoryScope?: () => void;
   onOpenSeries?: (characterId?: string) => void;
 }
 
@@ -62,7 +65,7 @@ export function ProductionView(props: ProductionProps) {
   return <ProductionDocument key={props.document.id} {...props} />;
 }
 
-function ProductionDocument({ project, document, readOnly, onProjectChange, onOpenSource, onOpenSeries, onStatus, tab, onTabChange }: ProductionProps) {
+function ProductionDocument({ project, document, readOnly, onProjectChange, onOpenSource, storyScope, storyAsOf, onClearStoryScope, onOpenSeries, onStatus, tab, onTabChange }: ProductionProps) {
   const plan = getProductionPlan(project, document.id);
   const snapshot = plan && releasedScript(project, document.id, plan.activeSnapshotId);
   const [localPane, setLocalPane] = useState<Pane>(() => paneFor(tab));
@@ -190,7 +193,7 @@ function ProductionDocument({ project, document, readOnly, onProjectChange, onOp
     !plan.people.some(person => person.type === 'Cast') && !plan.locations.length && plan.scenes.length);
   const openRelease = () => { setReleaseLabel(`Shooting Draft ${issued.length + 1}`); setReleasePanel(true); setError(''); };
   const openRevisions = () => { setTarget(''); openRelease(); };
-  const paneProps: PaneProps | undefined = plan && snapshot ? {
+  const paneProps: PaneProps | undefined = !onClearStoryScope && plan && snapshot ? {
     project, plan, snapshot, source: sourceFor(project, snapshot.document), readOnly, update, updateProject, onOpenSource, onProjectChange, onStatus, issueOutput,
     syncScript: snapshot.document.kind === 'av' ? undefined : () => { syncScript(); },
     changes: scriptChanges(project, plan, document), reviewScript: readOnly ? undefined : openRevisions
@@ -202,7 +205,7 @@ function ProductionDocument({ project, document, readOnly, onProjectChange, onOp
 
   return <VStack gap={5} id="main-content" className="swdr-page" aria-label="Production workspace">
     <PageHeader title={title}
-      subtitle={<>
+      subtitle={onClearStoryScope ? 'Story selection' : <>
         <Text type="inherit" color="inherit">{episode ? `S${episode.season}E${String(episode.number).padStart(2, '0')} · ${episode.title}` : document.title}</Text>
         {snapshot && <><Text type="inherit" color="inherit" aria-hidden="true"> · </Text><SourceButton source={sourceFor(project, snapshot.document)} onOpenSource={onOpenSource}>{snapshot.label}</SourceButton></>}
       </>}
@@ -221,7 +224,11 @@ function ProductionDocument({ project, document, readOnly, onProjectChange, onOp
             onClick={() => plan && issueOutput('schedule', 'swdr-schedule.csv', scheduleCsv(project, plan))} />}
         </>}
       </>} />
-    {!paneProps && <Pane level={2} title="Release a script for production"
+    {onClearStoryScope && <Pane level={2} title="This production covers the complete script"
+      description="Open story insights for this selection, or clear the filter to see the full cast, schedule and production documents.">
+      <HStack><Button label="Show full production" onClick={onClearStoryScope} /></HStack>
+    </Pane>}
+    {!onClearStoryScope && !paneProps && <Pane level={2} title="Release a script for production"
       description="Breakdown, shots and schedules reference an issued snapshot of the script. Issuing reads every scene, speaking role and location from it, with page counts from the page layout.">
       {!readOnly && <HStack gap={2} wrap="wrap">
         <Button label="Issue writing draft" variant="primary" icon={<Glyph icon={FileCheck2} />} onClick={() => { openRelease(); }} />
@@ -280,7 +287,7 @@ function ProductionDocument({ project, document, readOnly, onProjectChange, onOp
       }}
     />}
     {storyOpen && isStoryProject(project) && (
-      <StoryDrawer
+      <StoryDrawer storyAsOf={storyAsOf} storyScope={storyScope}
         project={project}
         document={document}
         docked

@@ -1,13 +1,20 @@
 import { Schema } from 'prosemirror-model';
 import type { Node as PMNode } from 'prosemirror-model';
-import type { BlockKind } from '../../model';
+import { BLOCK_KINDS, type BlockKind } from '../../model';
 
 // One node type carries every screenplay element. The element is an attribute, so
 // changing Action to Character is a markup change that keeps the block's identity,
 // and copy/paste of a range keeps each paragraph's element (no per-type nodes to lose).
 export const schema = new Schema({
   nodes: {
-    doc: { content: '(element | dual)+' },
+    doc: { content: '(element | dual | segment)+' },
+    // Editor-only grouping keeps a long script's unaffected siblings out of
+    // ProseMirror's decoration diff and the browser's paragraph layout.
+    segment: {
+      content: '(element | dual)+',
+      toDOM: () => ['section', { class: 'swdr-segment' }, 0],
+      parseDOM: [{ tag: 'section.swdr-segment' }]
+    },
     element: {
       group: 'flow',
       content: 'text*',
@@ -25,7 +32,8 @@ export const schema = new Schema({
         tag: 'p[data-element]',
         getAttrs: dom => {
           const element = dom as HTMLElement;
-          return { kind: element.dataset.element || 'action', id: '' };
+          const kind = element.dataset.element as BlockKind;
+          return { kind: BLOCK_KINDS.includes(kind) ? kind : 'action', id: '' };
         }
       }],
       toDOM: node => ['p', { 'data-element': node.attrs.kind, 'data-block-id': node.attrs.id, class: `swdr-el swdr-el-${node.attrs.kind}` }, 0]

@@ -1,3 +1,4 @@
+import { productionLinks } from './support/browser';
 import type { Page } from '@playwright/test';
 import { choose, element, expect, loadDemo, test } from './support/browser';
 
@@ -16,25 +17,40 @@ test('every page has a trail and a working Back, Home and project link', async (
   await expect(trail(page).getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
 
   const pages: [string, RegExp | string][] = [
-    ['Script', ''], ['Outline', 'Episode outline'], ['Series Intelligence', 'Series Intelligence'], ['Schedule', 'Shooting stripboard'],
+    ['Write', ''], ['Outline', 'Episode outline'], ['Series Intelligence', 'Series Intelligence'], ['Schedule', 'Shooting stripboard'],
     ['Breakdown', 'Script breakdown'], ['Shots & storyboard', 'Shots and storyboard'], ['Sides', 'Shooting sides'],
-    ['Call sheets', 'Call sheets'], ['Reports', 'Production reports'], ['Budget', 'Budget'], ['Files & media', 'Files & media'], ['Import', 'Import script']
+    ['Call sheets', 'Call sheets'], ['Reports', 'Production reports'], ['Budget', 'Budget'], ['Files', 'Files & media'], ['Import', 'Import script']
   ];
+  const projectLink = trail(page).getByRole('button', { name: 'The North Shore', exact: true });
+  const overview = page.getByRole('heading', { name: 'The North Shore', level: 1 });
   for (const [link, heading] of pages) {
-    await sections(page).getByRole('link', { name: link, exact: true }).click();
-    if (heading) await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
-    else await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
-    await expect(sections(page).getByRole('link', { name: link, exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(trail(page).getByRole('button', { name: 'The North Shore', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'The North Shore', level: 1 })).toBeVisible();
-    await page.goForward();
-    await trail(page).getByRole('button', { name: 'The North Shore', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'The North Shore', level: 1 })).toBeVisible();
+    await test.step(`Back and Forward through ${link}`, async () => {
+      if (['Schedule', 'Breakdown', 'Shots & storyboard', 'Sides', 'Call sheets', 'Reports', 'Budget'].includes(link)) await productionLinks(page);
+      const section = sections(page).getByRole('link', { name: link, exact: true });
+      const destination = heading
+        ? page.getByRole('heading', { name: heading, level: 1 })
+        : page.getByRole('region', { name: 'Manuscript editor' });
+      await section.click();
+      await Promise.all([
+        expect(destination).toBeVisible(),
+        expect(section).toHaveAttribute('aria-current', 'page'),
+        expect(projectLink).toBeVisible()
+      ]);
+      const target = page.url();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await expect(overview).toBeVisible();
+      // Forward changes the hash inside the same document. Wait for this section's
+      // content before clicking the breadcrumb that is also present on Overview.
+      await page.goForward({ waitUntil: 'commit' });
+      await Promise.all([expect(page).toHaveURL(target), expect(destination).toBeVisible()]);
+      await projectLink.click();
+      await expect(overview).toBeVisible();
+    });
   }
 
   // A page opened directly (a shared link in a new tab) has no history to return to: Back goes to its parent.
   const shared = await page.context().newPage();
+  shared.on('pageerror', error => pageFaults.push(error));
   await shared.goto(page.url().replace('/project/', '/production/') + '?tab=sides');
   await expect(shared.getByRole('heading', { name: 'Shooting sides', level: 1 })).toBeVisible();
   await shared.getByRole('button', { name: 'Back', exact: true }).click();
@@ -61,7 +77,7 @@ test('every page has a trail and a working Back, Home and project link', async (
 
 test('switching episode keeps the section and updates Write, Outline, Production and Series Intelligence', async ({ page, pageFaults }) => {
   await openNorthShore(page);
-  await sections(page).getByRole('link', { name: 'Script', exact: true }).click();
+  await sections(page).getByRole('link', { name: 'Write', exact: true }).click();
   await expect(element(page, 'scene').first()).toHaveText('INT. FERRY OFFICE – NIGHT');
   await expect(currentEpisode(page)).toHaveText(/S1E04 · Doubt/);
 
@@ -80,6 +96,7 @@ test('switching episode keeps the section and updates Write, Outline, Production
   await page.getByLabel('Episode', { exact: true }).selectOption({ label: '7. Dead Water' });
   await expect(currentEpisode(page)).toHaveText(/S1E07 · Dead Water/);
 
+  await productionLinks(page);
   await sections(page).getByRole('link', { name: 'Breakdown', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Release a script for production' })).toBeVisible();
   await expect(page.getByRole('main').getByText('S1E07 · Dead Water', { exact: true }).filter({ visible: true })).toBeVisible();
@@ -125,12 +142,19 @@ test('the command palette jumps to sections, visible episodes and scenes without
   const palette = page.getByRole('dialog', { name: 'Command palette' });
   await expect(palette).toBeVisible();
   await page.keyboard.type('Call sheets');
+  const search = palette.getByRole('combobox', { name: 'Search commands' });
+  await expect(palette.getByRole('option', { name: /Call sheets/ }).first()).toBeVisible();
+  // Enter may accept an IME candidate before the browser reports isComposing.
+  for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
+    await search.dispatchEvent('keydown', { key: 'Enter', code: 'Enter', ...composition });
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('Call sheets');
+  }
   await page.keyboard.press('Enter');
   await expect(palette).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Call sheets', level: 1 })).toBeVisible();
 
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  const search = palette.getByRole('combobox', { name: 'Search commands' });
   await search.fill('S1E09');
   await expect(palette.getByText('No results', { exact: true })).toBeVisible();
   await expect(palette.getByRole('option', { name: /Rising Tide/ })).toHaveCount(0);
@@ -158,7 +182,7 @@ test('keyboard shortcuts open the help dialog and navigate with g then a letter'
   const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await expect(help).toBeVisible();
   await expect(help.getByText('Command palette: jump to a section, episode or scene')).toBeVisible();
-  for (const name of ['Scene heading', 'Action', 'Character', 'Parenthetical', 'Dialogue', 'Transition', 'Shot', 'Note', 'Act']) {
+  for (const name of ['Scene heading', 'Action', 'Character', 'Parenthetical', 'Dialogue', 'Transition', 'Shot', 'Note', 'New Act', 'General', 'Cast List']) {
     await expect(help.getByRole('row', { name: new RegExp(`^${name}\\b`) }).first()).toBeVisible();
   }
   await page.keyboard.press('Escape');
@@ -182,10 +206,11 @@ test('keyboard shortcuts open the help dialog and navigate with g then a letter'
 
 test('the sidebar collapses inside Write and the shell has no horizontal scroll at any width', async ({ page }) => {
   await openNorthShore(page);
+  await productionLinks(page);
   await expect(sections(page).getByRole('link', { name: 'Schedule', exact: true })).toBeVisible();
   const sidebarWidth = () => sections(page).evaluate(node => node.getBoundingClientRect().width);
   const pageWidth = await sidebarWidth();
-  await sections(page).getByRole('link', { name: 'Script', exact: true }).click();
+  await sections(page).getByRole('link', { name: 'Write', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
   await expect.poll(sidebarWidth).toBeLessThan(pageWidth / 2);
   await page.keyboard.press('Control+\\');

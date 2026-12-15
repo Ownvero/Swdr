@@ -13,11 +13,12 @@ import {
   acceptInvitation, createInvitation, episodeScope, listInvitations, listMembers, lockInvitation, previewInvitation,
   reissueInvitation, revokeInvitation, roleField, validateOwnerScope
 } from './team-invitations.js';
-import { billingEnabled, effectivePlan, LIMITS, requirePro } from './team-billing.js';
+import { billingEnabled, effectivePlan, LIMITS, upgradeRequired } from './team-billing.js';
 import { transaction } from './team-db.js';
+import { deleteAccount } from './team-delete.js';
 import { recoveryEnabled, resetEnabled } from './team-reset.js';
 import {
-  applyProjection, asObject, canReadEpisode, canWrite, currentBlock, emailField, idField,
+  applyProjection, asObject, canReadEpisode, canWrite, currentBlock, emailField, episodeDocument, idField, reviewDocument,
   integerField, mergeTeamProjects, preserveSnapshots, TeamFault, textField, toVisibleProject,
   validateProject, visibleDocument
 } from './team-model.js';
@@ -59,8 +60,9 @@ export interface TeamContext {
 const defaultContext: TeamContext = { signup: 'invite', address: 'unknown' };
 
 class TeamConflict extends TeamFault {
-  constructor(public readonly latest: TeamProject, public readonly paths: string[]) {
-    super(409, 'Another writer changed this draft. Your local edits are still available.');
+  constructor(public readonly latest: TeamProject, public readonly paths: string[], status: 403 | 409 = 409) {
+    super(status, status === 403 ? 'Editing access is required.'
+      : 'Another writer changed this draft. Your local edits are still available.');
   }
 }
 
@@ -108,8 +110,8 @@ async function signIn(db: Pool, accounts: TeamAccounts, request: Body): Promise<
   if (!valid || !digest || !TOKEN.test(key)) throw new TeamFault(401, 'Email or access key was not accepted.');
   const session = token();
   await db.query(
-    "INSERT INTO swdr_team_sessions (digest, email, expires_at) VALUES ($1, $2, now() + interval '12 hours')",
-    [keyHash(session), email]
+    "INSERT INTO swdr_team_sessions (digest, email, expires_at, key_version) VALUES ($1, $2, now() + interval '12 hours', $3)",
+    [keyHash(session), email, tokenDigest(digest.toString('hex'))]
   );
   return { data: { email }, cookie: cookie(session, ACCESS_KEY_SESSION_SECONDS) };
 }
@@ -217,12 +219,13 @@ interface SessionRow {
   name?: string | null;
   registered?: boolean;
   has_password?: boolean;
+  key_version?: string | null;
 }
 
 export async function requireAccount(db: Pool, accounts: TeamAccounts, session?: string): Promise<TeamAccount> {
   if (!session || !TOKEN.test(session)) throw new TeamFault(401, 'Sign in to the private workspace.');
   const result = await db.query<SessionRow>(
-    `SELECT s.email, s.method, u.name, u.plan, u.email IS NOT NULL AS registered, c.email IS NOT NULL AS has_password
+    `SELECT s.email, s.method, s.key_version, u.name, u.plan, u.email IS NOT NULL AS registered, c.email IS NOT NULL AS has_password
      FROM swdr_team_sessions s
      LEFT JOIN swdr_team_users u ON u.email = s.email
      LEFT JOIN swdr_team_credentials c ON c.email = s.email
@@ -231,8 +234,10 @@ export async function requireAccount(db: Pool, accounts: TeamAccounts, session?:
   );
   const row = result.rows[0];
   const method = row?.method ?? 'access-key';
-  // Access-key sessions end when the operator removes the key; password sessions end when the account is deleted.
-  const valid = row && (method === 'password' ? row.has_password === true : accounts.has(row.email));
+  // An unversioned legacy access-key cookie must be renewed once after migration.
+  const key = row && accounts.get(row.email);
+  const valid = row && (method === 'password' ? row.has_password === true
+    : method === 'access-key' && key && row.key_version === tokenDigest(key.toString('hex')));
   if (!row || !valid) throw new TeamFault(401, 'Sign in to the private workspace.');
   if (row.registered) {
     await db.query(
@@ -359,13 +364,14 @@ function lineEdits(before: Project, after: Project, version: number, author: str
   const documents = new Map(before.documents.map(document => [document.id, document]));
   const lines = [];
   for (const document of after.documents) {
-    const current = new Map(documents.get(document.id)?.blocks.map(block => [block.id, block.text]) ?? []);
+    const current = new Map(documents.get(document.id)?.blocks.map(block => [block.id, block]) ?? []);
     for (const block of document.blocks) {
       const previous = current.get(block.id);
-      if (previous !== undefined && previous !== block.text) {
+      if (previous && previous.text !== block.text) {
         lines.push({
           document_id: document.id, block_id: block.id, version,
-          previous_text: previous, body: block.text, author
+          previous_text: previous.text, body: block.text, author,
+          episode_visible: previous.kind !== 'note' && block.kind !== 'note'
         });
       }
     }
@@ -388,9 +394,9 @@ async function commitProject(db: PoolClient, stored: StoredProject, project: Pro
   const changed = lineEdits(stored.body, head, version, grant.email);
   if (changed.length) {
     await db.query(
-      `INSERT INTO swdr_team_lines (project_id, document_id, block_id, version, previous_text, body, author)
-       SELECT $1, document_id, block_id, version, previous_text, body, author
-       FROM jsonb_to_recordset($2) AS c(document_id text, block_id text, version int, previous_text text, body text, author text)`,
+      `INSERT INTO swdr_team_lines (project_id, document_id, block_id, version, previous_text, body, author, episode_visible)
+       SELECT $1, document_id, block_id, version, previous_text, body, author, episode_visible
+       FROM jsonb_to_recordset($2) AS c(document_id text, block_id text, version int, previous_text text, body text, author text, episode_visible boolean)`,
       [project.id, JSON.stringify(changed)]
     );
   }
@@ -398,12 +404,17 @@ async function commitProject(db: PoolClient, stored: StoredProject, project: Pro
 }
 
 async function saveProject(db: PoolClient, stored: StoredProject, grant: TeamGrant, request: Body) {
-  editorOnly(grant);
+  // An offline writer may still have read access. Return only the freshly
+  // authorised projection so the client can recover permitted unsent drafts.
+  if (!canWrite(grant)) throw new TeamConflict(teamProject(stored, grant.email), ['access'], 403);
   const clientEpisodes = request.expectedEpisodeIds;
   const sameScope = grant.episodeIds === null
     ? clientEpisodes === null
     : Array.isArray(clientEpisodes) && clientEpisodes.length === grant.episodeIds.length
       && grant.episodeIds.every(id => clientEpisodes.includes(id));
+  if (request.expectedEmail !== undefined && request.expectedEmail !== grant.email) {
+    throw new TeamFault(401, 'The signed-in account changed. Reopen the team workspace.');
+  }
   if (request.expectedRole !== grant.role || !sameScope) {
     throw new TeamConflict(teamProject(stored, grant.email), ['access']);
   }
@@ -448,6 +459,17 @@ async function setGrant(db: PoolClient, accounts: TeamAccounts, stored: StoredPr
   ownerOnly(grant);
   const email = emailField(body.email);
   if (email === grant.email) throw new TeamFault(400, 'The owner cannot revoke their own access.');
+  if (body.role !== 'owner') {
+    // Links and pending invitations must not outlive the authority of their issuer.
+    await db.query(
+      `UPDATE swdr_team_reviews SET revoked_at = now() WHERE project_id = $1 AND issuer = $2 AND revoked_at IS NULL`,
+      [stored.body.id, email]
+    );
+    await db.query(
+      `UPDATE swdr_team_invitations SET revoked_at = now() WHERE project_id = $1 AND invited_by = $2
+       AND accepted_at IS NULL AND revoked_at IS NULL`, [stored.body.id, email]
+    );
+  }
   if (body.role === null) {
     await db.query('DELETE FROM swdr_team_grants WHERE project_id = $1 AND email = $2', [stored.body.id, email]);
     await db.query(
@@ -487,7 +509,7 @@ function visibleSource(project: Project, grant: TeamGrant, request: Body) {
   const document = project.documents.find(item => item.id === id && item.revisionId === revisionId)
     ?? project.snapshots.find(item => item.document.id === id && item.document.revisionId === revisionId)?.document;
   if (!document || !canReadEpisode(grant, document.episodeId)) throw new TeamFault(404, 'Source revision unavailable.');
-  return document;
+  return grant.episodeIds === null ? document : episodeDocument(document);
 }
 
 function noteRow(row: StoredNote): TeamNote {
@@ -503,8 +525,8 @@ async function listNotes(db: PoolClient, project: Project, grant: TeamGrant): Pr
   const visible = new Map(projected.documents.map(doc => [doc.id, doc]));
   for (const snapshot of projected.snapshots) visible.set(snapshot.document.id, snapshot.document);
   const result = await db.query<StoredNote>(
-    `SELECT * FROM swdr_team_notes WHERE project_id = $1 AND document_id = ANY($2::text[])
-     ORDER BY created_at DESC, id DESC LIMIT 250`, [project.id, [...visible.keys()]]
+    `SELECT * FROM swdr_team_notes WHERE project_id = $1 AND document_id = ANY($2::text[]) AND ($3 OR episode_visible)
+     ORDER BY created_at DESC, id DESC LIMIT 250`, [project.id, [...visible.keys()], grant.episodeIds === null]
   );
   return result.rows.map(noteRow);
 }
@@ -518,9 +540,9 @@ async function addNote(db: PoolClient, project: Project, grant: TeamGrant, reque
   const value = textField(request.text, 'note text', suggestion ? 200000 : 10000, suggestion);
   if (suggestion && request.original !== block.text) throw new TeamFault(409, 'This line changed before the suggestion was saved.');
   const result = await db.query<StoredNote>(
-    `INSERT INTO swdr_team_notes (project_id, id, document_id, revision_id, block_id, kind, author, body, original, state)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open') RETURNING *`,
-    [project.id, randomBytes(16).toString('hex'), source.id, source.revisionId, block.id, request.kind, grant.email, value, block.text]
+    `INSERT INTO swdr_team_notes (project_id, id, document_id, revision_id, block_id, kind, author, body, original, state, episode_visible)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', $10) RETURNING *`,
+    [project.id, randomBytes(16).toString('hex'), source.id, source.revisionId, block.id, request.kind, grant.email, value, block.text, block.kind !== 'note']
   );
   return noteRow(result.rows[0]);
 }
@@ -537,7 +559,7 @@ function replaceLine(project: Project, document: DocumentModel, blockId: string,
 async function settleNote(db: PoolClient, stored: StoredProject, grant: TeamGrant, request: Body) {
   editorOnly(grant);
   const id = idField(request.noteId, 'note ID');
-  const result = await db.query<StoredNote>('SELECT * FROM swdr_team_notes WHERE project_id = $1 AND id = $2', [stored.body.id, id]);
+  const result = await db.query<StoredNote>('SELECT * FROM swdr_team_notes WHERE project_id = $1 AND id = $2 AND ($3 OR episode_visible)', [stored.body.id, id, grant.episodeIds === null]);
   const note = result.rows[0];
   if (!note) throw new TeamFault(404, 'Note unavailable.');
   visibleSource(stored.body, grant, { documentId: note.document_id, revisionId: note.revision_id });
@@ -563,8 +585,8 @@ async function lineHistory(db: PoolClient, project: Project, grant: TeamGrant, r
   const line = currentBlock(document, idField(request.blockId, 'line ID'));
   const result = await db.query<Omit<LineChange, 'createdAt'> & { createdAt: Date }>(
     `SELECT version, previous_text AS previous, body AS text, author, created_at AS "createdAt"
-     FROM swdr_team_lines WHERE project_id = $1 AND document_id = $2 AND block_id = $3 ORDER BY version DESC LIMIT 100`,
-    [project.id, document.id, line.id]
+     FROM swdr_team_lines WHERE project_id = $1 AND document_id = $2 AND block_id = $3 AND ($4 OR episode_visible) ORDER BY version DESC LIMIT 100`,
+    [project.id, document.id, line.id, grant.episodeIds === null]
   );
   return result.rows.map(row => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }
@@ -576,8 +598,8 @@ async function restoreLine(db: PoolClient, stored: StoredProject, grant: TeamGra
   const line = currentBlock(document, idField(request.blockId, 'line ID'));
   const version = integerField(request.changeVersion, 'line change version', 1, stored.version);
   const entry = await db.query<{ previous_text: string; body: string }>(
-    'SELECT previous_text, body FROM swdr_team_lines WHERE project_id = $1 AND document_id = $2 AND block_id = $3 AND version = $4',
-    [stored.body.id, document.id, line.id, version]
+    'SELECT previous_text, body FROM swdr_team_lines WHERE project_id = $1 AND document_id = $2 AND block_id = $3 AND version = $4 AND ($5 OR episode_visible)',
+    [stored.body.id, document.id, line.id, version, grant.episodeIds === null]
   );
   if (!entry.rows[0]) throw new TeamFault(404, 'Line history unavailable.');
   const text = request.restorePrevious === true ? entry.rows[0].previous_text : entry.rows[0].body;
@@ -592,9 +614,9 @@ async function createReview(db: PoolClient, project: Project, grant: TeamGrant, 
   const hours = integerField(request.hours, 'review duration', 1, 168);
   const key = token();
   const expiry = await db.query<{ expires_at: Date }>(
-    `INSERT INTO swdr_team_reviews (digest, project_id, snapshot_id, expires_at)
-     VALUES ($1, $2, $3, now() + make_interval(hours => $4)) RETURNING expires_at`,
-    [keyHash(key), project.id, id, hours]
+    `INSERT INTO swdr_team_reviews (digest, project_id, snapshot_id, expires_at, issuer)
+     VALUES ($1, $2, $3, now() + make_interval(hours => $4), $5) RETURNING expires_at`,
+    [keyHash(key), project.id, id, hours, grant.email]
   );
   return { key, expiresAt: expiry.rows[0].expires_at.toISOString() };
 }
@@ -605,7 +627,9 @@ async function openReview(db: Pool, request: Body): Promise<ReviewDocument> {
   const result = await db.query<{ body: Project; snapshot_id: string; expires_at: Date }>(
     `SELECT p.body, r.snapshot_id, r.expires_at
      FROM swdr_team_reviews r JOIN swdr_team_projects p ON p.id = r.project_id
-     WHERE r.digest = $1 AND r.expires_at > now() AND r.revoked_at IS NULL`,
+     JOIN swdr_team_grants g ON g.project_id = r.project_id AND g.email = r.issuer
+     WHERE r.digest = $1 AND r.expires_at > now() AND r.revoked_at IS NULL
+       AND g.role = 'owner' AND g.episode_ids IS NULL`,
     [keyHash(key)]
   );
   const review = result.rows[0];
@@ -613,7 +637,7 @@ async function openReview(db: Pool, request: Body): Promise<ReviewDocument> {
   if (!review || !snapshot) throw new TeamFault(404, 'Review unavailable.');
   return {
     title: review.body.title,
-    snapshot: { label: snapshot.label, createdAt: snapshot.createdAt, document: snapshot.document },
+    snapshot: { label: snapshot.label, createdAt: snapshot.createdAt, document: reviewDocument(snapshot.document) },
     expiresAt: review.expires_at.toISOString()
   };
 }
@@ -688,6 +712,9 @@ export async function runTeamAction(
   switch (request.action) {
     case 'session':
       return { data: account };
+    case 'delete-account':
+      await deleteAccount(pool, account, accounts.has(email), request, session!, context.address);
+      return { data: null, cookie: cookie('', 0) };
     case 'set-password':
       return { data: await setPassword(pool, account, request) };
     case 'accept-invite':
@@ -698,15 +725,23 @@ export async function runTeamAction(
       };
     case 'list':
       return { data: await listProjects(pool, email) };
-    case 'create': {
-      // Free accounts keep one cloud team project; Pro is unlimited.
-      if (account.plan === 'free') {
-        const owned = await pool.query<{ count: string }>("SELECT count(*) FROM swdr_team_grants WHERE email = $1 AND role = 'owner'", [email]);
-        const existing = await pool.query('SELECT 1 FROM swdr_team_projects WHERE id = $1', [asObject(request.project, 'project').id]);
-        if (Number(owned.rows[0].count) >= LIMITS.free.teamProjects && !existing.rows[0]) requirePro('free', 'More than one cloud team project');
-      }
-      return { data: await transaction(pool, db => createProject(db, email, request)) };
-    }
+    case 'create':
+      return { data: await transaction(pool, async db => {
+        // Serialise the limit check with the insert, including legacy accounts that lack a user row.
+        await db.query('SELECT pg_advisory_xact_lock($1, hashtext($2))', [0x5344_5203, email]);
+        const user = await db.query('SELECT plan FROM swdr_team_users WHERE email = $1 FOR SHARE', [email]);
+        if (account.method === 'password' && !user.rowCount) throw new TeamFault(401, 'Sign in again.');
+        const plan = effectivePlan(user.rows[0]?.plan);
+        const limit = LIMITS[plan].teamProjects;
+        if (Number.isFinite(limit)) {
+          const owned = await db.query<{ count: string }>(
+            "SELECT count(*) FROM swdr_team_grants WHERE email = $1 AND role = 'owner' AND project_id <> $2",
+            [email, idField(asObject(request.project, 'project').id, 'project ID')]
+          );
+          if (Number(owned.rows[0].count) >= limit) upgradeRequired('More than one cloud team project');
+        }
+        return createProject(db, email, request);
+      }) };
   }
   if (request.action === 'presence') return { data: await presence(pool, email, request) };
   const id = idField(request.projectId, 'project ID');

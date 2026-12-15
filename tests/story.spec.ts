@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { choose, expect, loadDemo, openHome, test } from './support/browser';
+import { productionLinks, choose, expect, loadDemo, openStudioUpgrade, test } from './support/browser';
 import { expectPassage } from './story-passage';
 
 test('filters a 24-episode series, exports spoiler-safe data and traces a dossier interaction to its line', async ({ page, pageFaults }, testInfo) => {
@@ -11,6 +11,7 @@ test('filters a 24-episode series, exports spoiler-safe data and traces a dossie
   await expect(page.getByText('Approved canon · The North Shore', { exact: true })).toBeVisible();
 
   await choose(page, 'As of episode', 'As of S1E04');
+  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: 'Relationships', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Open character dossier' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('07-series-intelligence-1440x900.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Open character dossier' }).click();
@@ -65,10 +66,18 @@ test('keeps the explicit reveal cutoff when searching the same manuscript from a
   await sections.getByRole('link', { name: 'Series Intelligence', exact: true }).click();
   await choose(page, 'As of episode', 'As of S1E03');
 
-  await sections.getByRole('link', { name: 'Script', exact: true }).click();
+  await sections.getByRole('link', { name: 'Write', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
   await expect(page).toHaveURL(/\/write\/.*[?&]asOf=/);
-  await page.reload();
+  await expect(page.getByRole('region', { name: 'Manuscript editor' })).not.toContainText('The timetable they sent you');
+  await expect(page.getByRole('button', { name: 'Show full script' })).toBeVisible();
+  await expect(page.locator('details.export-actions')).toHaveCount(0);
+  // Firefox's automation reload can append a new history entry without the app state.
+  // Exercise the browser's native reload and verify the actual history was restored.
+  const historyBefore = await page.evaluate(() => ({ length: history.length, depth: history.state.swdrDepth }));
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => location.reload())]);
+  await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
+  expect(await page.evaluate(() => ({ length: history.length, depth: history.state.swdrDepth }))).toEqual(historyBefore);
   await page.keyboard.press('Control+k');
   const palette = page.getByRole('dialog', { name: 'Command palette' });
   await palette.getByRole('combobox', { name: 'Search commands' }).fill('The timetable they sent you is for tomorrow');
@@ -86,7 +95,7 @@ test('connects portraits, series timeline filters, script drawer, command palett
   await expect(page.getByRole('region', { name: 'Project pulse' })).toContainText('7 cast');
 
   // Script editor Series Intelligence button opens sidebar directly into a Character Dossier.
-  await page.getByRole('navigation', { name: 'Project sections' }).getByRole('link', { name: 'Script', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Project sections' }).getByRole('link', { name: 'Write', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
   await page.getByRole('button', { name: 'Series Intelligence', exact: true }).click();
   const drawer = page.getByRole('complementary', { name: 'Series Intelligence' });
@@ -165,7 +174,7 @@ test('corrects a claim in a 75-minute outline and downloads four files from the 
 });
 
 test('Film Intelligence maps a multi-act feature via scrollable Enter-to-import script scan, act filters and Film Intelligence sidebar across Script, Outline and Production', async ({ page, pageFaults }) => {
-  await openHome(page);
+  await openStudioUpgrade(page);
   await page.evaluate(async () => {
     const blocks: Array<{ id: string; kind: string; text: string; sceneId?: string }> = [];
     for (let i = 1; i <= 30; i += 1) {
@@ -256,11 +265,12 @@ test('Film Intelligence maps a multi-act feature via scrollable Enter-to-import 
   await page.keyboard.press('Enter');
   await expect(dialog).toHaveCount(0);
 
+  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: 'Relationships', exact: true }).click();
   // Relationship web now holds imported characters and shared-scene links.
   await expect(page.getByRole('complementary', { name: 'Selected character' })).toContainText('Dr. Aris');
 
   // Story map shows 3-Act headers with bucketed Sequence columns.
-  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: 'Story map', exact: true }).click();
+  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: 'Storylines', exact: true }).click();
   const map = page.getByRole('region', { name: 'Story map' });
   await expect(map.getByRole('columnheader', { name: 'Act I', exact: true })).toBeVisible();
   await expect(map.getByRole('columnheader', { name: 'Act II', exact: true })).toBeVisible();
@@ -272,7 +282,7 @@ test('Film Intelligence maps a multi-act feature via scrollable Enter-to-import 
   await expect(page.getByRole('button', { name: 'Open Director Vance dossier' })).toHaveCount(0);
 
   // Script editor exposes a labelled Film Intelligence button that opens the scene-aware sidebar.
-  await page.getByRole('navigation', { name: 'Project sections' }).getByRole('link', { name: 'Script', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Project sections' }).getByRole('link', { name: 'Write', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Manuscript editor' })).toBeVisible();
   await page.getByRole('button', { name: 'Film Intelligence', exact: true }).click();
   const drawer = page.getByRole('complementary', { name: 'Film Intelligence' });
@@ -289,6 +299,7 @@ test('Film Intelligence maps a multi-act feature via scrollable Enter-to-import 
   await expect(page.getByRole('complementary', { name: 'Film Intelligence' })).toHaveCount(0);
 
   // Production also exposes a labelled Film Intelligence button & docked sidebar.
+  await productionLinks(page);
   await page.getByRole('navigation', { name: 'Project sections' }).getByRole('link', { name: 'Breakdown', exact: true }).click();
   await page.getByRole('button', { name: 'Film Intelligence', exact: true }).click();
   await expect(page.getByRole('complementary', { name: 'Film Intelligence' })).toBeVisible();
@@ -296,7 +307,7 @@ test('Film Intelligence maps a multi-act feature via scrollable Enter-to-import 
 });
 
 test('Stage Intelligence honours explicit Act breaks, flags quick-change turnarounds and computes repertory doubling', async ({ page, pageFaults }) => {
-  await openHome(page);
+  await openStudioUpgrade(page);
   await page.evaluate(async () => {
     const blocks = [
       { id: 'act-1', kind: 'act', text: 'ACT I' },
@@ -368,12 +379,12 @@ test('Stage Intelligence honours explicit Act breaks, flags quick-change turnaro
   await expect(dialog).toContainText('Clara · Principal');
   await dialog.getByRole('button', { name: /Import .* to draft/ }).click();
 
-  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: 'Story map', exact: true }).click();
+  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: 'Storylines', exact: true }).click();
   await expect(page.getByRole('button', { name: /^I\.1 / })).toBeVisible();
   await expect(page.getByRole('button', { name: /^I\.2 / })).toBeVisible();
   await expect(page.getByRole('button', { name: /^II\.1 / })).toBeVisible();
 
-  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: /^Arcs and continuity/ }).click();
+  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: /^Continuity/ }).click();
   const doubling = page.getByRole('region', { name: 'Stage presence and doubling' });
   await expect(doubling).toBeVisible();
   await expect(doubling).toContainText('Porter');
@@ -392,6 +403,7 @@ test('shows everyone a character interacts with, supports asymmetric both-ways r
   await page.getByRole('button', { name: 'Open project The North Shore' }).click();
   await page.getByRole('navigation', { name: 'Project sections' }).getByRole('link', { name: 'Series Intelligence', exact: true }).click();
 
+  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: 'Relationships', exact: true }).click();
   // Switch to Full series so all 6 of Nora's connections are visible
   await choose(page, 'Season', 'All seasons');
   await choose(page, 'As of episode', 'Latest in scope');

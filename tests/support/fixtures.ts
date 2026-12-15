@@ -19,9 +19,9 @@ export function sampleScreenplay(): DocumentModel {
   return document;
 }
 
-export function makeLongScript() {
+export function makeLongScript(target = 168) {
   const document = newDocument('The Long Feature', 'screenplay');
-  const sections: Block[][] = Array.from({ length: 250 }, (_, index) => [
+  const sections: Block[][] = Array.from({ length: target > 200 ? 500 : 250 }, (_, index) => [
     newBlock('scene', `INT. SIGNAL STATION ${index + 1} - NIGHT`),
     ...Array.from({ length: 16 }, () => newBlock('action', 'Through the window, a thin strip of moonlight moves across the empty track.'))
   ]);
@@ -30,7 +30,7 @@ export function makeLongScript() {
   while (count < sections.length) {
     document.blocks = sections.slice(0, count).flat();
     pages = paginateDocument(document).pages.length;
-    if (pages >= 168) break;
+    if (pages >= target) break;
     count += 10;
   }
   return { document, pages };

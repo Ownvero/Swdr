@@ -1,3 +1,6 @@
+import { profile } from '../profile';
+import { joinTextblockBackward, joinTextblockForward } from 'prosemirror-commands';
+import { ReplaceStep } from 'prosemirror-transform';
 import { Fragment, Slice } from 'prosemirror-model';
 import type { Node as PMNode, ResolvedPos } from 'prosemirror-model';
 import { EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
@@ -8,7 +11,9 @@ import { newId } from '../../model';
 import type { BlockKind } from '../../model';
 import { decodeFountain } from '../../interchange/screenplay';
 import type { WritingPage } from '../layout';
-import { detectOnEnter, detectWhileTyping, ELEMENTS } from './elements';
+import { closeHistory } from 'prosemirror-history';
+import { getWritingSettings, platformLabel, transitionTarget } from '../commands';
+import { detectOnEnter, detectWhileTyping } from './elements';
 import { characterName } from './smarttype';
 import { schema } from './schema';
 
@@ -47,9 +52,11 @@ export function setKind(kind: BlockKind): Command {
   return (state, dispatch) => {
     const found = currentElement(state.selection.$from);
     if (!found) return false;
-    if (dispatch) {
+    if (dispatch && found.node.attrs.kind !== kind) {
       const attrs = { ...found.node.attrs, kind, sceneId: kind === 'scene' ? found.node.attrs.sceneId || newId() : found.node.attrs.sceneId };
-      dispatch(state.tr.setNodeMarkup(found.pos, undefined, attrs).scrollIntoView());
+      const tr = closeHistory(state.tr).setNodeMarkup(found.pos, undefined, attrs).setMeta('swdr-kind', true);
+      if (state.storedMarks) tr.setStoredMarks(state.storedMarks);
+      dispatch(tr.scrollIntoView());
     }
     return true;
   };
@@ -83,7 +90,9 @@ export const enterCommand: Command = (state, dispatch) => {
     tr.setSelection(TextSelection.create(tr.doc, element.pos + 1 + offset));
   }
   if (!text.trim()) {
-    tr.setNodeMarkup(element.pos, undefined, { ...element.node.attrs, kind: ELEMENTS[kind].enterEmpty, sceneId: ELEMENTS[kind].enterEmpty === 'scene' ? element.node.attrs.sceneId || newId() : element.node.attrs.sceneId });
+    const next = transitionTarget(kind, 'enterEmpty');
+    if (next === kind) tr.split($at.pos, 1, [{ type: schema.nodes.element, attrs: attrsFor(kind) }]);
+    else tr.setNodeMarkup(element.pos, undefined, { ...element.node.attrs, kind: next, sceneId: next === 'scene' ? element.node.attrs.sceneId || newId() : element.node.attrs.sceneId });
     dispatch(tr.scrollIntoView());
     return true;
   }
@@ -93,10 +102,10 @@ export const enterCommand: Command = (state, dispatch) => {
     return true;
   }
   if (offset === text.length) {
-    const detected = detectOnEnter(kind, text, knownCharacters(state));
+    const detected = kind === 'action' ? detectOnEnter(kind, text, knownCharacters(state)) : null;
     const effective = detected ?? kind;
     if (detected) tr.setNodeMarkup(element.pos, undefined, { ...element.node.attrs, kind: detected, sceneId: detected === 'scene' ? newId() : element.node.attrs.sceneId });
-    tr.split(tr.selection.from, 1, [{ type: schema.nodes.element, attrs: attrsFor(ELEMENTS[effective].enter) }]);
+    tr.split(tr.selection.from, 1, [{ type: schema.nodes.element, attrs: attrsFor(transitionTarget(effective, 'enter')) }]);
   } else {
     tr.split($at.pos, 1, [{ type: schema.nodes.element, attrs: attrsFor(kind) }]);
   }
@@ -129,14 +138,46 @@ export function tabCommand(back: boolean): Command {
     const found = currentElement(state.selection.$from);
     if (!found) return false;
     const kind = found.node.attrs.kind as BlockKind;
-    const spec = ELEMENTS[kind];
-    const atEnd = state.selection.empty && state.selection.$from.parentOffset === found.node.content.size;
+    const next = transitionTarget(kind, back ? 'shiftTab' : 'tab', !found.node.textContent.trim());
+    const tail = found.node.textContent.slice(state.selection.$from.parentOffset);
+    const atEnd = state.selection.empty && (!tail || (kind === 'parenthetical' && tail === ')'));
     if (!back && atEnd && found.node.textContent.trim()) {
-      if (dispatch) dispatch(state.tr.split(state.selection.from, 1, [{ type: schema.nodes.element, attrs: attrsFor(spec.tab) }]).scrollIntoView());
+      if (dispatch) {
+        const pos = found.pos + 1 + found.node.content.size;
+        const tr = state.tr.split(pos, 1, [{ type: schema.nodes.element, attrs: attrsFor(next) }]);
+        dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 2)).scrollIntoView());
+      }
       return true;
     }
-    return setKind(back ? spec.shiftTab : spec.tab)(state, dispatch);
+    return setKind(next)(state, dispatch);
   };
+}
+
+// Backspace/Delete at an editor-only boundary must join adjacent paragraphs
+// in a single undoable edit. The base keymap would first join their parents.
+export function joinSegments(back: boolean): Command {
+  return (state, dispatch, view) => {
+    const { $from, empty } = state.selection;
+    if (!empty || $from.depth !== 2 || $from.node(1).type !== schema.nodes.segment) return false;
+    if (back ? $from.parentOffset || $from.index(1) :
+      $from.parentOffset !== $from.parent.content.size || $from.index(1) !== $from.node(1).childCount - 1) return false;
+    const neighbour = state.doc.maybeChild($from.index(0) + (back ? -1 : 1));
+    if (!neighbour) return true; // Don't lift content out of the very first segment.
+    const adjacent = neighbour.type === schema.nodes.segment
+      ? (back ? neighbour.lastChild : neighbour.firstChild) : neighbour;
+    if (adjacent?.type !== schema.nodes.element) return false;
+    return (back ? joinTextblockBackward : joinTextblockForward)(state, dispatch, view);
+  };
+}
+
+// A Return, a paste or a delete can now change structure without changing
+// the number of root children. Skip the structural pass only for inline text.
+export function inlineEdit(tr: Transaction): boolean {
+  const step = tr.steps[0];
+  if (tr.steps.length !== 1 || !(step instanceof ReplaceStep) || step.slice.openStart || step.slice.openEnd) return false;
+  if (step.slice.size && (step.slice.content.childCount !== 1 || !step.slice.content.firstChild?.isText)) return false;
+  const from = tr.before.resolve(step.from);
+  return from.parent.type === schema.nodes.element && step.to <= from.end();
 }
 
 // ---------------------------------------------------------------- identity + auto-format
@@ -152,7 +193,7 @@ export const integrityPlugin = new Plugin({
       && found !== null
       && Boolean(found.node.attrs.id)
       && (found.node.attrs.kind !== 'scene' || Boolean(found.node.attrs.sceneId))
-      && transactions.every(item => !item.getMeta('uiEvent') && !item.getMeta('history$') && !item.getMeta('swdr-external'));
+      && transactions.every(item => (!item.docChanged || inlineEdit(item)) && !item.getMeta('uiEvent') && !item.getMeta('history$') && !item.getMeta('swdr-external'));
 
     if (!structureUnchanged) {
       const seen = new Set<string>();
@@ -166,12 +207,13 @@ export const integrityPlugin = new Plugin({
         return false;
       });
     }
-    if (found) {
-      const detected = detectWhileTyping(found.node.attrs.kind, found.node.textContent, previousElementKind(state, found.pos));
+    if (found && !transactions.some(item => item.getMeta('swdr-kind'))) {
+      const text = found.node.textContent;
+      const detected = detectWhileTyping(found.node.attrs.kind, text, text === '(' ? previousElementKind(state, found.pos) : undefined);
       if (detected) {
         const attrs = tr.doc.nodeAt(found.pos)?.attrs ?? found.node.attrs;
         tr.setNodeMarkup(found.pos, undefined, { ...attrs, kind: detected, sceneId: detected === 'scene' ? attrs.sceneId || newId() : attrs.sceneId });
-        if (detected === 'parenthetical' && found.node.textContent === '(') tr.insertText(')', state.selection.from).setSelection(TextSelection.create(tr.doc, state.selection.from));
+        if (detected === 'parenthetical' && text === '(') tr.insertText(')', state.selection.from).setSelection(TextSelection.create(tr.doc, state.selection.from));
       }
     }
     return tr.docChanged ? tr : null;
@@ -267,7 +309,8 @@ function elementDecoration(node: PMNode, pos: number, sceneNumber: string | null
   const alternates = (node.attrs.alternate as string[] | null)?.filter(Boolean).length;
   if (alternates && node.content.size) {
     attrs['data-alternates'] = String(alternates);
-    attrs.title = `${alternates} alternate${alternates === 1 ? '' : 's'} · Ctrl+Alt+↑/↓ to cycle`;
+    const { previousAlternate, nextAlternate } = getWritingSettings().bindings;
+    attrs.title = `${alternates} alternate${alternates === 1 ? '' : 's'} · ${platformLabel(previousAlternate.key)} / ${platformLabel(nextAlternate.key)} to cycle`;
   }
   return Object.keys(attrs).length ? Decoration.node(pos, pos + node.nodeSize, attrs) : null;
 }
@@ -302,8 +345,18 @@ export function presentationPlugin(options: PresentationOptions): Plugin {
     state: {
       init: (_config, state) => buildPresentation(state.doc, options.sceneNumbers()),
       apply(tr, value, oldState, state) {
-        if (tr.getMeta(presentationKey) || tr.getMeta('swdr-external')) return buildPresentation(state.doc, options.sceneNumbers());
+        if (tr.getMeta(presentationKey) || tr.getMeta('swdr-external') || tr.getMeta('swdr-kind')) return buildPresentation(state.doc, options.sceneNumbers());
         if (!tr.docChanged) return value;
+        // Inserting or deleting text inside the current element cannot change numbering or
+        // revision attributes. An alternate marker, however, depends on the element being nonempty.
+        const step = tr.steps[0];
+        const { $from } = oldState.selection;
+        if (tr.steps.length === 1 && step instanceof ReplaceStep && !step.slice.openStart && !step.slice.openEnd
+          && $from.parent.type === schema.nodes.element && !$from.parent.attrs.alternate?.length
+          && step.from >= $from.start() && step.to <= $from.end()
+          && (step.slice.size === 0 || (step.slice.content.childCount === 1 && step.slice.content.firstChild?.isText))) {
+          return { set: profile('mapPresentation', () => value.set.map(tr.mapping, tr.doc)), scenes: value.scenes };
+        }
         const ranges: [number, number][] = [];
         tr.mapping.maps.forEach((map, index) => map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
           const rest = tr.mapping.slice(index + 1);
@@ -367,23 +420,25 @@ export function presentationPlugin(options: PresentationOptions): Plugin {
 export interface SearchState {
   query: string;
   caseSensitive: boolean;
+  wholeWord: boolean;
   matches: { from: number; to: number }[];
   current: number;
 }
 
 export const searchKey = new PluginKey<SearchState>('swdr-search');
 
-function findMatches(doc: PMNode, query: string, caseSensitive: boolean) {
+function findMatches(doc: PMNode, query: string, caseSensitive: boolean, wholeWord: boolean) {
   const matches: { from: number; to: number }[] = [];
   if (!query) return matches;
-  const needle = caseSensitive ? query : query.toLowerCase();
+  // Escape every metacharacter. RegExp offsets refer to the original text, even when case-folding expands a letter.
+  const literal = query.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&');
+  const word = '[\\p{L}\\p{M}\\p{N}_]';
+  const needle = new RegExp(wholeWord ? '(?<!' + word + ')' + literal + '(?!' + word + ')' : literal, caseSensitive ? 'gu' : 'giu');
   doc.descendants((node, pos) => {
     if (node.type !== schema.nodes.element) return true;
-    const text = caseSensitive ? node.textContent : node.textContent.toLowerCase();
-    let at = text.indexOf(needle);
-    while (at >= 0) {
-      matches.push({ from: pos + 1 + at, to: pos + 1 + at + needle.length });
-      at = text.indexOf(needle, at + Math.max(1, needle.length));
+    for (const match of node.textContent.matchAll(needle)) {
+      const from = pos + 1 + match.index!;
+      matches.push({ from, to: from + match[0].length });
     }
     return false;
   });
@@ -393,12 +448,14 @@ function findMatches(doc: PMNode, query: string, caseSensitive: boolean) {
 export const searchPlugin = new Plugin<SearchState>({
   key: searchKey,
   state: {
-    init: () => ({ query: '', caseSensitive: false, matches: [], current: 0 }),
+    init: () => ({ query: '', caseSensitive: false, wholeWord: false, matches: [], current: 0 }),
     apply(tr, value) {
       const meta = tr.getMeta(searchKey) as Partial<SearchState> | undefined;
-      if (!meta && !tr.docChanged) return value;
+      if (!meta && (!tr.docChanged || !value.query)) return value;
       const next = { ...value, ...meta };
-      next.matches = findMatches(tr.doc, next.query, next.caseSensitive);
+      if (tr.docChanged || next.query !== value.query || next.caseSensitive !== value.caseSensitive || next.wholeWord !== value.wholeWord) {
+        next.matches = findMatches(tr.doc, next.query, next.caseSensitive, next.wholeWord);
+      }
       next.current = Math.min(next.current, Math.max(0, next.matches.length - 1));
       return next;
     }
@@ -427,7 +484,7 @@ export const pagesPlugin = new Plugin<DecorationSet>({
     init: () => DecorationSet.empty,
     apply(tr, value) {
       const meta = tr.getMeta(pagesKey) as DecorationSet | undefined;
-      return meta ?? value.map(tr.mapping, tr.doc);
+      return meta ?? profile('mapDecorations', () => value.map(tr.mapping, tr.doc));
     }
   },
   props: { decorations: state => pagesKey.getState(state) }
@@ -474,13 +531,11 @@ function breakWidget(label: string, more: boolean, contd: string, end = false): 
 /** Places a break widget where each page starts, using the layout engine's line split. */
 export function pageDecorations(doc: PMNode, pages: WritingPage[]): DecorationSet {
   const positions = new Map<string, { pos: number; node: PMNode; inDual: number | null }>();
+  let dual = 0;
   doc.descendants((node, pos, parent) => {
+    if (node.type === schema.nodes.dual) dual = pos;
     if (node.type === schema.nodes.element) {
-      let dual: number | null = null;
-      if (parent?.type === schema.nodes.column) doc.forEach((child, offset) => {
-        if (child.type === schema.nodes.dual && offset < pos && pos < offset + child.nodeSize) dual = offset;
-      });
-      positions.set(node.attrs.id, { pos, node, inDual: dual });
+      positions.set(node.attrs.id, { pos, node, inDual: parent?.type === schema.nodes.column ? dual : null });
       return false;
     }
     return true;
@@ -538,9 +593,15 @@ export function pageDecorations(doc: PMNode, pages: WritingPage[]): DecorationSe
  */
 export function measurePages(view: EditorView, contentHeight: number, topPadding: number, scale = 1): number[] {
   const root = view.dom as HTMLElement;
+  // Resolve all pages before hiding offscreen sections from layout again.
+  delete root.dataset.measured;
   const origin = root.getBoundingClientRect().top;
   let pageStart = topPadding;
   const starts = [0];
+  // Read the whole page stack before writing filler heights. Interleaving
+  // those operations forces a layout for every subsequent page.
+  const writes: { filler: HTMLElement; height: number }[] = [];
+  let adjustment = 0;
   for (const widget of Array.from(root.querySelectorAll<HTMLElement>('.swdr-page-break'))) {
     const filler = widget.querySelector<HTMLElement>('.swdr-page-fill');
     const more = widget.querySelector<HTMLElement>('.swdr-page-more');
@@ -548,12 +609,27 @@ export function measurePages(view: EditorView, contentHeight: number, topPadding
     // Rects are in zoomed viewport pixels; heights and the page model are in unzoomed CSS pixels.
     const top = (widget.getBoundingClientRect().top - origin) / scale + (more?.offsetHeight ?? 0);
     const height = Math.max(0, contentHeight - (top - pageStart));
-    if (Math.abs(filler.offsetHeight - height) > 0.5) filler.style.height = `${height}px`;
+    const oldHeight = filler.getBoundingClientRect().height / scale;
+    if (Math.abs(oldHeight - height) > 0.5) {
+      writes.push({ filler, height });
+      adjustment += (height - oldHeight) * scale;
+    }
     const start = widget.querySelector<HTMLElement>('.swdr-page-start');
     if (start) {
-      pageStart = (start.getBoundingClientRect().bottom - origin) / scale;
-      starts.push(start.getBoundingClientRect().top - origin);
+      const rect = start.getBoundingClientRect();
+      // Relative page height uses the original (unadjusted) coordinates.
+      pageStart = (rect.bottom - origin) / scale;
+      starts.push(rect.top - origin + adjustment);
     }
+  }
+  for (const { filler, height } of writes) filler.style.height = `${height}px`;
+  const segments = Array.from(root.querySelectorAll<HTMLElement>(':scope > .swdr-segment'));
+  if (segments.length) {
+    const heights = segments.map(segment => segment.getBoundingClientRect().height / scale);
+    segments.forEach((segment, index) => {
+      segment.style.containIntrinsicBlockSize = `auto ${heights[index]}px`;
+    });
+    root.dataset.measured = 'true';
   }
   return starts;
 }
@@ -569,7 +645,7 @@ export const commentsPlugin = new Plugin<DecorationSet>({
     init: () => DecorationSet.empty,
     apply(tr, value) {
       const meta = tr.getMeta(commentsKey) as DecorationSet | undefined;
-      return meta ?? value.map(tr.mapping, tr.doc);
+      return meta ?? profile('mapDecorations', () => value.map(tr.mapping, tr.doc));
     }
   },
   props: { decorations: state => commentsKey.getState(state) }
@@ -578,6 +654,7 @@ export const commentsPlugin = new Plugin<DecorationSet>({
 export interface CommentAnchor { id: string; resolved?: boolean; blockId: string; from: number; to: number }
 
 export function commentDecorations(doc: PMNode, comments: CommentAnchor[], current?: string): DecorationSet {
+  if (!comments.length) return DecorationSet.empty;
   const positions = new Map<string, { pos: number; size: number }>();
   doc.descendants((node, pos) => {
     if (node.type !== schema.nodes.element) return true;
@@ -602,7 +679,7 @@ export function commentDecorations(doc: PMNode, comments: CommentAnchor[], curre
 export function commentAnchors(state: EditorState): Map<string, { blockId: string; from: number; to: number }> {
   const anchors = new Map<string, { blockId: string; from: number; to: number }>();
   const set = commentsKey.getState(state);
-  if (!set) return anchors;
+  if (!set || set === DecorationSet.empty) return anchors;
   for (const decoration of set.find()) {
     const id = (decoration.spec as { id?: string }).id;
     if (!id) continue;

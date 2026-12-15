@@ -3,33 +3,27 @@ import { FileInput } from '@astryxdesign/core/FileInput';
 import { HStack } from '@astryxdesign/core/HStack';
 import { useState } from 'react';
 import type { Asset, Project } from '../model';
-import { resolveCharacterPhoto } from '../story/series-analysis';
+import { credits } from '../story/casting';
+import { CharacterAvatar } from '../story/Portrait';
 import { getStory } from '../story/series-model';
 import { isStoryProject } from '../story/story-profile';
 import type { Person } from './model';
 import { PHOTO_TYPES, assetUrl, photoAsset } from './photos';
 
-function storyPortraitFor(project: Project, person: Pick<Person, 'name'>): string | undefined {
-  if (!isStoryProject(project)) return undefined;
-  const needle = person.name.trim().toLocaleLowerCase('en-GB');
-  if (!needle) return undefined;
-  const characters = getStory(project).draft.characters;
-  const match = characters.find(item =>
-    item.name.toLocaleLowerCase('en-GB') === needle
-    || item.name.split(/\s+/)[0]?.toLocaleLowerCase('en-GB') === needle
-    || item.aliases.some(alias => alias.toLocaleLowerCase('en-GB') === needle)
-  );
-  return match ? resolveCharacterPhoto(project, match) : undefined;
-}
-
 /** A cast or crew member's photo, falling back to their Series Intelligence portrait or initials. Decorative where the name is already shown. */
 export function PersonAvatar({ project, person, size = 'md', decorative }: {
   project: Project;
-  person: Pick<Person, 'name' | 'photoAssetId'>;
+  person: Pick<Person, 'id' | 'name' | 'photoAssetId' | 'type'>;
   size?: 'xsm' | 'sm' | 'md' | 'lg' | 'xl' | 24 | 32 | 40 | 48 | 64 | 96;
   decorative?: boolean;
 }) {
-  const src = assetUrl(project, person.photoAssetId) ?? storyPortraitFor(project, person);
+  const src = assetUrl(project, person.photoAssetId);
+  if (!src && person.type === 'Cast' && isStoryProject(project)) {
+    const linked = getStory(project).draft.characters.find(character => credits(character).some(
+      assignment => assignment.performer.personId === person.id && assignment.status === 'Confirmed'
+    ));
+    if (linked) return <CharacterAvatar project={project} character={linked} size={size} decorative={decorative} />;
+  }
   const avatar = <Avatar src={src} name={person.name} size={size} tooltip={false} />;
   return <HStack as="span" align="center" aria-hidden={decorative || undefined}>{avatar}</HStack>;
 }

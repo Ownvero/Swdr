@@ -2,6 +2,7 @@ import { newId } from '../model';
 import type { Asset, Project } from '../model';
 import { importArchive } from './archive';
 import { dataUrl, decodeText, MAX_FILE_BYTES } from './container';
+import { decryptBackup, MAX_BACKUP_BYTES } from './encrypted-backup';
 import { decodeOdraft } from './odraft';
 import { decodeDocx } from './office';
 import { decodePdf } from './pdf-read';
@@ -26,6 +27,7 @@ export const fileFormats = {
   highland: ['Highland', 'application/zip'],
   wdz: ['WriterDuet backup', 'application/zip'],
   swdr: ['SWDR project archive', 'application/zip'],
+  swdrx: ['Encrypted SWDR backup', 'application/octet-stream'],
   csv: ['CSV', 'text/csv'],
   xlsx: ['Excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
   yaml: ['YAML', 'application/yaml'],
@@ -50,13 +52,22 @@ function conversionRoute(extension: string): string {
   return 'Choose a supported file. For a cloud link, open the original app and download an editable DOCX, FDX, Fountain or AV table first.';
 }
 
-export async function readImport(name: string, bytes: Uint8Array, mode: 'screenplay' | 'av', signal?: AbortSignal): Promise<IntakeResult> {
+export function checkImportSize(name: string, size: number) {
+  const maximum = pathExtension(name) === 'swdrx' ? MAX_BACKUP_BYTES : MAX_FILE_BYTES;
+  if (size > maximum) throw new Error('This file exceeds the 24 MB import limit.');
+}
+
+export async function readImport(name: string, bytes: Uint8Array, mode: 'screenplay' | 'av', signal?: AbortSignal, passphrase?: string): Promise<IntakeResult> {
   signal?.throwIfAborted();
-  if (bytes.length > MAX_FILE_BYTES) throw new Error('This file exceeds the 24 MB import limit.');
+  checkImportSize(name, bytes.length);
   if (!bytes.length) throw new Error('The selected file is empty.');
   const extension = pathExtension(name);
   if (!Object.hasOwn(fileFormats, extension)) throw new Error(conversionRoute(extension));
   if (extension === 'swdr') return { type: 'archive', project: importArchive(bytes) };
+  if (extension === 'swdrx') {
+    if (!passphrase) throw new Error('Choose Single script or archive and enter the backup passphrase.');
+    return { type: 'archive', project: await decryptBackup(bytes, passphrase, signal) };
+  }
   const title = name.replace(/\.\w+$/, '') || 'Imported draft';
   const source: Asset = { id: newId(), name, mime: fileFormats[extension as keyof typeof fileFormats][1],
     dataUrl: dataUrl(bytes, fileFormats[extension as keyof typeof fileFormats][1]), addedAt: new Date().toISOString() };
@@ -73,7 +84,10 @@ export async function readImport(name: string, bytes: Uint8Array, mode: 'screenp
   else if (extension === 'rtf') conversion = decodeFountain(readRtf(new TextDecoder('windows-1252').decode(bytes)), title, true);
   else {
     const text = decodeText(bytes);
-    if (extension === 'fdx') conversion = decodeFdx(text, title);
+    if (extension === 'fdx') {
+      conversion = decodeFdx(text, title);
+      conversion.document.fdxSource = true;
+    }
     else if (extension === 'odraft') conversion = decodeOdraft(text, title);
     else conversion = decodeFountain(text, title, extension === 'txt');
   }

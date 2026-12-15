@@ -58,29 +58,29 @@ export function seedSeries(project: Project): Project {
   };
   const person = (
     name: string, role: string, motivation: string, conflict: string, source: Character['source'], aliases: string[],
-    extra: Partial<Pick<Character, 'billing' | 'status' | 'bio'>> = {}
+    extra: Partial<Pick<Character, 'billing' | 'status' | 'bio' | 'avatarDesign'>> = {}
   ): Character => ({
     id: newId(), name, role, motivation, conflict, source, aliases, ...extra
   });
   const nora = person('Nora Vale', 'Producer', 'Find out who changed the ferry records and trace the passenger on the unmarked ticket.',
     'The crew know who corrected the route. Nobody will put it in writing.', ref(first.id, 'Nora Vale'), ['Nora'], {
-      billing: 'Series regular', status: 'Active',
+      avatarDesign: 29, billing: 'Series regular', status: 'Active',
       bio: 'A determined coastal radio producer who comes to the harbour to document a routine cancellation, only to uncover a deliberate paper trail.'
     });
   const mara = person('Mara Quinn', 'Political adviser', 'Keep the inquiry focused on the storm.', 'An original timetable could contradict her account.', ref(second.id, 'Mara Quinn'), ['Mara'], {
-    billing: 'Series regular', status: 'Active',
+    avatarDesign: 11, billing: 'Series regular', status: 'Active',
     bio: 'A disciplined ministry adviser tasked with containing local fallout before the transport review reaches Westminster.'
   });
   const leah = person('Leah Hart', 'Government liaison', 'Protect a contact at the ferry authority.', 'Nora is asking the questions Leah cannot ask publicly.', ref(second.id, 'Leah Hart'), ['Leah'], {
-    billing: 'Series regular', status: 'Active',
+    avatarDesign: 39, billing: 'Series regular', status: 'Active',
     bio: 'Caught between departmental loyalty and her own unease over the missing timetable records.'
   });
   const jonah = person('Jonah Price', 'Fisherman', 'Make sure the old record is heard.', 'He is wary of what an interview will cost his neighbours.', ref(third.id, 'Jonah Price'), ['Jonah'], {
-    billing: 'Series regular', status: 'Active',
+    avatarDesign: 33, billing: 'Series regular', status: 'Active',
     bio: 'A lifelong North Shore fisherman who pocketed the original storm-night timetable before it could be replaced.'
   });
   const elias = person('Elias Crowe', 'Journalist', 'Keep his original source anonymous.', 'His source and the papers may tell different stories.', ref(fourth.id, 'Elias Crowe'), ['Elias'], {
-    billing: 'Series regular', status: 'Active',
+    avatarDesign: 46, billing: 'Series regular', status: 'Active',
     bio: 'A sharp field reporter working the same ferry story from the paper side, balancing trust with Nora against protecting his own lead.'
   });
   const point = (kind: StoryPoint['kind'], title: string, source: StoryPoint['source'], storyOrder: number,
@@ -88,9 +88,9 @@ export function seedSeries(project: Project): Project {
     id: newId(), kind, title, source, storyOrder, participants: participants.map(character => character.id), detail: '', ...extra
   });
   const opening = point('event', 'The first cancellation', nora.source, 30, [nora], { detail: 'Nora notices an unexplained gap in the harbour log.' });
-  const timetable = point('event', 'The timetable changes', mara.source, 40, [nora, mara], { causeId: opening.id, detail: 'A revised schedule is posted without a correction note.' });
-  const original = point('event', 'Jonah produces the original', jonah.source, 10, [nora, jonah], { detail: 'A flashback shows when Jonah kept the earlier printing.' });
-  const departure = point('event', 'The last departure', ref(fourth.id, 'last ferry leave'), 50, [nora], { causeId: timetable.id, detail: 'Nora hears the last boat leave while holding the disputed paper ticket.' });
+  const timetable = point('event', 'The timetable changes', mara.source, 40, [nora, mara], { storyline: 'The timetable', marker: 'Turning point', causeId: opening.id, detail: 'A revised schedule is posted without a correction note.' });
+  const original = point('event', 'Jonah produces the original', jonah.source, 10, [nora, jonah], { storyline: 'The timetable', timing: 'Flashback', marker: 'Setup', detail: 'A flashback shows when Jonah kept the earlier printing.' });
+  const departure = point('event', 'The last departure', ref(fourth.id, 'last ferry leave'), 50, [nora], { storyline: 'The ticket', marker: 'Cliffhanger', causeId: timetable.id, detail: 'Nora hears the last boat leave while holding the disputed paper ticket.' });
   const points = [
     opening, timetable, original, departure,
     point('relationship', 'Nora challenges the unmarked correction', mara.source, 40, [nora, mara], { relationship: 'Conflict', bond: 'Rival' }),
@@ -106,7 +106,7 @@ export function seedSeries(project: Project): Project {
     point('appearance', 'Nora hears Jonah’s account', ref(third.id, 'printed times differ'), 46, [nora]),
     point('knowledge', 'The printed and posted times differ', ref(third.id, 'printed times differ'), 46, [nora], { knowledge: 'Confirmed', factKey: 'timetable-change' }),
     point('knowledge', 'Elias’s account puts both printings at the same time', elias.source, 46, [nora], { knowledge: 'Refuted', factKey: 'timetable-change' }),
-    point('knowledge', 'Who travelled under the unmarked ticket?', ref(fourth.id, 'paper ticket'), 48, [nora], { knowledge: 'Unresolved', factKey: 'unmarked-ticket' }),
+    point('knowledge', 'Who travelled under the unmarked ticket?', ref(fourth.id, 'paper ticket'), 48, [nora], { storyline: 'The ticket', knowledge: 'Unresolved', factKey: 'unmarked-ticket' }),
     point('arc', 'Questions the route', nora.source, 30, [nora], { causeId: opening.id }),
     point('arc', 'Finds a witness with the original timetable', jonah.source, 46, [nora]),
     point('arc', 'Confronts Elias', ref(fourth.id, 'which boat'), 47, [nora])
@@ -123,12 +123,12 @@ export function seedSeries(project: Project): Project {
   const inesSource = line(2, 1, 'Ines Calder');
   const tomas = tomasSource && person('Tomas Rhee', 'Ferry master', 'Keep his licence and his crew working.',
     'He signed the amended log the night of the storm.', tomasSource, ['Tomas', 'The ferry master'], {
-      billing: 'Recurring', status: 'Active',
+      avatarDesign: 18, billing: 'Recurring', status: 'Active',
       bio: 'Veteran ferry master who altered the storm-night departure log under pressure and now holds the missing original.'
     });
   const ines = inesSource && person('Ines Calder', 'Inquiry chair', 'Put every printed timetable on the public record.',
     'The ministry controls the documents she needs.', inesSource, ['Ines'], {
-      billing: 'Recurring', status: 'Active',
+      avatarDesign: 35, billing: 'Recurring', status: 'Active',
       bio: 'Independent public inquiry chair determined to reconcile every printed record before closing the hearing.'
     });
   const add = (season: number, number: number, text: string, make: (src: StoryPoint['source']) => StoryPoint) => {
@@ -158,13 +158,13 @@ export function seedSeries(project: Project): Project {
   add(1, 11, 'burns the page', src => point('interaction', 'Elias brings the name on the ticket, then burns the page', src, 78, [nora, elias]));
   add(1, 11, 'burns the page', src => point('knowledge', 'Nora believes the ticket was issued to a ministry driver', src, 78, [nora],
     { knowledge: 'Believes', factKey: 'unmarked-ticket' }));
-  add(1, 12, 'both timetables', src => point('event', 'Nora broadcasts both timetables', src, 80, [nora], { causeId: original.id }));
+  add(1, 12, 'both timetables', src => point('event', 'Nora broadcasts both timetables', src, 80, [nora], { storyline: 'The timetable', marker: 'Payoff', causeId: original.id }));
   add(1, 12, 'both timetables', src => point('arc', 'Goes public', src, 80, [nora]));
   add(1, 12, 'switches off the radio', src => point('arc', 'Loses control of the story', src, 80, [mara]));
   if (ines) {
     cast.push(ines);
     const broadcast = points.find(item => item.title === 'Nora broadcasts both timetables');
-    add(2, 1, 'Ines Calder', src => point('event', 'The public inquiry opens', src, 160, [ines, nora], { causeId: broadcast?.id }));
+    add(2, 1, 'Ines Calder', src => point('event', 'The public inquiry opens', src, 160, [ines, nora], { storyline: 'The inquiry', causeId: broadcast?.id }));
     add(2, 1, 'every printed timetable', src => point('interaction', 'Ines asks Nora for every printed timetable', src, 160, [ines, nora]));
     add(2, 1, 'every printed timetable', src => point('relationship', 'Ines takes Nora’s evidence', src, 160, [ines, nora], { relationship: 'Trust', bond: 'Informant' }));
   }
@@ -173,7 +173,7 @@ export function seedSeries(project: Project): Project {
     add(2, 3, 'original ferry log', src => point('interaction', 'Tomas hands Nora the original ferry log', src, 175, [nora, tomas]));
     add(2, 3, 'original ferry log', src => point('relationship', 'Tomas chooses the record', src, 175, [nora, tomas], { relationship: 'Alliance', bond: 'Informant' }));
     add(2, 3, 'night of the storm', src => point('event', 'Tomas amends the log on the night of the storm', src, 25, [tomas],
-      { detail: 'A flashback revealed in season two.' }));
+      { timing: 'Flashback', storyline: 'The inquiry', detail: 'A flashback revealed in season two.' }));
     add(2, 3, 'original ferry log', src => point('arc', 'Hands over the log', src, 175, [tomas]));
   }
   add(2, 5, 'second chance', src => point('interaction', 'Leah offers Nora the ministry minutes', src, 180, [nora, leah]));

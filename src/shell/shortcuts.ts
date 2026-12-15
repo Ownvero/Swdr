@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { ignoreKey, type WritingCommand, type WritingSettings } from '../writing/commands';
 
 /** Keys shown with Astryx Kbd: "mod" is ⌘ on Apple platforms and Ctrl elsewhere. */
 export interface Shortcut {
   keys: string[];
+  command?: WritingCommand;
   label: string;
 }
 
@@ -14,9 +16,9 @@ export interface ShortcutGroup {
 export const GO_KEYS: { key: string; label: string; target: string }[] = [
   { key: 'h', label: 'Projects (home)', target: 'home' },
   { key: 'p', label: 'Project overview', target: 'project' },
-  { key: 'w', label: 'Script', target: 'script' },
+  { key: 'w', label: 'Write', target: 'script' },
   { key: 'o', label: 'Outline', target: 'outline' },
-  { key: 'i', label: 'Series Intelligence', target: 'story' },
+  { key: 'i', label: 'Story Intelligence', target: 'story' },
   { key: 'e', label: 'Editorial', target: 'editorial' },
   { key: 'y', label: 'Creator studio', target: 'creator' },
   { key: 's', label: 'Production schedule', target: 'production-schedule' },
@@ -25,12 +27,12 @@ export const GO_KEYS: { key: string; label: string; target: string }[] = [
   { key: 'd', label: 'Sides', target: 'production-sides' },
   { key: 'c', label: 'Call sheets', target: 'production-call-sheets' },
   { key: 'r', label: 'Reports', target: 'production-reports' },
-  { key: 'f', label: 'Files & media', target: 'media' },
+  { key: 'f', label: 'Files', target: 'media' },
   { key: 'm', label: 'Import', target: 'import' },
   { key: 't', label: 'Team & sharing', target: 'team' }
 ];
 
-export const SHORTCUT_GROUPS: ShortcutGroup[] = [
+const navigation: ShortcutGroup[] = [
   { title: 'Everywhere', shortcuts: [
     { keys: ['mod+k'], label: 'Command palette: jump to a section, episode or scene' },
     { keys: ['?'], label: 'Show keyboard shortcuts' },
@@ -43,27 +45,23 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     { keys: ['['], label: 'Previous episode' },
     { keys: [']'], label: 'Next episode' }
   ] },
-  { title: 'Screenplay elements', shortcuts: [
-    { keys: ['mod+alt+1'], label: 'Scene heading' },
-    { keys: ['mod+alt+2'], label: 'Action' },
-    { keys: ['mod+alt+3'], label: 'Character' },
-    { keys: ['mod+alt+4'], label: 'Parenthetical' },
-    { keys: ['mod+alt+5'], label: 'Dialogue' },
-    { keys: ['mod+alt+6'], label: 'Transition' },
-    { keys: ['mod+alt+7'], label: 'Shot' },
-    { keys: ['mod+alt+8'], label: 'Note' },
-    { keys: ['mod+alt+9'], label: 'Act' },
-    { keys: ['tab', 'shift+tab'], label: 'Next or previous element in the screenplay cycle' },
-    { keys: ['enter'], label: 'New paragraph with the expected next element' },
-    { keys: ['mod+e'], label: 'Element menu' }
-  ] },
-  { title: 'Writing', shortcuts: [
-    { keys: ['mod+f'], label: 'Find and replace' },
-    { keys: ['mod+shift+f'], label: 'Focus mode (Esc to leave)' },
-    { keys: ['mod+z'], label: 'Undo' },
-    { keys: ['mod+shift+z'], label: 'Redo' }
+  { title: 'Inside the manuscript', shortcuts: [
+    { keys: ['tab', 'shift+tab'], label: 'Next or previous element' },
+    { keys: ['enter'], label: 'New paragraph' },
+    { keys: ['f6'], label: 'Move between the toolbar and manuscript' }
   ] }
 ];
+
+export function shortcutGroups({ bindings }: WritingSettings): ShortcutGroup[] {
+  const rows = (element: boolean) => Object.values(bindings)
+    .filter(binding => Boolean(binding.element) === element)
+    .map(({ id, label, key, alias }) => ({ command: id, label, keys: alias && !element ? [key, alias] : [key] }));
+  return [
+    { title: 'Screenplay elements', shortcuts: rows(true) },
+    { title: 'Writing', shortcuts: rows(false) },
+    ...navigation
+  ];
+}
 
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -93,8 +91,11 @@ export function useGlobalShortcuts(handlers: ShortcutHandlers, enabled = true) {
     if (!enabled) return;
     let pendingGo = 0;
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing) return;
+      if (ignoreKey(event)) return;
       const mod = event.metaKey || event.ctrlKey;
+      const typing = isTypingTarget(event.target);
+      if (typing && !mod) { pendingGo = 0; return; }
+      if (event.target instanceof Element && event.target.closest('dialog, [role="dialog"], [role="menu"], [role="listbox"], [role="combobox"], [role="slider"]')) return;
       const key = event.key.toLowerCase();
       if (mod && !event.altKey && !event.shiftKey && key === 'k') {
         event.preventDefault();
@@ -106,13 +107,13 @@ export function useGlobalShortcuts(handlers: ShortcutHandlers, enabled = true) {
         latest.current.sidebar();
         return;
       }
+      if (typing) { pendingGo = 0; return; }
       if (event.altKey && !mod && (event.key === 'PageUp' || event.key === 'PageDown')) {
         event.preventDefault();
         latest.current.episode(event.key === 'PageUp' ? -1 : 1);
         return;
       }
-      if (mod || event.altKey || isTypingTarget(event.target)) return;
-      if (document.querySelector('dialog[open]')) return;
+      if (mod || event.altKey) return;
       if (pendingGo && Date.now() - pendingGo < 1200) {
         pendingGo = 0;
         const target = GO_KEYS.find(item => item.key === key);

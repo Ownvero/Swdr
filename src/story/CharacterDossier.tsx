@@ -12,14 +12,16 @@ import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import {
-  ArrowRight, Clapperboard, Compass, Download, FileText, Flame, HelpCircle, MessageSquare, Plus, Target, User, Users
+  ArrowRight, Clapperboard, Compass, Download, Flame, Plus, Target
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { characterDialogue } from './dialogue';
+import { biographyFields, credits, selectedPortrait } from './casting';
 import type { Project, WorkspaceViewProps } from '../model';
 import {
-  cellKey, characterArcStages, characterConnections, characterSummaryStats, findCastMatch, storyMap
+  cellKey, characterArcStages, connectionsFor, characterSummaryStats, storyMap
 } from './series-analysis';
-import type { ArcStageNode } from './series-analysis';
+import type { ArcStageNode, StoryNetwork } from './series-analysis';
 import { knowledgeStates, sortStory } from './series-model';
 import type { Character, StoryPoint, StoryState } from './series-model';
 import type { StoryStructure, StoryUnit } from './story-profile';
@@ -27,7 +29,7 @@ import { Glyph, Pane, PaneHeading, SourceButton, Split } from './StoryControls';
 import { CanonBadge, CharacterAvatar, EpisodeChip, PointRows, QuietDotTag, relationshipStyle, stateTag } from './StoryParts';
 import type { CanonLookup, PointPrefill } from './StoryParts';
 
-export const DOSSIER_PANES = ['Overview', 'Interactions', 'Knowledge', 'Relationships', 'Scenes', 'Notes & files'] as const;
+export const DOSSIER_PANES = ['Overview', 'Biography', 'Relationships', 'Story Arc', 'Scenes', 'Dialogue', 'Knowledge', 'Notes'] as const;
 export type DossierPane = (typeof DOSSIER_PANES)[number];
 
 const ARC_TONE_COLOR: Record<ArcStageNode['tone'], string> = {
@@ -79,8 +81,8 @@ function CharacterArcChart({ project, nodes, selectedId, onSelect, onOpen }: {
     <Card variant="muted" padding={3}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        role="img"
-        aria-label={`Character arc progression across ${coords.length} milestone${coords.length === 1 ? '' : 's'}`}
+        role="group"
+        aria-label="Character milestones"
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
         <defs>
@@ -91,18 +93,22 @@ function CharacterArcChart({ project, nodes, selectedId, onSelect, onOpen }: {
             <stop offset="100%" stopColor="var(--color-success)" />
           </linearGradient>
         </defs>
-        <line x1={padX - 14} y1={H - padBottom + 10} x2={W - padX + 14} y2={H - padBottom + 10} stroke="var(--color-border)" strokeWidth="1" />
-        <path
-          d={curvePath}
-          fill="none"
-          stroke="url(#swdr-arc-stroke)"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-        />
+        <g role="img" aria-label={`Character arc progression across ${coords.length} milestone${coords.length === 1 ? '' : 's'}`}>
+          <line x1={padX - 14} y1={H - padBottom + 10} x2={W - padX + 14} y2={H - padBottom + 10} stroke="var(--color-border)" strokeWidth="1" />
+          <path
+            d={curvePath}
+            fill="none"
+            stroke="url(#swdr-arc-stroke)"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+        </g>
         {coords.map(node => {
           const isSelected = node.point.id === activeNode.point.id;
           const color = ARC_TONE_COLOR[node.tone];
-          return <g key={node.point.id} style={{ cursor: 'pointer' }} onClick={() => onSelect(node.point.id)}>
+          return <g key={node.point.id} role="button" tabIndex={0} aria-pressed={isSelected} aria-label={node.point.title}
+            style={{ cursor: 'pointer' }} onClick={() => onSelect(node.point.id)}
+            onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(node.point.id); } }}>
             <title>{`${node.episodeLabel} · ${node.point.title}`}</title>
             {isSelected && <circle cx={node.cx} cy={node.cy} r="11" fill={color} opacity="0.2" />}
             <circle
@@ -154,6 +160,7 @@ export function CharacterDossier({
   person,
   data,
   states,
+  network,
   active,
   setActive,
   onOpen,
@@ -169,6 +176,7 @@ export function CharacterDossier({
   person: Character;
   data: StoryState;
   states: StoryPoint[];
+  network: StoryNetwork;
   active: DossierPane;
   units: StoryUnit[];
   setActive: (value: DossierPane) => void;
@@ -185,8 +193,8 @@ export function CharacterDossier({
     [project, data.points, person.id]
   );
   const connections = useMemo(
-    () => characterConnections(project, data, person.id, structure.document?.id),
-    [project, data, person.id, structure.document?.id]
+    () => connectionsFor(network, person.id),
+    [network, person.id]
   );
   const cells = useMemo(
     () => storyMap(project, { ...data, points }, structure.document?.id),
@@ -196,7 +204,14 @@ export function CharacterDossier({
     () => characterSummaryStats(project, data, person.id, structure.document?.id),
     [project, data, person.id, structure.document?.id]
   );
-  const castLink = useMemo(() => findCastMatch(project, person), [project, person]);
+  const audience = Boolean(data.scope?.asOfId);
+  const assignments = credits(person);
+  const portrait = selectedPortrait(project, person)?.portrait;
+  const voice = useMemo(() => characterDialogue(project, data, person), [project, data, person]);
+  const [selectedPhrase, setSelectedPhrase] = useState('');
+  const [limit, setLimit] = useState(24);
+  const matching = voice.recurring.find(([phrase]) => phrase === selectedPhrase);
+  const visibleLines = matching?.[1] ?? voice.passages;
   const introLabel = structure.unitCodeOfSource(person.source);
   const arcNodes = useMemo(() => characterArcStages(project, points, structure.document?.id), [project, points, structure.document?.id]);
   const arc = useMemo(() => points.filter(point => point.kind === 'arc'), [points]);
@@ -211,37 +226,31 @@ export function CharacterDossier({
   const canonStatus = canon?.get(person.id);
   const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
-  const sections: [DossierPane, string, StoryPoint[]][] = [
+  const sections: [DossierPane | 'Interactions', string, StoryPoint[]][] = [
     ['Interactions', 'Key interactions', interactions],
     ['Knowledge', 'Knowledge and open threads', knowledge],
     ['Relationships', `Everyone ${firstName(person.name)} interacts with`, states.filter(point => point.participants.includes(person.id))],
     ['Scenes', 'Recorded appearances', scenes]
   ];
 
-  const tabIcons: Record<DossierPane, typeof User> = {
-    Overview: User,
-    Interactions: MessageSquare,
-    Knowledge: HelpCircle,
-    Relationships: Users,
-    Scenes: Clapperboard,
-    'Notes & files': FileText
-  };
-
   return <VStack gap={5}>
-    {/* Hero Character Profile Card */}
-    <Card padding={5} elevation="low">
+    <VStack gap={2}>
       <HStack gap={5} align="start" justify="between" wrap="wrap">
         <HStack gap={4} align="start" wrap="wrap" style={{ flex: '1 1 28rem', minWidth: 0 }}>
-          <CharacterAvatar project={project} character={person} size={96} shape="rounded" decorative />
+          <CharacterAvatar project={project} character={person} size={124} shape="rounded" decorative />
           <VStack gap={2} style={{ flex: '1 1 18rem', minWidth: 0 }}>
             <HStack gap={2} align="center" wrap="wrap">
               <Text type="label" color="accent">{[person.role || 'Character', person.billing || 'Character dossier'].join(' · ')}</Text>
-              {person.status && person.status !== 'Active' && <QuietDotTag label={person.status} />}
+              {person.status && <QuietDotTag label={person.status} />}
               {canonStatus && canonStatus !== 'approved'
                 ? <CanonBadge id={person.id} states={canon} />
                 : <QuietDotTag dotColor="var(--color-accent)" label="Approved canon" />}
             </HStack>
-            <Text color="secondary">{person.bio || person.motivation || 'Character profile in the story register.'}</Text>
+            {audience
+              ? <Text color="secondary" size="sm">Casting and private notes are hidden in audience mode.</Text>
+              : <Text weight="semibold">{assignments.filter(entry => entry.status !== 'Former').map(entry =>
+                [entry.performer.name, entry.status === 'Dream' ? 'Dream casting' : entry.status, entry.part].filter(Boolean).join(' · ')).join(' / ') || 'Uncast'}</Text>}
+            {(person.bio || person.motivation) && <Text color="secondary">{person.bio || person.motivation}</Text>}
             <HStack gap={4} align="center" wrap="wrap">
               <HStack gap={1.5} align="center">
                 <Text type="supporting" color="secondary">Introduced</Text>
@@ -266,10 +275,10 @@ export function CharacterDossier({
               onClick={() => onCreatePoint({ kind: 'relationship', participants: [person.id], direction: 'mutual' })}
             />
           )}
-          {onEditCharacter && <Button size="sm" label="Edit character" onClick={onEditCharacter} />}
+
         </HStack>
       </HStack>
-    </Card>
+    </VStack>
 
     <TabList value={active} onChange={value => setActive(value as DossierPane)} hasDivider aria-label="Character dossier">
       {DOSSIER_PANES.map(pane => (
@@ -277,9 +286,7 @@ export function CharacterDossier({
           key={pane}
           value={pane}
           label={pane}
-          icon={<Glyph icon={tabIcons[pane]} size="sm" />}
-          endContent={pane === 'Interactions' && interactions.length > 0 ? <Badge variant="neutral" label={String(interactions.length)} />
-            : pane === 'Relationships' && connections.length > 0 ? <Badge variant="neutral" label={String(connections.length)} />
+          endContent={pane === 'Relationships' && connections.length > 0 ? <Badge variant="neutral" label={String(connections.length)} />
             : pane === 'Scenes' && scenes.length > 0 ? <Badge variant="neutral" label={String(scenes.length)} />
             : undefined}
         />
@@ -307,8 +314,17 @@ export function CharacterDossier({
             <MetadataListItem label="Canon status">
               {canonStatus && canonStatus !== 'approved' ? <CanonBadge id={person.id} states={canon} /> : <Text type="supporting">Approved canon</Text>}
             </MetadataListItem>
-            {castLink && <MetadataListItem label="Production cast">
-              <Text type="supporting">{castLink.artist || castLink.name}{castLink.status ? ` · ${castLink.status}` : ''}</Text>
+            {voice.cues.length > 0 && <MetadataListItem label="Speaking scenes">
+              <Text>{voice.scenes.length} in scope</Text>
+            </MetadataListItem>}
+            {voice.cues.length > 0 && <MetadataListItem label="First cue">
+              <SourceButton project={project} source={voice.cues[0]} onOpen={onOpen} />
+            </MetadataListItem>}
+            {voice.cues.length > 1 && <MetadataListItem label="Latest cue">
+              <SourceButton project={project} source={voice.cues.at(-1)!} onOpen={onOpen} />
+            </MetadataListItem>}
+            {voice.words > 0 && <MetadataListItem label="Dialogue share">
+              <Link onClick={() => setActive('Dialogue')}>{voice.share}% of spoken words</Link>
             </MetadataListItem>}
           </MetadataList>
 
@@ -347,12 +363,57 @@ export function CharacterDossier({
       }
       side={
         <VStack gap={4}>
-          {active === 'Overview' && <Pane padding={5}>
+          {active === 'Biography' && <Pane title="Biography" description={audience ? 'Return to the full story to see the writer’s profile.' : 'Writer’s notes on the role and its development.'}>
+            {!audience && <>
+              <MetadataList>
+                <MetadataListItem label="Overview"><Text>{person.bio || 'No biography recorded.'}</Text></MetadataListItem>
+                {biographyFields.map(field => person.biography?.[field] && <MetadataListItem key={field} label={field}>
+                  <Text>{person.biography[field]}</Text>
+                </MetadataListItem>)}
+              </MetadataList>
+              <Heading level={3}>Casting history</Heading>
+              {assignments.length ? assignments.map(entry => <Item key={entry.id} label={entry.performer.name}
+                description={[entry.status === 'Dream' ? 'Dream casting' : entry.status, entry.part, entry.performer.personId && 'Production cast'].filter(Boolean).join(' · ')} />)
+                : <Text color="secondary">Uncast</Text>}
+              {portrait && <Text size="sm" color="secondary">{[portrait.kind, portrait.credit, portrait.rights, portrait.sourceUrl,
+                'Selected ' + portrait.selectedAt.slice(0, 10)].filter(Boolean).join(' · ')}</Text>}
+            </>}
+          </Pane>}
+          {active === 'Dialogue' && <Pane title="Dialogue" description="Current script lines under a unique name or alias. The share counts words in visible dialogue.">
+            {voice.duplicates.map(other => <Item key={other.id} label={'Name shared with ' + other.name}
+              description="Ambiguous cues are excluded. Review the aliases in each profile." endContent={<SourceButton project={project} source={other.source} onOpen={onOpen} />} />)}
+            <Text weight="semibold">{voice.words} of {voice.total} words · {voice.share}% · {voice.passages.length} lines</Text>
+            {voice.passages.length > 0 && <Text size="sm" color="secondary">{(voice.words / voice.passages.length).toFixed(1)} words per line on average</Text>}
+            {voice.recurring.length > 0 && <>
+              <Heading level={3}>Recurring phrases</Heading>
+              <HStack gap={2} wrap="wrap">
+                {voice.recurring.map(([phrase, occurrences]) => <Button key={phrase} size="sm" label={'“' + phrase + '” · ' + occurrences.length}
+                  variant={matching?.[0] === phrase ? 'primary' : 'secondary'}
+                  onClick={() => { setSelectedPhrase(matching?.[0] === phrase ? '' : phrase); setLimit(24); }} />)}
+                {matching && <Button label="All lines" size="sm" variant="ghost" onClick={() => setSelectedPhrase('')} />}
+              </HStack>
+            </>}
+            {visibleLines.length ? <VStack gap={3}>
+              {visibleLines.slice(0, limit).map(({ source, text }) => <VStack key={source.documentId + source.blockId} gap={1} hAlign="start">
+                <Text>{text}</Text><SourceButton project={project} source={source} onOpen={onOpen} />
+              </VStack>)}
+              {visibleLines.length > limit && <Button label="Show more lines" onClick={() => setLimit(limit + 24)} />}
+            </VStack> : <Text color="secondary">No matching dialogue in this scope.</Text>}
+          </Pane>}
+          {active === 'Scenes' && voice.scenes.length > 0 && <Pane title="Speaking appearances" description="First matching script cue in each scene.">
+            <HStack gap={3} wrap="wrap">
+              {voice.scenes.map(source => <SourceButton key={source.documentId + source.blockId} project={project} source={source} onOpen={onOpen} />)}
+            </HStack>
+          </Pane>}
+          {(active === 'Overview' || active === 'Story Arc') && <Pane padding={5}>
             <PaneHeading
               title="Character arc"
+              actions={active === 'Story Arc' && onCreatePoint ? <Button size="sm" label="Add milestone"
+                onClick={() => onCreatePoint({ kind: 'arc', participants: [person.id] })} /> : undefined}
               description={arc.length ? `${arc.length} milestone${arc.length === 1 ? '' : 's'} charted across visible ${structure.terms.unitPlural}` : 'Record an arc milestone to build this timeline.'}
               level={2}
             />
+            {active === 'Story Arc' && arc.length > 0 && <Text size="sm" color="secondary">Stage labels are suggested from reveal order. The curve shows progression through recorded milestones.</Text>}
             <Grid columns={{ minWidth: 260, repeat: 'fit' }} gap={4} align="start">
               <CharacterArcChart
                 project={project}
@@ -371,6 +432,7 @@ export function CharacterDossier({
                     {idx > 0 && <Divider />}
                     <Item
                       density="compact"
+                      description={active === 'Story Arc' ? point.detail : undefined}
                       startContent={<EpisodeChip project={project} episodeId={point.source.episodeId} source={point.source} color="purple" />}
                       label={<HStack gap={1.5} align="center" wrap="wrap">
                         <Text weight="semibold" size="sm">{point.title}</Text>
@@ -427,7 +489,8 @@ export function CharacterDossier({
           </Pane>}
 
           {sections
-            .filter(([key]) => key === active || (active === 'Overview' && (key === 'Interactions' || key === 'Knowledge')))
+            .filter(([key]) => key === active || (key === 'Interactions' && (active === 'Overview' || active === 'Relationships'))
+              || (active === 'Overview' && key === 'Knowledge'))
             .map(([key, title, rows]) => (
               <Pane
                 key={key}
@@ -553,12 +616,12 @@ export function CharacterDossier({
               </Pane>
             ))}
 
-          {active === 'Notes & files' && <Pane title="Notes & reference files" level={2} padding={5}
+          {active === 'Notes' && <Pane title="Notes & reference files" level={2} padding={5}
             actions={onEditCharacter && <Button size="sm" label="Edit notes" onClick={onEditCharacter} />}>
             <VStack gap={4}>
               <VStack gap={1}>
                 <Heading level={3}>Writer notes</Heading>
-                <Text color="secondary">{person.notes || 'No writer notes recorded yet. Use Edit character to add character notes, backstory, or voice reminders.'}</Text>
+                <Text color="secondary">{audience ? 'Private notes are hidden in audience mode.' : person.notes || 'No writer notes recorded yet.'}</Text>
               </VStack>
               <Divider />
               <VStack gap={2}>

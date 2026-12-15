@@ -1,0 +1,84 @@
+{
+  "origin": "http://127.0.0.1:17444/",
+  "platform": "Isolated Linux virtual X11 browser profile, automation input via Playwright",
+  "installed": true,
+  "version": "Chrome/156.0.8078.79",
+  "manifest": {
+    "url": "http://127.0.0.1:17444/manifest.webmanifest",
+    "errors": []
+  },
+  "installability": {
+    "installabilityErrors": []
+  },
+  "osState": {
+    "badgeCount": 0,
+    "fileHandlers": []
+  },
+  "targetType": "tab",
+  "standalone": true,
+  "keys": [
+    {
+      "i": 0,
+      "kind": "general",
+      "action": "general",
+      "selection": "un"
+    },
+    {
+      "i": 1,
+      "kind": "scene",
+      "action": "scene",
+      "selection": "un"
+    },
+    {
+      "i": 2,
+      "kind": "action",
+      "action": "action",
+      "selection": "un"
+    },
+    {
+      "i": 3,
+      "kind": "character",
+      "action": "character",
+      "selection": "un"
+    },
+    {
+      "i": 4,
+      "kind": "parenthetical",
+      "action": "parenthetical",
+      "selection": "un"
+    },
+    {
+      "i": 5,
+      "kind": "dialogue",
+      "action": "dialogue",
+      "selection": "un"
+    },
+    {
+      "i": 6,
+      "kind": "transition",
+      "action": "transition",
+      "selection": "un"
+    },
+    {
+      "i": 7,
+      "kind": "shot",
+      "action": "shot",
+      "selection": "un"
+    },
+    {
+      "i": 8,
+      "kind": "castList",
+      "action": "castList",
+      "selection": "un"
+    },
+    {
+      "i": 9,
+      "kind": "act",
+      "action": "act",
+      "selection": "un"
+    }
+  ],
+  "undoRedo": true,
+  "offlineReload": true,
+  "uninstalled": true
+}

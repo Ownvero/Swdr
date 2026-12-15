@@ -14,7 +14,7 @@ async function openSeries(page: Page) {
 test('maps every character across 24 episodes and opens an interaction at its exact script line', async ({ page, pageFaults }, testInfo) => {
   await openSeries(page);
   const workspaces = page.locator('[aria-label="Series workspaces"]');
-  await workspaces.getByRole('button', { name: 'Story map', exact: true }).click();
+  await workspaces.getByRole('button', { name: 'Storylines', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Story map', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^S[12]E\d\d .*: show every record$/ })).toHaveCount(24);
   await expect(page.getByRole('button', { name: /^Open .* dossier$/ })).toHaveCount(7);
@@ -41,6 +41,7 @@ test('maps every character across 24 episodes and opens an interaction at its ex
 
 test('follows a relationship through its turns from the web and the dossier to the exact passage', async ({ page, pageFaults }) => {
   await openSeries(page);
+  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: 'Relationships', exact: true }).click();
   await page.getByRole('radio', { name: 'Whole cast', exact: true }).click();
   const web = page.getByRole('group', { name: 'Relationship web for the whole cast' });
   await expect(web.locator('[data-story-node]')).toHaveCount(7);
@@ -66,7 +67,7 @@ test('follows a relationship through its turns from the web and the dossier to t
 test('keeps draft records and generated checks visibly apart from approved canon', async ({ page, pageFaults }, testInfo) => {
   await openSeries(page);
   const workspaces = page.locator('[aria-label="Series workspaces"]');
-  await workspaces.getByRole('button', { name: 'Story map', exact: true }).click();
+  await workspaces.getByRole('button', { name: 'Storylines', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Nora Vale in S2E11 .*: no records$/ })).toBeVisible();
   await choose(page, 'Canon or draft', 'Working draft');
   await expect(page.getByText(/4 records not yet approved as canon/)).toBeVisible();
@@ -74,7 +75,7 @@ test('keeps draft records and generated checks visibly apart from approved canon
   await draftCell.click();
   await expect(page.getByRole('region', { name: 'Selected story map detail' }).getByText('Draft · not in canon').first()).toBeVisible();
 
-  await workspaces.getByRole('button', { name: /^Arcs and continuity/ }).click();
+  await workspaces.getByRole('button', { name: /^Continuity/ }).click();
   await expect(page.getByRole('heading', { name: 'Arc timeline', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Answered question: Who travelled under the unmarked ticket\?, from S1E04 to S2E11$/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Open question: Were the ministry minutes edited before release\?/ })).toBeVisible();
@@ -82,7 +83,7 @@ test('keeps draft records and generated checks visibly apart from approved canon
   await expect(page.getByText('Nora Vale and Elias Crowe: Trust → Distance off screen', { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('story-arcs-1440x900.png'), animations: 'disabled', fullPage: true });
 
-  await workspaces.getByRole('button', { name: 'Event ledger', exact: true }).click();
+  await workspaces.getByRole('button', { name: 'Timeline', exact: true }).click();
   await page.getByRole('radio', { name: 'Story time', exact: true }).click();
   await expect(page.getByRole('img', { name: /revealed out of story order/ })).toBeVisible();
   const ledger = page.getByRole('region', { name: 'Event ledger' }).locator('li');

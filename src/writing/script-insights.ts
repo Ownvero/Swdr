@@ -2,7 +2,8 @@
  * Script reports, formatting checks and table-read casting, computed from the document alone.
  * Benchmarks: Final Draft reports, WriterDuet stats and formatting checker, Celtx Read Through.
  */
-import type { Block, DocumentModel } from '../model';
+import { sourceFor, type Block, type DocumentModel, type Project } from '../model';
+import { storyEvidenceInScope, type StoryScope } from '../story/series-model';
 import { paginateDocument } from './layout';
 
 const WORD = /[\p{L}\p{N}'’-]+/gu;
@@ -123,28 +124,95 @@ export interface FormatIssue {
   blockId: string;
   message: string;
   severity: 'error' | 'warning';
+  compareBlockId?: string;
 }
 
-function distance(a: string, b: string): number {
-  if (Math.abs(a.length - b.length) > 1) return 2;
-  const row = Array.from({ length: b.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= a.length; i += 1) {
-    let previous = row[0];
-    row[0] = i;
-    for (let j = 1; j <= b.length; j += 1) {
-      const kept = row[j];
-      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
-      previous = kept;
+// The name check needs exactly one insertion, deletion or substitution.
+function oneEdit(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + Number(a.length >= b.length)) === b.slice(i + Number(b.length >= a.length));
+}
+
+/** Limit all derived tools, including the table read and CSV, before computing any statistics. */
+export function scriptForTools(project: Project, document: DocumentModel, asOfId?: string, scope?: StoryScope): DocumentModel {
+  if (!asOfId && !scope) return document;
+  const visible = storyEvidenceInScope(project, { ...scope, documentId: document.id, asOfId: asOfId || scope?.asOfId });
+  let sceneId: string | undefined;
+  const blocks = document.blocks.filter(block => {
+    if (block.kind === 'scene') sceneId = block.sceneId ?? block.id;
+    return block.kind !== 'note' && visible(sourceFor(project, document, { blockId: block.id, sceneId }));
+  });
+  return { ...document, blocks, lockedPages: undefined, titlePage: undefined, comments: undefined, beats: [], avRows: [] };
+}
+
+export interface LanguageIssue extends FormatIssue {
+  category: 'Grammar' | 'Spelling' | 'Consistency' | 'Terminology';
+  from: number;
+  to: number;
+}
+
+const spelling = new Map(Object.entries({
+  teh: 'the', recieve: 'receive', seperate: 'separate', definately: 'definitely', wierd: 'weird',
+  thier: 'their', occured: 'occurred', dissapear: 'disappear', untill: 'until', accross: 'across',
+  becuase: 'because', adress: 'address', tommorow: 'tomorrow', continous: 'continuous'
+}));
+const variants = new Map([
+  ['colour', 'color'], ['colours', 'colors'], ['centre', 'center'], ['metre', 'meter'],
+  ['harbour', 'harbor'], ['grey', 'gray'], ['theatre', 'theater'], ['neighbour', 'neighbor'],
+  ['armour', 'armor'], ['lift-off', 'liftoff'], ['e-mail', 'email'], ['walkie-talkie', 'walkie talkie'],
+  ['cellphone', 'cell phone'], ['flashlight', 'flash light'], ['keycard', 'key card']
+].flatMap(([first, second]) => [[first, first], [second, first]] as const));
+
+// Read only narrative prose. Dialogue fragments, dialect and private notes are deliberate more often than mistakes.
+export function languageIssues(document: DocumentModel): LanguageIssue[] {
+  const issues: LanguageIssue[] = [];
+  const seen = new Map<string, Map<string, string>>();
+  for (const block of document.blocks) {
+    const { text, id: blockId } = block;
+    function flag(category: LanguageIssue['category'], from: number, phrase: string, message: string, compareBlockId?: string) {
+      issues.push({ blockId, category, severity: 'warning', from, to: from + phrase.length, message, compareBlockId });
+    }
+    function compare(category: 'Consistency' | 'Terminology', key: string, phrase: string, from: number) {
+      const forms = seen.get(key) ?? new Map<string, string>();
+      if (forms.has(phrase)) return;
+      const first = forms.entries().next().value;
+      if (first) flag(category, from, phrase, 'Check “' + phrase + '” against “' + first[0] + '”.', first[1]);
+      forms.set(phrase, blockId);
+      seen.set(key, forms);
+    }
+    if (block.kind === 'scene') {
+      const name = parseHeading(text).location;
+      const key = name.replace(/[\s.'’-]/gu, '');
+      const from = text.toUpperCase().indexOf(name);
+      if (key.length >= 4 && from >= 0) compare('Consistency', 'location:' + key, name, from);
+    }
+    if (!['action', 'general', 'shot', 'parenthetical'].includes(block.kind)) continue;
+    const prose = /\b(?:walkie talkie|cell phone|flash light|key card)\b|[\p{L}’'-]+/giu;
+    for (const match of text.matchAll(prose)) {
+      const word = match[0].toLowerCase();
+      const suggestion = spelling.get(word);
+      if (suggestion) flag('Spelling', match.index, match[0], 'Did you mean “' + suggestion + '” instead of “' + match[0] + '”?');
+      const variant = variants.get(word);
+      if (variant) compare('Terminology', variant, word, match.index);
+    }
+    const grammar = /\b(?:(the|a|an|to|of|in|on|for|and|with|from|by)\s+\1|(?:they|we|you)\s+(is|was)|(?:he|she|it)\s+(are)|(?:could|should|would|must|might)\s+of(?!\s+course\b))\b/gi;
+    for (const match of text.matchAll(grammar)) {
+      const replacement = match[1] ? match[1] : match[2] ? (/is/i.test(match[2]) ? 'are' : 'were')
+        : match[3] ? 'is' : 'have';
+      const phrase = match[1] ? replacement : match[0].replace(/\w+$/, replacement);
+      flag('Grammar', match.index, match[0], 'Check “' + match[0] + '”. Did you mean “' + phrase + '”?');
     }
   }
-  return row[b.length];
+  return issues;
 }
 
 /** Formatting problems a script reader or production office would flag, in document order. */
 export function formatIssues(document: DocumentModel): FormatIssue[] {
   const issues: FormatIssue[] = [];
   const blocks = document.blocks.filter(block => block.kind !== 'note');
-  const numbers = new Map<string, number>();
+  const numbers = new Map<string, string[]>();
   const cueBlocks = new Map<string, Block>();
   const cueCounts = new Map<string, number>();
 
@@ -158,7 +226,11 @@ export function formatIssues(document: DocumentModel): FormatIssue[] {
         if (!PREFIX.test(text)) issues.push({ blockId: block.id, severity: 'warning', message: `“${text}” has no INT. or EXT.` });
         if (!parseHeading(text).time) issues.push({ blockId: block.id, severity: 'warning', message: `“${text}” has no time of day` });
       }
-      if (block.sceneNumber) numbers.set(block.sceneNumber, (numbers.get(block.sceneNumber) ?? 0) + 1);
+      if (block.sceneNumber) {
+        const ids = numbers.get(block.sceneNumber) ?? [];
+        ids.push(block.id);
+        numbers.set(block.sceneNumber, ids);
+      }
     }
     if (block.kind === 'character') {
       const following = next?.kind === 'parenthetical' ? blocks[index + 2] : next;
@@ -185,20 +257,20 @@ export function formatIssues(document: DocumentModel): FormatIssue[] {
     }
   });
 
-  for (const [number, count] of numbers) {
-    if (count > 1) {
-      const block = blocks.find(item => item.kind === 'scene' && item.sceneNumber === number);
-      if (block) issues.push({ blockId: block.id, severity: 'error', message: `Scene number ${number} is used ${count} times` });
-    }
+  for (const [number, ids] of numbers) {
+    for (const blockId of ids.slice(1)) issues.push({ blockId, compareBlockId: ids[0], severity: 'error',
+      message: 'Scene number ' + number + ' is used ' + ids.length + ' times' });
   }
 
   // Likely misspelt names: a rare cue one letter away from a common one (MARRA beside MARA).
-  const names = [...cueCounts.keys()];
+  const names = [...cueCounts].map(([name, count]) => ({ name, count, key: name.replace(/[^\p{L}\p{N}]/gu, '') }));
+  const repeated = names.filter(item => item.count > 1);
   for (const rare of names) {
-    const rareCount = cueCounts.get(rare) ?? 0;
-    const common = names.find(other => other !== rare && (cueCounts.get(other) ?? 0) > rareCount && distance(rare.replace(/\W/g, ''), other.replace(/\W/g, '')) === 1);
-    if (common && rare.length > 2) {
-      issues.push({ blockId: cueBlocks.get(rare)!.id, severity: 'warning', message: `${rare} appears ${rareCount}× — did you mean ${common}?` });
+    if (rare.key.length < 3) continue;
+    const common = repeated.find(other => other.count > rare.count && oneEdit(rare.key, other.key));
+    if (common) {
+      issues.push({ blockId: cueBlocks.get(rare.name)!.id, compareBlockId: cueBlocks.get(common.name)!.id,
+        severity: 'warning', message: rare.name + ' appears ' + rare.count + '× — did you mean ' + common.name + '?' });
     }
   }
 

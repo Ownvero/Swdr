@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0-rc.2 · private review
+
+- Resume a script from the illustrated library. Switch documents, scenes and episode scopes from the workspace, or search commands and material by keyboard.
+- Format with Command or Ctrl and digits 0–9. General and Cast List have distinct data and export handling. Configure Note separately. See the [migration and host guide](SHORTCUT_GUIDE.md).
+- Follow character, relationship and timeline evidence back to the draft. Record casting choices separately from characters. Compare audience order with story time and review open threads, linked facts and contradictory dates.
+- Move beats by keyboard or drag. Preview a supported reorder and save the previous draft before applying it. Review deterministic writing suggestions individually.
+- Review passages for one AI specialist at a time, check references and select lines for insertion. Incomplete responses are blocked. Operators can set estimated spending limits.
+- Export an encrypted project backup. Keep the passphrase safe. The working copy still lives in this browser profile.
+- Show pending typing before a save, preserve permitted offline edits on role changes and handle clipboard refusal. Full revocation removes cached team text. See [recovery behaviour](docs/browser-recovery.md).
+- Package private web and installable PWA builds with third-party notices. See [release status](RELEASE_STATUS.md) before distribution.
+
 ## 1.0.0-rc.1
 
 - Script archives preserve retained scene and episode references and artwork referenced by issued drafts. Issued call sheets use the portraits captured at issue time.

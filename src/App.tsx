@@ -1,27 +1,41 @@
 import { Button } from '@astryxdesign/core/Button';
+import { VStack } from '@astryxdesign/core/VStack';
+import { Text } from '@astryxdesign/core/Text';
+import { scriptForTools } from './writing/script-insights';
 import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 import { Theme } from '@astryxdesign/core/theme';
 import { LoaderCircle } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { themes, defaultThemeSlug } from './astryx-themes';
 import { Home } from './Home';
-import { ProjectView } from './ProjectView';
-import { createDemoProjects } from './demo';
 import type { Asset, DocumentModel, Project, ProjectKind, SourceRef, WorkspaceViewProps } from './model';
 import { sourceFor } from './model';
 import { createProject, resolveSource, snapshotDocument, useWorkspace } from './workspace';
 import type { SeriesScaffoldOptions } from './workspace/project';
 import { applyBatchImport, assignDocumentEpisode, createFolder, moveDocumentToFolder, orderedFolders } from './workspace/organize';
-import { AVView, OutlineView, WritingView } from './writing';
+import { AccessContext, ProPrompt, useAccess, type Access } from './workspace/access';
+import { canUse } from './workspace/entitlements';
+import { useProLicence } from './workspace/licence';
+import { rememberSamples } from './workspace/database';
+import '@fontsource/courier-prime/400.css';
+import '@fontsource/courier-prime/700.css';
+import './writing/writing.css';
 import type { TeamRenderProps } from './workspace/team-ui';
 import { PresenceBar, RemoteCursors, usePresence } from './workspace/presence';
-import { ScriptTools } from './ScriptTools';
-import { AiPartner } from './ai/AiPartner';
-import { ExportActions } from './interchange';
 import type { SeriesBatchPayload, SingleImportOptions } from './interchange/import-view';
 
 // Pages people open less often load on demand, so the first screen arrives quickly. The service worker
 // still precaches every chunk, so they open offline too.
+const ProjectView = lazy(() => import('./ProjectView').then(module => ({ default: module.ProjectView })));
+const ScriptTools = lazy(() => import('./ScriptTools').then(module => ({ default: module.ScriptTools })));
+const AiPartner = lazy(() => import('./ai/AiPartner').then(module => ({ default: module.AiPartner })));
+const ExportActions = lazy(() => import('./interchange').then(module => ({ default: module.ExportActions })));
+const WritingView = lazy(() => import('./writing/editor').then(module => ({ default: module.WritingView })));
+const OutlineView = lazy(() => import('./writing/outline').then(module => ({ default: module.OutlineView })));
+const AVView = lazy(() => import('./writing/av').then(module => ({ default: module.AVView })));
+import { CommandMenu } from './shell/CommandMenu';
+const ShortcutsDialog = lazy(() => import('./shell/ShortcutsDialog').then(module => ({ default: module.ShortcutsDialog })));
+const PlansLoader = lazy(() => import('./workspace/plans').then(module => ({ default: module.PlansLoader })));
 const ProductionView = lazy(() => import('./production/ProductionView').then(module => ({ default: module.ProductionView })));
 const SeriesView = lazy(() => import('./story/SeriesView').then(module => ({ default: module.SeriesView })));
 const EditorialView = lazy(() => import('./story/EditorialView').then(module => ({ default: module.EditorialView })));
@@ -31,11 +45,9 @@ const TeamWorkspace = lazy(() => import('./workspace/team-ui').then(module => ({
 const ReviewWorkspace = lazy(() => import('./workspace/team-ui').then(module => ({ default: module.ReviewWorkspace })));
 const ImportView = lazy(() => import('./interchange/import-view').then(module => ({ default: module.ImportView })));
 const RecoveryDialog = lazy(() => import('./workspace/RecoveryDialog').then(module => ({ default: module.RecoveryDialog })));
-import { CommandMenu } from './shell/CommandMenu';
 import type { CommandAction } from './shell/CommandMenu';
 import { Shell } from './shell/Shell';
 import type { ColorMode } from './shell/Shell';
-import { ShortcutsDialog } from './shell/ShortcutsDialog';
 import { useGlobalShortcuts } from './shell/shortcuts';
 import { projectNavigation } from './shell/navigation';
 import { documentForEpisode, encodeRoute, orderedEpisodes, parentRoute, parseRoute, scriptView, storyLabel } from './shell/routes';
@@ -45,6 +57,7 @@ import './shell/shell.css';
 import './shell/system.css';
 
 const recentKey = 'swdr.recent.v1';
+const historyKey = 'swdr.opened.v1';
 const sidebarKey = 'swdr.sidebar.v1';
 const modeKey = 'swdr.appearance.v1';
 /** First visit follows the device's appearance; choosing light or dark in the top bar is remembered from then on. */
@@ -69,12 +82,19 @@ function historyDepth(): number {
 }
 
 export function App() {
-  const { projects, ready, status, error, recovered, stranded, saveProject, updateProject, retrySave, hasLocalConflict } = useWorkspace();
+  const { projects, edition, ready, status, error, recovered, stranded, saveProject, updateProject, retrySave, hasLocalConflict } = useWorkspace();
   const [route, setRoute] = useState(() => parseRoute());
   const [focus, setFocus] = useState(false);
   const [message, setMessage] = useState('');
   const [showRecovery, setShowRecovery] = useState(false);
   const [recent, setRecent] = useState(() => readJson<{ projectId: string; documentId: string } | null>(recentKey, null));
+  const [opened, setOpened] = useState(() => {
+    const entries = readJson<unknown>(historyKey, []);
+    return Array.isArray(entries) ? entries.filter((item): item is string => typeof item === 'string').slice(0, 12) : [];
+  });
+  const pro = useProLicence();
+  const [plans, setPlans] = useState(false);
+  const [samples, setSamples] = useState<string[]>([]);
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [sidebar, setSidebar] = useState(() => readJson(sidebarKey, { writing: true, other: false }));
@@ -97,7 +117,10 @@ export function App() {
       // A link followed by the browser itself (or a typed hash) adds an entry without a depth.
       const state = window.history.state as { swdrDepth?: number } | null;
       if (typeof state?.swdrDepth !== 'number') window.history.replaceState({ swdrDepth: 1 }, '');
-      setRoute(parseRoute());
+      // Back and Forward may report the same destination through both events.
+      // Preserve the route identity so the second event cannot rebuild the whole workspace.
+      const next = parseRoute();
+      setRoute(current => encodeRoute(current) === encodeRoute(next) ? current : next);
       setFocus(false);
     }
     window.addEventListener('hashchange', onHistory);
@@ -136,6 +159,11 @@ export function App() {
     if (opening && (view === 'write' || view === 'av' || view === 'editorial')) {
       writeJson(recentKey, { projectId: project.id, documentId: opening.id });
       setRecent({ projectId: project.id, documentId: opening.id });
+      setOpened(previous => {
+        const ids = [opening.id, ...previous.filter(id => id !== opening.id)].slice(0, 12);
+        writeJson(historyKey, ids);
+        return ids;
+      });
     }
   }, []);
 
@@ -144,8 +172,8 @@ export function App() {
     const opening = project?.documents.find(item => item.id === next.documentId);
     if (project) remember(project, next.view, opening);
     const sameDocument = project?.id === route.projectId && opening?.id === head?.id;
-    go({ ...next, storyAsOf: next.storyAsOf ?? (sameDocument ? route.storyAsOf : undefined) });
-  }, [go, head?.id, projects, remember, route.projectId, route.storyAsOf]);
+    go({ ...next, storyScope: next.storyScope ?? (sameDocument ? route.storyScope : undefined), storyAsOf: next.storyAsOf ?? (project?.id === route.projectId ? route.storyAsOf : undefined) });
+  }, [go, head?.id, projects, remember, route.projectId, route.storyAsOf, route.storyScope]);
 
   function openProject(project: Project, view: Destination = 'project', selected?: DocumentModel) {
     const opening = selected ?? project.documents[0];
@@ -154,13 +182,17 @@ export function App() {
   }
 
   function resume(project: Project, document: DocumentModel) {
-    openProject(project, document.kind === 'av' ? 'av' : project.kind === 'documentary' && document.episodeId ? 'editorial' : 'write', document);
+    openProject(project, document.kind === 'av' ? 'av' : project.kind === 'documentary' && document.episodeId && (isSample(project.id) || access.has('editorial')) ? 'editorial' : 'write', document);
   }
 
   function create(title: string, kind: ProjectKind, synopsis: string, seriesPlan?: SeriesScaffoldOptions) {
     const project = saveProject(createProject(title, kind, synopsis, seriesPlan));
     const multiEpisode = project.documents.length > 1;
-    openProject(project, multiEpisode ? 'project' : kind === 'creator' ? 'creator' : kind === 'commercial' ? 'av' : kind === 'documentary' ? 'editorial' : 'write');
+    const destination: Destination = multiEpisode ? 'project'
+      : kind === 'creator' && access.has('creator') ? 'creator'
+      : kind === 'documentary' && access.has('editorial') ? 'editorial'
+      : project.documents[0].kind === 'av' ? 'av' : 'write';
+    openProject(project, destination);
   }
 
   const openSource = useCallback((source: SourceRef) => {
@@ -168,8 +200,9 @@ export function App() {
     const document = project && resolveSource(project, source);
     if (!project || !document) { setMessage('That source is unavailable in this workspace.'); return; }
     go({ view: document.kind === 'av' ? 'av' : 'write', projectId: project.id, documentId: document.id,
+      storyScope: route.storyScope, storyAsOf: route.storyAsOf,
       revisionId: document.revisionId, sceneId: source.sceneId, blockId: source.blockId, shotId: source.shotId });
-  }, [go, projects]);
+  }, [go, projects, route.storyAsOf, route.storyScope]);
 
   /** Swap the open document for another episode's, keeping the section and tab. */
   const switchEpisode = useCallback((episodeId: string) => {
@@ -179,8 +212,8 @@ export function App() {
     const view: Destination = route.view === 'write' || route.view === 'av' ? scriptView(active, target)
       : route.view === 'import' ? 'project' : route.view;
     remember(active, view, target);
-    go({ view, projectId: active.id, documentId: target.id, tab: route.tab });
-  }, [active, go, head, remember, route.tab, route.view]);
+    go({ view, projectId: active.id, documentId: target.id, tab: route.tab, storyAsOf: route.storyAsOf });
+  }, [active, go, head, remember, route.tab, route.view, route.storyAsOf]);
 
   const stepEpisode = useCallback((step: -1 | 1) => {
     if (!active || !active.episodes.length) return;
@@ -212,6 +245,14 @@ export function App() {
     });
   }, []);
 
+  const setStoryScope = useCallback((storyScope: Route['storyScope']) => {
+    setRoute(current => {
+      const next = { ...current, storyScope };
+      window.history.replaceState({ swdrDepth: historyDepth() }, '', encodeRoute(next));
+      return next;
+    });
+  }, []);
+
   const setStoryAsOf = useCallback((storyAsOf: string) => {
     setRoute(current => {
       const next = { ...current, storyAsOf };
@@ -222,7 +263,7 @@ export function App() {
 
   const selectDocument = useCallback((documentId: string) => {
     if (!active || documentId === route.documentId) return;
-    go({ ...route, documentId, revisionId: undefined, sceneId: undefined, blockId: undefined, shotId: undefined, storyAsOf: undefined }, { replace: true });
+    go({ ...route, documentId, revisionId: undefined, sceneId: undefined, blockId: undefined, shotId: undefined, storyScope: undefined }, { replace: true });
   }, [active, go, route]);
 
   const collapsed = writing ? sidebar.writing : sidebar.other;
@@ -337,14 +378,38 @@ export function App() {
     if (!batch?.remaining && !updated.archivedAt) openProject(updated);
   }
 
-  function loadDemo() {
-    const examples = createDemoProjects();
+  async function loadDemo(explore = false) {
+    const kind = route.view === 'creator' ? 'creator'
+      : route.view === 'editorial' ? (active?.kind === 'commercial' ? 'commercial' : 'documentary') : 'series';
+    const view = ['creator', 'editorial', 'production', 'story'].includes(route.view) ? route.view : 'story';
+    const previous = projects.find(item => !item.archivedAt && item.kind === kind && isSample(item.id));
+    if (explore && previous) { openProject(previous, view); return; }
+    const { createDemoProjects } = await import('./demo');
+    const examples = createDemoProjects().filter(item => !explore || item.kind === kind);
+    const ids = examples.map(item => item.id);
+    // Keep the grant in this installation. Neither an imported project nor a
+    // matching title can request a sample flag through its own metadata.
+    await rememberSamples(ids);
+    setSamples(current => current.concat(ids));
     examples.forEach(saveProject);
     const series = examples.find(project => project.kind === 'series') ?? examples[0];
+    if (explore) { openProject(series, view); return; }
     setRecent({ projectId: series.id, documentId: series.documents[0].id });
     writeJson(recentKey, { projectId: series.id, documentId: series.documents[0].id });
   }
 
+  function isSample(id: string) {
+    return edition.samples.includes(id) || samples.includes(id);
+  }
+  function demo(explore = false) {
+    setPlans(false);
+    void loadDemo(explore).catch(() => setMessage('Unable to load samples. Check available device storage.'));
+  }
+  const modeForAccess = pro ? 'pro' : edition.studio ? 'studio' : active && isSample(active.id) ? 'demo' : 'free';
+  const access: Access = {
+    mode: modeForAccess, has: feature => canUse(modeForAccess, feature),
+    plans: () => setPlans(true), explore: () => demo(true)
+  };
   const recentProject = projects.find(project => project.id === recent?.projectId && !project.archivedAt)
     ?? projects.find(project => !project.archivedAt);
   const recentDocument = recentProject?.documents.find(document => document.id === recent?.documentId) ?? recentProject?.documents[0];
@@ -383,6 +448,20 @@ export function App() {
   ], [active, collapsed, go, head?.id, mode, setCollapsed]);
 
   const isProjectView = route.view !== 'home' && route.view !== 'team' && route.view !== 'review';
+  const constrained = Boolean(route.storyAsOf || route.storyScope?.season || route.storyScope?.episodeId || route.storyScope?.sceneId);
+  const clearScope = () => go({ ...route, storyAsOf: '', storyScope: undefined }, { replace: true });
+  // Never pass a partial manuscript back to persistence. Keep the source IDs and block IDs intact.
+  const excerpt = useMemo(() => {
+    if (!constrained || !document || !active || route.view !== 'write') return;
+    const selected = scriptForTools(active, document, route.storyAsOf, route.storyScope);
+    return { ...selected, title: 'Selected scenes', revisionLabel: undefined,
+      blocks: selected.blocks.map(block => block.alternate ? { ...block, alternate: undefined } : block) };
+  }, [active, constrained, document, route.storyAsOf, route.storyScope, route.view]);
+  const writer = shared && excerpt ? { ...shared, document: excerpt, readOnly: true,
+    onDocumentChange: () => {}, onProjectChange: () => {} } : shared;
+  const exportTools = shared && (constrained
+    ? <Button label="Show full script" size="sm" onClick={clearScope} />
+    : <ExportActions {...shared} />);
   let page: React.ReactNode;
   if (route.view === 'review') page = <ReviewWorkspace reviewKey={route.reviewKey ?? ''} onHome={goHome} />;
   else if (route.view === 'team') page = <TeamWorkspace localProjects={projects.filter(project => !project.archivedAt)} onHome={goHome}
@@ -393,37 +472,59 @@ export function App() {
   </div>;
   else if (route.view === 'home') page = <Home projects={projects} recent={recentProject && recentDocument ? { project: recentProject, document: recentDocument } : undefined}
     open={openProject} resume={resume} create={create} importScript={() => go({ view: 'import' })}
-    uploadSeries={() => go({ view: 'import', tab: 'series' })} loadDemo={loadDemo}
+    uploadSeries={() => go({ view: 'import', tab: 'series' })} loadDemo={() => demo()}
     restoreArchived={id => { updateProject(id, project => ({ ...project, archivedAt: undefined })); setMessage('Project restored.'); }}
-    openTeam={() => go({ view: 'team' })} openPalette={() => setPalette(true)}
+    openTeam={() => go({ view: 'team' })}
     openRecovery={recovered.length || stranded.length ? () => setShowRecovery(true) : undefined} />;
+  else if (active && constrained && ['project', 'media', 'av', 'creator', 'editorial'].includes(route.view)) {
+    page = <VStack className="swdr-page" id="main-content" hAlign="start" gap={3}>
+      <Text weight="semibold">This workspace includes material outside your story selection.</Text>
+      <Button label="Clear scope and continue" onClick={clearScope} />
+      <Button label="Return to story" variant="ghost" onClick={() => navigate({ ...route, view: 'story', tab: 'overview' })} />
+    </VStack>;
+  }
+  else if (active && (route.view === 'production' || route.view === 'creator' || route.view === 'editorial') && !access.has(route.view)) {
+    page = <VStack className="swdr-page" id="main-content" gap={2} hAlign="start">
+      <ProPrompt feature={route.view} />
+      {head && <Button label="Return to script" variant="ghost" onClick={() => openProject(active, head.kind === 'av' ? 'av' : 'write', head)} />}
+    </VStack>;
+  }
   else if (route.view === 'project' && active) page = <ProjectView key={active.id} project={active} current={head}
     open={(view, doc, tab) => {
       const opening = doc ?? head ?? active.documents[0];
       remember(active, view, opening);
-      go({ projectId: active.id, documentId: opening?.id, view, tab });
+      navigate({ projectId: active.id, documentId: opening?.id, view, tab });
     }}
     update={update => { updateProject(active.id, update); }}
     archive={() => { updateProject(active.id, project => ({ ...project, archivedAt: new Date().toISOString() })); go({ view: 'home' }); setMessage('Project moved to the archive.'); }} />;
   else if (route.view === 'import') page = <ImportView project={active} projects={projects.filter(item => !item.archivedAt)} document={head}
     initialTab={route.tab} onImportDocument={commitIntake} onImportBatch={commitBatchIntake} onRestoreProject={restoreArchive}
     onStatus={setMessage} onCancel={() => active ? openProject(active, 'project', head) : goHome()} />;
-  else if (route.view === 'write' && shared && hasRequestedRevision) page = <div className="script-stage" id="main-content">
-    <WritingView key={shared.document.id} {...shared} saveLabel={deviceLabels[activeSaveStatus]} target={target} onFocusChange={setFocus}
-      onOpenOutline={() => openProject(shared.project, 'outline', shared.document)}
-      onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
-      toolbarEnd={<><AiPartner {...shared} mode="continue" storyAsOf={route.storyAsOf} /><ScriptTools {...shared} /><ExportActions {...shared} /></>} />
+  else if (route.view === 'write' && excerpt && !excerpt.blocks.length && hasRequestedRevision) {
+    page = <VStack className="swdr-page" as="section" aria-label="Manuscript editor" id="main-content" hAlign="start" gap={3}>
+      <Text weight="semibold">This script has no lines in the current story selection.</Text>
+      <Button label="Show full script" onClick={clearScope} />
+      <Button label="Return to story" variant="ghost" onClick={() => navigate({ ...route, view: 'story', tab: 'overview' })} />
+    </VStack>;
+  }
+  else if (route.view === 'write' && shared && writer && hasRequestedRevision) page = <div className="script-stage" id="main-content">
+    <WritingView key={shared.document.id + (excerpt ? '-excerpt' : '')} storyScope={route.storyScope} storyAsOf={route.storyAsOf} {...writer} saveLabel={excerpt ? 'Story selection' : deviceLabels[activeSaveStatus]} target={target} onFocusChange={setFocus}
+      onOpenOutline={() => navigate({view: 'outline', projectId: shared.project.id, documentId: shared.document.id})}
+      onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => navigate({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
+      toolbarEnd={<><AiPartner {...writer} mode="continue" storyAsOf={route.storyAsOf} storyScope={route.storyScope} /><ScriptTools {...writer} storyScope={route.storyScope} storyAsOf={route.storyAsOf} />{exportTools}</>} />
   </div>;
-  else if (route.view === 'outline' && shared) page = <OutlineView key={shared.project.id} {...shared} onSelectDocument={selectDocument}
-    onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
-    toolbarEnd={<AiPartner {...shared} mode="outline" storyAsOf={route.storyAsOf} />} />;
-  else if (route.view === 'av' && shared && hasRequestedRevision) page = <AVView key={shared.document.id} {...shared} saveLabel={deviceLabels[activeSaveStatus]} target={target}
-    onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
-    toolbarEnd={<><AiPartner {...shared} storyAsOf={route.storyAsOf} /><ExportActions {...shared} /></>} />;
-  else if (route.view === 'production' && shared) page = <ProductionView key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab}
-    onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => go({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined} />;
+  else if (route.view === 'outline' && shared) page = <OutlineView
+    onClearStoryScope={() => go({ ...route, storyAsOf: '', storyScope: undefined }, { replace: true })}
+    storyAsOf={route.storyAsOf} storyScope={route.storyScope} key={shared.project.id} {...shared} onSelectDocument={selectDocument}
+    onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => navigate({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
+    toolbarEnd={<AiPartner {...shared} mode="outline" storyAsOf={route.storyAsOf} storyScope={route.storyScope} />} />;
+  else if (route.view === 'av' && shared && hasRequestedRevision) page = <AVView storyAsOf={route.storyAsOf} storyScope={route.storyScope} key={shared.document.id} {...shared} saveLabel={deviceLabels[activeSaveStatus]} target={target}
+    onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => navigate({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined}
+    toolbarEnd={<><AiPartner {...shared} storyAsOf={route.storyAsOf} storyScope={route.storyScope} />{exportTools}</>} />;
+  else if (route.view === 'production' && shared) page = <ProductionView onClearStoryScope={constrained ? clearScope : undefined} storyAsOf={route.storyAsOf} storyScope={route.storyScope} key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab}
+    onOpenSeries={isStoryProject(shared.project) ? (characterId?: string) => navigate({ view: 'story', projectId: shared.project.id, documentId: shared.document.id, character: characterId }) : undefined} />;
   else if (route.view === 'story' && shared) page = <SeriesView key={shared.document.id} {...shared} tab={route.tab} onTabChange={setTab} characterId={route.character} onCharacterChange={setCharacter}
-    storyAsOf={route.storyAsOf} onAsOfChange={setStoryAsOf} />;
+    storyScope={route.storyScope} onScopeChange={setStoryScope} storyAsOf={route.storyAsOf} onAsOfChange={setStoryAsOf} />;
   else if (route.view === 'media' && shared) page = <MediaLibrary key={shared.project.id} {...shared} />;
   else if (route.view === 'creator' && shared) page = <CreatorStudio key={shared.project.id} {...shared} />;
   else if (route.view === 'editorial' && shared) page = <EditorialView key={shared.project.id} {...shared} tab={route.tab} onTabChange={setTab} onSelectDocument={selectDocument} />;
@@ -433,18 +534,21 @@ export function App() {
   // The manuscript stays paper-white in every appearance (writing.css); its chrome follows the theme.
 
   const loading = <div className="swdr-page page-loading" role="status"><LoaderCircle size={18} className="spinner" aria-hidden="true" /> Loading</div>;
-  return <InternationalizationProvider locale="en-GB"><Theme theme={themes[defaultThemeSlug]} mode={mode}>
+  return <AccessContext.Provider value={access}><InternationalizationProvider locale="en-GB"><Theme theme={themes[defaultThemeSlug]} mode={mode}>
     <div className={`app${focus ? ' is-focused' : ''}`} data-view={route.view}>
       {route.view === 'team' || route.view === 'review' ? <Suspense fallback={loading}>{page}</Suspense> : <Shell
         route={route} project={isProjectView ? active : undefined} document={head} episode={episode} navigate={navigate} onBack={back}
         onPalette={() => setPalette(true)} onShortcuts={() => setShortcuts(true)} switchEpisode={switchEpisode} stepEpisode={stepEpisode}
-        sidebarCollapsed={collapsed} onSidebarCollapsedChange={setCollapsed} mode={mode} onModeChange={setMode}>
+        recentIds={opened} sidebarCollapsed={collapsed} onSidebarCollapsedChange={setCollapsed} mode={mode} onModeChange={setMode}>
         <Suspense fallback={loading}>{page}</Suspense>
       </Shell>}
+      <Suspense fallback={null}>
+      {plans && <PlansLoader onClose={() => setPlans(false)} />}
       {palette && <CommandMenu isOpen={palette} onOpenChange={setPalette} projects={projects} project={isProjectView ? active : undefined} document={head}
-        navigate={navigate} openScene={openScene} switchEpisode={switchEpisode} actions={actions} storyAsOf={route.storyAsOf} sceneId={route.sceneId}
+        navigate={navigate} openScene={openScene} switchEpisode={switchEpisode} actions={actions} storyScope={route.storyScope} storyAsOf={route.storyAsOf} sceneId={route.sceneId}
         openLine={(documentId, blockId) => { const doc = active?.documents.find(item => item.id === documentId); if (active && doc) openSource(sourceFor(active, doc, { blockId })); }} />}
       {shortcuts && <ShortcutsDialog isOpen={shortcuts} onOpenChange={setShortcuts} />}
+      </Suspense>
       {showRecovery && <Suspense fallback={null}><RecoveryDialog recovered={recovered} stranded={stranded} onClose={() => setShowRecovery(false)} /></Suspense>}
       {error && ready && <aside className="save-error" role="alert">{error}<button onClick={retrySave}>Retry save</button></aside>}
       {!error && !message && activeSaveStatus === 'recovery' && <aside className="save-error" role="status">
@@ -452,7 +556,7 @@ export function App() {
       </aside>}
       {message && <div className="status-toast" role="status">{message}</div>}
     </div>
-  </Theme></InternationalizationProvider>;
+  </Theme></InternationalizationProvider></AccessContext.Provider>;
 }
 
 
@@ -464,6 +568,7 @@ const teamDestinations: { id: TeamView; label: string }[] = [
 ];
 
 function TeamDocument({ view }: { view: TeamRenderProps }) {
+  const access = useAccess();
   const [mode, setMode] = useState<TeamView>('write');
   const stage = useRef<HTMLDivElement>(null);
   const peers = usePresence(view.project.id, view.document.id, stage, view.setPace);
@@ -471,7 +576,7 @@ function TeamDocument({ view }: { view: TeamRenderProps }) {
   const currentMode = fullScope || mode === 'outline' ? mode : 'write';
   const props = { ...view, onOpenSource: (source: SourceRef) => { setMode('write'); view.onOpenSource(source); } };
   const canExport = view.grant.role === 'owner' || view.grant.role === 'editor';
-  const exporter = <><AiPartner {...view} mode="continue" />{canExport && <ExportActions {...view} includeProject={fullScope} />}</>;
+  const exporter = <>{canExport && <AiPartner {...view} allowDatasetExport={fullScope} mode="continue" />}{canExport && <ExportActions {...view} includeProject={fullScope} />}</>;
 
   return <>
     <nav className="team-workspaces-nav" aria-label="Project workspaces">
@@ -489,7 +594,9 @@ function TeamDocument({ view }: { view: TeamRenderProps }) {
           view.onOpenSource(sourceFor(view.project, doc, { blockId: peer.blockId }));
         }} />
     </nav>
-    {currentMode === 'outline' ? <OutlineView key={view.document.id} {...props} onOpenSeries={fullScope && isStoryProject(view.project) ? () => setMode('story') : undefined} />
+    {(currentMode === 'production' || currentMode === 'creator' || currentMode === 'editorial') && !access.has(currentMode)
+      ? <ProPrompt feature={currentMode} />
+      : currentMode === 'outline' ? <OutlineView key={view.document.id} {...props} onOpenSeries={fullScope && isStoryProject(view.project) ? () => setMode('story') : undefined} />
       : currentMode === 'story' ? <SeriesView {...props} />
       : currentMode === 'editorial' ? <EditorialView key={view.document.id} {...props} />
       : currentMode === 'production' ? <ProductionView key={view.document.id} {...props} onOpenSeries={fullScope && isStoryProject(view.project) ? () => setMode('story') : undefined} />

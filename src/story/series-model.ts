@@ -1,6 +1,9 @@
+import { validateDetails, type RecordDetails } from './record-review';
+import type { Biography, Casting } from './casting';
+import { audienceCharacter, validateCharacterAdditions } from './casting';
 import { newId } from '../model';
 import type { Project, SourceRef } from '../model';
-import { retainSources, sourceDocument, upsert, validSource } from './source';
+import { linePosition, retainSources, sourceDocument, upsert, validSource } from './source';
 import { storyStructure } from './story-profile';
 
 export const STORY_KINDS = ['event', 'appearance', 'interaction', 'relationship', 'knowledge', 'arc'] as const;
@@ -8,12 +11,12 @@ export type StoryKind = (typeof STORY_KINDS)[number];
 export const RELATIONSHIPS = ['Trust', 'Alliance', 'Romance', 'Conflict', 'Betrayal', 'Pressure', 'Distance'] as const;
 export type RelationshipState = (typeof RELATIONSHIPS)[number];
 export const RELATIONSHIP_BONDS = [
-  'Partner', 'Colleague', 'Family', 'Friend', 'Mentor', 'Romantic',
+  'Partner', 'Colleague', 'Family', 'Faction', 'Friend', 'Mentor', 'Romantic',
   'Rival', 'Antagonist', 'Suspect', 'Informant', 'Employer', 'Neighbour'
 ] as const;
 export type RelationshipBond = (typeof RELATIONSHIP_BONDS)[number];
 export type RelationshipDirection = 'mutual' | 'directed';
-export const KNOWLEDGE = ['Confirmed', 'Unresolved', 'Believes', 'Refuted'] as const;
+export const KNOWLEDGE = ['Confirmed', 'Unresolved', 'Believes', 'Refuted', 'Suspects', 'Unaware'] as const;
 export type KnowledgeState = (typeof KNOWLEDGE)[number];
 export const CHARACTER_STATUSES = ['Active', 'Supporting', 'Departed', 'Archived'] as const;
 export type CharacterStatus = (typeof CHARACTER_STATUSES)[number];
@@ -30,6 +33,9 @@ export interface Character {
   source: SourceRef;
   photoAssetId?: string;
   portraitUrl?: string;
+  avatarDesign?: number;
+  casting?: Casting;
+  biography?: Biography;
   billing?: string;
   status?: CharacterStatus;
   bio?: string;
@@ -37,7 +43,7 @@ export interface Character {
   assetIds?: string[];
 }
 
-export interface StoryPoint {
+export interface StoryPoint extends RecordDetails {
   id: string;
   kind: StoryKind;
   title: string;
@@ -62,6 +68,8 @@ interface ReviewedException {
 }
 
 export interface StoryState {
+  /** On query results, carries the same boundary into derived manuscript evidence. */
+  readonly scope?: StoryScope;
   characters: Character[];
   points: StoryPoint[];
   exceptions: ReviewedException[];
@@ -81,6 +89,8 @@ export interface StoryStore {
 }
 
 export interface StoryScope {
+  /** A particular script scene inside an episode or sequence. */
+  sceneId?: string;
   /** Season number (episodic) or Act number (film / stage play). */
   season?: number;
   /** Exact Episode ID (episodic) or Sequence/Scene unit ID (film / stage play). */
@@ -108,7 +118,7 @@ export function withStory(project: Project, store: StoryStore): Project {
 
 function blockPosition(project: Project, source: SourceRef): number {
   const doc = sourceDocument(project, source);
-  return doc && source.blockId ? Math.max(0, doc.blocks.findIndex(block => block.id === source.blockId)) : 0;
+  return Math.max(0, linePosition(doc, source.blockId));
 }
 
 /** Monotonic reveal position: episode index for series, or (scene index, line index) for films and stage plays. */
@@ -124,11 +134,13 @@ export function revealTime(project: Project, source: SourceRef): number {
 export function saveCharacter(project: Project, character: Character): Project {
   if (!character.name.trim() || !validSource(project, character.source, true)) throw new Error('Enter a name and choose an exact source line.');
   const store = getStory(project);
+  validateCharacterAdditions(character, new Set(project.assets.map(asset => asset.id)));
   const retained = retainSources(project, [character.source], 'Character source');
   return withStory(retained, { ...store, draft: { ...store.draft, characters: upsert(store.draft.characters, character) } });
 }
 
 export function saveStoryPoint(project: Project, point: StoryPoint): Project {
+  validateDetails(point);
   if (!point.title.trim() || !Number.isFinite(point.storyOrder) || !validSource(project, point.source, true)) {
     throw new Error('Enter a title, story order and exact source line.');
   }
@@ -200,6 +212,14 @@ export function storySourceInScope(project: Project, scope: StoryScope): (source
   const cutoffScene = scenes.get(scope.asOfId ?? '');
   return source => {
     if (source.projectId !== project.id) return false;
+    if (scope.asOfId && source.blockId) {
+      // A script converted from episodic form can retain its old episode id.
+      // Require the exact document, revision and line in either case.
+      const document = sourceDocument(project, source) ?? (structure.mode === 'script' && source.episodeId
+        ? sourceDocument(project, { ...source, episodeId: undefined }) : undefined);
+      const line = document?.blocks[linePosition(document, source.blockId)];
+      if (!line || line.kind === 'note') return false;
+    }
     if (structure.mode === 'episodic') {
       if (!scope.asOfId) return true;
       const episodeIndex = units.get(source.episodeId ?? '');
@@ -216,62 +236,48 @@ export function storySourceInScope(project: Project, scope: StoryScope): (source
   };
 }
 
-export function queryStory(project: Project, data: StoryState, scope: StoryScope): StoryState {
+/** The same script lines must be visible in records and in derived evidence such as shared scenes. */
+export function storyEvidenceInScope(project: Project, scope: StoryScope): (source: SourceRef) => boolean {
   const structure = storyStructure(project, scope.documentId);
   const beforeCutoff = storySourceInScope(project, scope);
-
-  const matchesExact = (source: SourceRef) => {
-    if (!scope.episodeId) return true;
-    if (structure.mode === 'episodic') return source.episodeId === scope.episodeId;
+  return source => {
+    if (!beforeCutoff(source)) return false;
+    if (scope.sceneId && source.sceneId !== scope.sceneId) return false;
+    if (!scope.season && !scope.episodeId) return true;
     const unit = structure.unitOfSource(source);
-    return unit?.id === scope.episodeId || source.sceneId === scope.episodeId;
+    if (scope.season && unit?.groupNumber !== scope.season) return false;
+    return !scope.episodeId || unit?.id === scope.episodeId
+      || (structure.mode === 'script' && source.sceneId === scope.episodeId);
   };
+}
 
-  const matchesGroup = (source: SourceRef) => {
-    if (!scope.season) return true;
-    const unit = structure.unitOfSource(source);
-    return unit?.groupNumber === scope.season;
-  };
-
-  const records = data.points.filter(point =>
-    beforeCutoff(point.source) && matchesExact(point.source) && matchesGroup(point.source)
-  );
+export function queryStory(project: Project, data: StoryState, scope: StoryScope): StoryState {
+  const beforeCutoff = storySourceInScope(project, scope);
+  const inScope = storyEvidenceInScope(project, scope);
+  const records = data.points.filter(point => inScope(point.source));
   const scoped = new Set(records.flatMap(record => record.participants));
-  const characters = data.characters.filter(character => beforeCutoff(character.source) && (
-    (!scope.season && !scope.episodeId)
-    || scoped.has(character.id)
-    || (scope.episodeId ? matchesExact(character.source) : matchesGroup(character.source))
-  ));
+  const characters = data.characters.filter(character => inScope(character.source)
+    || (scoped.has(character.id) && beforeCutoff(character.source)));
   const people = new Set(characters.map(character => character.id));
   const visible = records.filter(point => point.participants.every(id => people.has(id)));
   const events = new Set(visible.filter(point => point.kind === 'event').map(point => point.id));
   const points = visible.map(point => point.causeId && !events.has(point.causeId) ? { ...point, causeId: undefined } : point);
   const allowed = new Set(continuityConflicts(points).map(conflict => conflict.id));
-  return { characters, points, exceptions: data.exceptions.filter(exception => allowed.has(exception.id)) };
+  // Keep the query boundary out of saved story data. Exports already carry scope separately.
+  const result = { characters: scope.asOfId ? characters.map(audienceCharacter) : characters, points,
+    exceptions: data.exceptions.filter(exception => allowed.has(exception.id)) };
+  return Object.defineProperty(result, 'scope', { value: Object.freeze({ ...scope }) });
 }
 
 export function sortStory(project: Project, points: StoryPoint[], order: 'reveal' | 'story'): StoryPoint[] {
   if (points.length < 2) return [...points];
   const structure = storyStructure(project);
-  const blockIndexByDoc = new Map<string, Map<string, number>>();
-  const indexDoc = (doc: { id: string; revisionId: string; blocks: Array<{ id: string }> }) => {
-    const key = `${doc.id}:${doc.revisionId}`;
-    if (blockIndexByDoc.has(key)) return;
-    const map = new Map<string, number>();
-    for (let i = 0; i < doc.blocks.length; i += 1) map.set(doc.blocks[i].id, i);
-    blockIndexByDoc.set(key, map);
-  };
-  for (const doc of project.documents) indexDoc(doc);
-  for (const snap of project.snapshots) indexDoc(snap.document);
-
   const meta = new Map<string, { reveal: number; line: number }>();
   for (const point of points) {
     const reveal = structure.mode === 'episodic'
       ? structure.unitIndexOfSource(point.source)
       : structure.sceneIndexOfSource(point.source);
-    const line = point.source.blockId
-      ? (blockIndexByDoc.get(`${point.source.documentId}:${point.source.revisionId}`)?.get(point.source.blockId) ?? -1)
-      : -1;
+    const line = linePosition(sourceDocument(project, point.source), point.source.blockId);
     meta.set(point.id, { reveal, line });
   }
   return [...points].sort((a, b) => {
@@ -300,6 +306,10 @@ export function relationshipStates(project: Project, points: StoryPoint[]): Stor
     states.set(relationshipChannelKey(point), point);
   }
   return [...states.values()];
+}
+
+export function openQuestion(point: StoryPoint) {
+  return point.knowledge === 'Unresolved' || point.knowledge === 'Believes' || point.knowledge === 'Suspects';
 }
 
 export function knowledgeStates(project: Project, points: StoryPoint[]): StoryPoint[] {
@@ -338,26 +348,37 @@ export function continuityConflicts(points: StoryPoint[]): ContinuityConflict[] 
   const problems: ContinuityConflict[] = [];
   const events = new Map(points.filter(point => point.kind === 'event').map(point => [point.id, point]));
   const groups = new Map<string, StoryPoint[]>();
+  const certain = (item: StoryPoint) => item.timing !== 'Alternative chronology' && item.timing !== 'Uncertain';
   for (const point of points) {
     const cause = point.causeId ? events.get(point.causeId) : undefined;
-    if (cause && cause.storyOrder > point.storyOrder) {
+    const discovery = point.kind === 'knowledge';
+    if (cause && cause.storyOrder > point.storyOrder && certain(cause) && certain(point)
+        && (!discovery || point.knowledge === 'Confirmed' || point.knowledge === 'Refuted')) {
       problems.push({ id: `causality:${cause.id}:${cause.storyOrder}:${point.id}:${point.storyOrder}`,
-        title: 'The cause follows its effect in story time', records: [cause, point] });
+        title: discovery ? 'Character knowledge precedes the linked discovery in story time' : 'The cause follows its effect in story time', records: [cause, point] });
     }
     let key: string | undefined;
-    if (point.kind === 'knowledge' && (point.knowledge === 'Confirmed' || point.knowledge === 'Refuted')) {
+    if (discovery && certain(point) && (point.knowledge === 'Confirmed' || point.knowledge === 'Refuted' || point.knowledge === 'Unaware')) {
       key = `knowledge:${point.participants[0]}:${point.factKey?.trim().toLowerCase()}:${point.storyOrder}`;
-    } else if (point.kind === 'relationship') {
+    } else if (point.kind === 'relationship' && certain(point)) {
       key = `relationship:${relationshipChannelKey(point)}:${point.storyOrder}`;
     }
     if (key) groups.set(key, [...(groups.get(key) ?? []), point]);
+    if (point.factType && point.subject && point.value && certain(point)) {
+      const fact = JSON.stringify([point.factType, point.subject.trim().toLowerCase(), point.storyOrder]);
+      const bucket = 'fact:' + fact;
+      groups.set(bucket, [...(groups.get(bucket) ?? []), point]);
+    }
   }
   for (const [key, records] of groups) {
-    const values = records.map(point => point.knowledge ?? point.relationship);
+    const fact = key.startsWith('fact:');
+    const values = records.map(point => fact ? point.value?.trim().toLowerCase() : point.knowledge ?? point.relationship);
     if (new Set(values).size < 2) continue;
     const evidence = records.map((point, i) => `${point.id}=${values[i]}@${point.source.revisionId}`).sort().join('/');
-    problems.push({ id: `${key}:${evidence}`, title: key.startsWith('knowledge:')
-      ? 'A character both confirms and refutes the same fact' : 'Two relationship states share a story point', records });
+    problems.push({ id: `${key}:${evidence}`, title: fact
+      ? `${records[0].factType} · ${records[0].subject} has conflicting values at the same story time` : key.startsWith('knowledge:')
+      ? values.includes('Unaware') ? 'A character is recorded as both aware and unaware of the same fact'
+        : 'A character both confirms and refutes the same fact' : 'Two relationship states share a story point', records });
   }
   return problems;
 }

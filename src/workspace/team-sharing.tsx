@@ -95,6 +95,16 @@ function InviteDialog({ project, onClose, onIssued }: {
 function LinkDialog({ issued, onClose }: { issued: TeamInviteIssued; onClose: () => void }) {
   const { copy, isCopied } = useClipboard({ announce: 'Invitation link copied' });
   const link = inviteLink(issued.token);
+  const input = useRef<HTMLInputElement>(null);
+  const [manualCopy, setManualCopy] = useState(false);
+  const copyLink = async () => {
+    const copied = await copy(link);
+    setManualCopy(!copied);
+    if (!copied) {
+      input.current?.focus();
+      input.current?.select();
+    }
+  };
   const expires = new Date(issued.invitation.expiresAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   return <Dialog isOpen onOpenChange={open => { if (!open) onClose(); }} width={560}>
     <Layout height="auto"
@@ -103,10 +113,11 @@ function LinkDialog({ issued, onClose }: { issued: TeamInviteIssued; onClose: ()
         <Text>SWDR has no email service, so send this link yourself — by email or chat — to <strong>{issued.invitation.email}</strong>.
           It works once, only for that address, and expires {expires}.</Text>
         <HStack gap={2} align="end">
-          <TextInput label="Invitation link" value={link} isReadOnly width="100%" />
-          <Button variant="primary" label={isCopied ? 'Copied' : 'Copy link'}
-            icon={isCopied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />} onClick={() => { void copy(link); }} />
+          <TextInput ref={input} label="Invitation link" value={link} isReadOnly width="100%" />
+          <Button variant="primary" label={isCopied && !manualCopy ? 'Copied' : 'Copy link'}
+            icon={isCopied && !manualCopy ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />} onClick={() => { void copyLink(); }} />
         </HStack>
+        {manualCopy && <Banner status="warning" title="Clipboard unavailable. Copy the selected link manually." collapsible={false} />}
         <Text type="supporting">SWDR keeps only a fingerprint of this link. If it is lost, re-issue the invitation to get a new one.</Text>
       </VStack></LayoutContent>}
       footer={<LayoutFooter><HStack hAlign="end"><Button label="Done" onClick={onClose} /></HStack></LayoutFooter>} />

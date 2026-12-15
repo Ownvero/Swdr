@@ -16,8 +16,22 @@ export function sourceDocument(project: Project, source: SourceRef): DocumentMod
   return project.snapshots.find(snapshot => matches(snapshot.document))?.document ?? project.documents.find(matches);
 }
 
+// Blocks are immutable between editor transactions. Index each cited revision
+// lazily so sorting ten records never traverses every draft in the archive.
+const lineIndexes = new WeakMap<DocumentModel['blocks'], Map<string, number>>();
+export function linePosition(document: DocumentModel | undefined, blockId?: string): number {
+  if (!document || !blockId) return -1;
+  const blocks = document.blocks;
+  let positions = lineIndexes.get(blocks);
+  if (!positions || positions.size !== blocks.length) {
+    positions = new Map(blocks.map((block, index) => [block.id, index]));
+    lineIndexes.set(blocks, positions);
+  }
+  return positions.get(blockId) ?? -1;
+}
+
 export function exactSource(project: Project, document: DocumentModel, blockId?: string): SourceRef {
-  const index = document.blocks.findIndex(block => block.id === blockId);
+  const index = linePosition(document, blockId);
   const scene = sceneList(document).filter(entry => entry.index <= index).at(-1);
   return sourceFor(project, document, { blockId, sceneId: scene?.id });
 }
@@ -26,7 +40,7 @@ export function validSource(project: Project, source: SourceRef, line = false): 
   const document = sourceDocument(project, source);
   if (!document) return false;
   if (line && (!source.blockId || !source.sceneId)) return false;
-  if (source.blockId && !document.blocks.some(block => block.id === source.blockId)) return false;
+  if (source.blockId && linePosition(document, source.blockId) < 0) return false;
   if (source.blockId && exactSource(project, document, source.blockId).sceneId !== source.sceneId) return false;
   return !source.sceneId || sceneList(document).some(scene => scene.id === source.sceneId);
 }
@@ -52,7 +66,7 @@ export function sourceLabel(project: Project, source: SourceRef): string {
   const document = sourceDocument(project, source);
   const episode = project.episodes.find(item => item.id === source.episodeId);
   const scene = document && sceneList(document).find(item => item.id === source.sceneId);
-  const line = document?.blocks.findIndex(block => block.id === source.blockId) ?? -1;
+  const line = linePosition(document, source.blockId);
   const docPrefix = episode
     ? episodeCode(episode)
     : (project.documents.length > 1 || !scene ? document?.title ?? 'Script' : undefined);
@@ -61,7 +75,8 @@ export function sourceLabel(project: Project, source: SourceRef): string {
 }
 
 export function sourceText(project: Project, source: SourceRef): string {
-  return sourceDocument(project, source)?.blocks.find(block => block.id === source.blockId)?.text ?? '';
+  const doc = sourceDocument(project, source);
+  return doc?.blocks[linePosition(doc, source.blockId)]?.text ?? '';
 }
 
 export function downloadText(name: string, content: string, type = 'text/markdown'): void {

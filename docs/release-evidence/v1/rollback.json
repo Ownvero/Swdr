@@ -1,0 +1,161 @@
+{
+  "engine": "Chromium",
+  "browser": "148.0.7778.96",
+  "date": "2026-12-14T02:29:09.055Z",
+  "studio": {
+    "cache": "swdr-app-7f1cd89c20b33e55",
+    "entry": "/assets/index-MAbZpKHF.js",
+    "indexSHA256": "227cb384f49d5de613d33b4f479845230b2ee7741e345724c97c0f96a8df718a",
+    "scriptSHA256": "9d25cfb41cc9b48f9046c4c5a6121962507a11c74e995df8480e5c841258f6a9",
+    "workerSHA256": "f5c5f13b3052c2b060b5954d35761f6b626f5028cd031cb30412963eaa595f39"
+  },
+  "candidate": {
+    "cache": "swdr-app-85a4627a58934b8f",
+    "entry": "/assets/index-DfCcoC7L.js",
+    "indexSHA256": "2bde98db30b4561aaf058af59b0343783bf09ada1ea327e9fed0411300b43496",
+    "scriptSHA256": "d06933942e2b2f84ab74db8b5d14c21f83dfc916211336b75b1040dd31514e04",
+    "workerSHA256": "c5ee83d9dbf4009479256610eb067ae26936436befeefa0bbcbe16f2ec76453b"
+  },
+  "checks": [
+    {
+      "label": "Studio before upgrade",
+      "retainedBackupReminder": false,
+      "cache": [
+        "swdr-app-7f1cd89c20b33e55"
+      ],
+      "archiveSHA256": "53c81502a5c6d175d13ac33cbbd90e82514ae44168762db7889759b4f83a5fc6",
+      "portraitSHA256": "f074a81e0a41ded9742afaf62c859858ea15271ff74a54d04c24173c52a023ec",
+      "textSHA256": "117e7da5e8e38cca044ace8536d46f42ed586a89fe9adfba82f520e8ccdb66ae",
+      "idsSHA256": "8db61a17406595620a8bad939b89eb15e2e5f64c0d4c2462a5485381d9c4e5ba",
+      "serverReachable": true
+    },
+    {
+      "label": "Upgrade offline",
+      "edition": "Studio access",
+      "retainedBackupReminder": true,
+      "cache": [
+        "swdr-app-7f1cd89c20b33e55",
+        "swdr-app-85a4627a58934b8f"
+      ],
+      "archiveSHA256": "d11260298c329659904380d8774d23725351800101fa3c107ddf3cf7a2fc549f",
+      "portraitSHA256": "f074a81e0a41ded9742afaf62c859858ea15271ff74a54d04c24173c52a023ec",
+      "textSHA256": "117e7da5e8e38cca044ace8536d46f42ed586a89fe9adfba82f520e8ccdb66ae",
+      "idsSHA256": "8db61a17406595620a8bad939b89eb15e2e5f64c0d4c2462a5485381d9c4e5ba",
+      "serverReachable": false
+    },
+    {
+      "label": "Reopen offline edit",
+      "edition": "Studio access",
+      "retainedBackupReminder": true,
+      "cache": [
+        "swdr-app-7f1cd89c20b33e55",
+        "swdr-app-85a4627a58934b8f"
+      ],
+      "archiveSHA256": "7b1303e243e25cd9a935a5d231f3ce378dd8d64766b766b04beba3d30135f0f5",
+      "portraitSHA256": "f074a81e0a41ded9742afaf62c859858ea15271ff74a54d04c24173c52a023ec",
+      "textSHA256": "9363d08880459390dac181b757da025b12d3b63b9efda151cdcfce7b388be7f3",
+      "idsSHA256": "8db61a17406595620a8bad939b89eb15e2e5f64c0d4c2462a5485381d9c4e5ba",
+      "serverReachable": false
+    },
+    {
+      "label": "Restore Studio backup in new Free",
+      "edition": "SWDR Free",
+      "retainedBackupReminder": false,
+      "cache": [
+        "swdr-app-85a4627a58934b8f"
+      ],
+      "archiveSHA256": "714fcda197b2c8523fd25da839d5e585e85fea5dd24980d3842d738929bc6d1a",
+      "portraitSHA256": "f074a81e0a41ded9742afaf62c859858ea15271ff74a54d04c24173c52a023ec",
+      "textSHA256": "117e7da5e8e38cca044ace8536d46f42ed586a89fe9adfba82f520e8ccdb66ae",
+      "idsSHA256": "8db61a17406595620a8bad939b89eb15e2e5f64c0d4c2462a5485381d9c4e5ba",
+      "serverReachable": true
+    },
+    {
+      "label": "Studio after rollback",
+      "retainedBackupReminder": true,
+      "cache": [
+        "swdr-app-7f1cd89c20b33e55"
+      ],
+      "archiveSHA256": "835090f7ac83f45ba88827d547d90ca37a4fc3d0b05a47e14bfc418a74e931ce",
+      "portraitSHA256": "f074a81e0a41ded9742afaf62c859858ea15271ff74a54d04c24173c52a023ec",
+      "textSHA256": "9363d08880459390dac181b757da025b12d3b63b9efda151cdcfce7b388be7f3",
+      "idsSHA256": "8db61a17406595620a8bad939b89eb15e2e5f64c0d4c2462a5485381d9c4e5ba",
+      "serverReachable": true
+    },
+    {
+      "label": "Free project after rollback",
+      "retainedBackupReminder": true,
+      "cache": [
+        "swdr-app-7f1cd89c20b33e55"
+      ],
+      "archiveSHA256": "560bdfedb16724a4d6fd6a4f46cf39d76a877fd9970e0ee467acfe2eb74f9135",
+      "portraitSHA256": "f074a81e0a41ded9742afaf62c859858ea15271ff74a54d04c24173c52a023ec",
+      "textSHA256": "0a3b3e3c373c0a92b816354de975c1096df3741c9d44c35e300a99fa2750bacd",
+      "idsSHA256": "8db61a17406595620a8bad939b89eb15e2e5f64c0d4c2462a5485381d9c4e5ba",
+      "serverReachable": true
+    },
+    {
+      "label": "Restore candidate backup in Studio",
+      "retainedBackupReminder": false,
+      "cache": [
+        "swdr-app-7f1cd89c20b33e55"
+      ],
+      "archiveSHA256": "c16969d3edde2ae453d1760c2dab72018cdedff2b50223578bb949a9fd04a402",
+      "portraitSHA256": "f074a81e0a41ded9742afaf62c859858ea15271ff74a54d04c24173c52a023ec",
+      "textSHA256": "9363d08880459390dac181b757da025b12d3b63b9efda151cdcfce7b388be7f3",
+      "idsSHA256": "8db61a17406595620a8bad939b89eb15e2e5f64c0d4c2462a5485381d9c4e5ba",
+      "serverReachable": true
+    },
+    {
+      "label": "Re-upgraded Studio",
+      "edition": "Studio access",
+      "retainedBackupReminder": true,
+      "cache": [
+        "swdr-app-7f1cd89c20b33e55",
+        "swdr-app-85a4627a58934b8f"
+      ],
+      "archiveSHA256": "7b1303e243e25cd9a935a5d231f3ce378dd8d64766b766b04beba3d30135f0f5",
+      "portraitSHA256": "f074a81e0a41ded9742afaf62c859858ea15271ff74a54d04c24173c52a023ec",
+      "textSHA256": "9363d08880459390dac181b757da025b12d3b63b9efda151cdcfce7b388be7f3",
+      "idsSHA256": "8db61a17406595620a8bad939b89eb15e2e5f64c0d4c2462a5485381d9c4e5ba",
+      "serverReachable": true
+    },
+    {
+      "label": "Re-upgraded Free",
+      "edition": "SWDR Free",
+      "retainedBackupReminder": true,
+      "cache": [
+        "swdr-app-7f1cd89c20b33e55",
+        "swdr-app-85a4627a58934b8f"
+      ],
+      "archiveSHA256": "5375795fb21beab776ee072c7c3322eda782d80cfdc94d7792130b1e42920fb2",
+      "portraitSHA256": "f074a81e0a41ded9742afaf62c859858ea15271ff74a54d04c24173c52a023ec",
+      "textSHA256": "0a3b3e3c373c0a92b816354de975c1096df3741c9d44c35e300a99fa2750bacd",
+      "idsSHA256": "8db61a17406595620a8bad939b89eb15e2e5f64c0d4c2462a5485381d9c4e5ba",
+      "serverReachable": true
+    },
+    {
+      "label": "Offline after Free re-upgrade",
+      "edition": "SWDR Free",
+      "retainedBackupReminder": true,
+      "cache": [
+        "swdr-app-7f1cd89c20b33e55",
+        "swdr-app-85a4627a58934b8f"
+      ],
+      "archiveSHA256": "5375795fb21beab776ee072c7c3322eda782d80cfdc94d7792130b1e42920fb2",
+      "portraitSHA256": "f074a81e0a41ded9742afaf62c859858ea15271ff74a54d04c24173c52a023ec",
+      "textSHA256": "0a3b3e3c373c0a92b816354de975c1096df3741c9d44c35e300a99fa2750bacd",
+      "idsSHA256": "8db61a17406595620a8bad939b89eb15e2e5f64c0d4c2462a5485381d9c4e5ba",
+      "serverReachable": false
+    }
+  ],
+  "origin": "http://127.0.0.1:45829/",
+  "oldBackupSHA256": "b647f3f3394f98664c76dc108faa37b1940098875144d52de03753a15a3e97e0",
+  "oldTab": {
+    "path": "/assets/MediaLibrary-Cq-h8Tzo.js",
+    "sha256": "d793a15564602b69d9dca7b382140cdb4c9660ae51943335c8dd0cf7ed97b3c9",
+    "fromServiceWorker": true,
+    "serverReachable": false
+  },
+  "newBackupSHA256": "58505d5d6d3ffe60feda3df639d191918583462110f2434a987b3471e541c9bf"
+}

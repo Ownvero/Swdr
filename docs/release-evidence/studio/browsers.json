@@ -1,0 +1,1864 @@
+{
+  "date": "2026-12-12",
+  "os": "Linux x64",
+  "playwright": "1.60.0",
+  "engines": {
+    "chromium": "148.0.7778.96",
+    "firefox": "150.0.2",
+    "webkit": "26.4"
+  },
+  "timing": "Long-script tests run separately on Chromium 156, tracing off.",
+  "runs": [
+    {
+      "purpose": "Full functional run, 3 workers. The WebKit section tour reached the global 60 second timeout at Import.",
+      "code": "ec3c15145dac62c4ea7161162b4f94960b0387e2",
+      "passed": 191,
+      "failed": 1,
+      "cases": [
+        {
+          "n": 1,
+          "engine": "chromium",
+          "file": "app-tour.spec.ts",
+          "line": 5,
+          "name": "every page renders cleanly in light mode",
+          "outcome": "passed",
+          "duration": "41.3s"
+        },
+        {
+          "n": 2,
+          "engine": "chromium",
+          "file": "av.spec.ts",
+          "line": 3,
+          "name": "reorders and retimes a sixty-second AV cut and opens a twenty-minute rehearsal",
+          "outcome": "passed",
+          "duration": "5.4s"
+        },
+        {
+          "n": 3,
+          "engine": "chromium",
+          "file": "ai-partner.spec.ts",
+          "line": 47,
+          "name": "the AI partner streams a scene continuation from the chosen model and inserts it into the script",
+          "outcome": "passed",
+          "duration": "18.4s"
+        },
+        {
+          "n": 4,
+          "engine": "chromium",
+          "file": "beat-plan.spec.ts",
+          "line": 3,
+          "name": "reorders outline cards by drag and keyboard, preserves setups and applies only a reviewed scene order",
+          "outcome": "passed",
+          "duration": "8.3s"
+        },
+        {
+          "n": 5,
+          "engine": "chromium",
+          "file": "casting.spec.ts",
+          "line": 4,
+          "name": "a writer can preview, cancel, save and redact local portraits and dream casting",
+          "outcome": "passed",
+          "duration": "21.7s"
+        },
+        {
+          "n": 6,
+          "engine": "chromium",
+          "file": "encrypted-backup.spec.ts",
+          "line": 4,
+          "name": "downloads an encrypted copy and requires the passphrase before preview and explicit restore on another device",
+          "outcome": "passed",
+          "duration": "12.2s"
+        },
+        {
+          "n": 7,
+          "engine": "chromium",
+          "file": "feature-styles.spec.ts",
+          "line": 7,
+          "name": "Series Intelligence and Editorial load their layout styles when opened directly",
+          "outcome": "passed",
+          "duration": "6.7s"
+        },
+        {
+          "n": 8,
+          "engine": "chromium",
+          "file": "migration.spec.ts",
+          "line": 27,
+          "name": "reviews a Word draft, corrects an element and begins the editable screenplay",
+          "outcome": "passed",
+          "duration": "3.1s"
+        },
+        {
+          "n": 9,
+          "engine": "chromium",
+          "file": "app-tour.spec.ts",
+          "line": 5,
+          "name": "every page renders cleanly in dark mode",
+          "outcome": "passed",
+          "duration": "34.4s"
+        },
+        {
+          "n": 10,
+          "engine": "chromium",
+          "file": "offline.spec.ts",
+          "line": 5,
+          "name": "reopens a saved screenplay from the production service worker offline",
+          "outcome": "passed",
+          "duration": "4.5s"
+        },
+        {
+          "n": 11,
+          "engine": "chromium",
+          "file": "migration.spec.ts",
+          "line": 50,
+          "name": "rejects an image-only scan and invalid source, then cancels and retries intake",
+          "outcome": "passed",
+          "duration": "3.7s"
+        },
+        {
+          "n": 12,
+          "engine": "chromium",
+          "file": "migration.spec.ts",
+          "line": 70,
+          "name": "restores a project archive, opens its exact issued line and re-exports the asset",
+          "outcome": "passed",
+          "duration": "3.2s"
+        },
+        {
+          "n": 13,
+          "engine": "chromium",
+          "file": "organize.spec.ts",
+          "line": 6,
+          "name": "uploads a multi-episode series out of order, auto-sorts, files into season folders, and opens Series Intelligence",
+          "outcome": "passed",
+          "duration": "4.5s"
+        },
+        {
+          "n": 14,
+          "engine": "chromium",
+          "file": "production-breakdown.spec.ts",
+          "line": 39,
+          "name": "builds production from an imported film script and preserves issued call-sheet portraits",
+          "outcome": "passed",
+          "duration": "19.9s"
+        },
+        {
+          "n": 15,
+          "engine": "chromium",
+          "file": "organize.spec.ts",
+          "line": 57,
+          "name": "scaffolds a series, builds Season 2 with custom titles, and reorders episodes",
+          "outcome": "passed",
+          "duration": "5.6s"
+        },
+        {
+          "n": 16,
+          "engine": "chromium",
+          "file": "organize.spec.ts",
+          "line": 93,
+          "name": "creates folders, files and reorders scripts, renames and deletes a folder without losing scripts",
+          "outcome": "passed",
+          "duration": "6.8s"
+        },
+        {
+          "n": 17,
+          "engine": "chromium",
+          "file": "production-stripboard.spec.ts",
+          "line": 15,
+          "name": "schedules strips by keyboard, menu and drag and drop, and the call sheet follows",
+          "outcome": "passed",
+          "duration": "5.6s"
+        },
+        {
+          "n": 18,
+          "engine": "chromium",
+          "file": "production.spec.ts",
+          "line": 15,
+          "name": "resolves a cast clash, verifies costs and issues an acknowledged and reissued call sheet",
+          "outcome": "passed",
+          "duration": "9.8s"
+        },
+        {
+          "n": 19,
+          "engine": "chromium",
+          "file": "production-stripboard.spec.ts",
+          "line": 68,
+          "name": "flags script changes made after release on strips and breakdown and opens the revision review",
+          "outcome": "passed",
+          "duration": "6.2s"
+        },
+        {
+          "n": 20,
+          "engine": "chromium",
+          "file": "script-review.spec.ts",
+          "line": 3,
+          "name": "review links and private bookmarks follow a manuscript passage through an edit and reload",
+          "outcome": "passed",
+          "duration": "8.1s"
+        },
+        {
+          "n": 21,
+          "engine": "chromium",
+          "file": "script-tools.spec.ts",
+          "line": 3,
+          "name": "script tools report characters, check formatting, cast a table read and track a daily goal",
+          "outcome": "passed",
+          "duration": "2.9s"
+        },
+        {
+          "n": 22,
+          "engine": "chromium",
+          "file": "security-headers.spec.ts",
+          "line": 14,
+          "name": "the app runs under the production security headers",
+          "outcome": "passed",
+          "duration": "4.8s"
+        },
+        {
+          "n": 23,
+          "engine": "chromium",
+          "file": "production.spec.ts",
+          "line": 74,
+          "name": "reimports a moved and omitted shooting draft before applying the production links",
+          "outcome": "passed",
+          "duration": "6.0s"
+        },
+        {
+          "n": 24,
+          "engine": "chromium",
+          "file": "shell-navigation.spec.ts",
+          "line": 15,
+          "name": "every page has a trail and a working Back, Home and project link",
+          "outcome": "passed",
+          "duration": "17.1s"
+        },
+        {
+          "n": 25,
+          "engine": "chromium",
+          "file": "security-headers.spec.ts",
+          "line": 41,
+          "name": "the canonical product overview has crawlable HTML and keeps the application out of search",
+          "outcome": "passed",
+          "duration": "250ms"
+        },
+        {
+          "n": 26,
+          "engine": "chromium",
+          "file": "shortcuts.spec.ts",
+          "line": 3,
+          "name": "the manuscript applies the full number row and keeps text, selection and history",
+          "outcome": "passed",
+          "duration": "4.0s"
+        },
+        {
+          "n": 27,
+          "engine": "chromium",
+          "file": "story-map.spec.ts",
+          "line": 14,
+          "name": "maps every character across 24 episodes and opens an interaction at its exact script line",
+          "outcome": "passed",
+          "duration": "5.2s"
+        },
+        {
+          "n": 28,
+          "engine": "chromium",
+          "file": "shortcuts.spec.ts",
+          "line": 37,
+          "name": "remapped bindings stay consistent between the reference, editor and command palette",
+          "outcome": "passed",
+          "duration": "5.9s"
+        },
+        {
+          "n": 29,
+          "engine": "chromium",
+          "file": "story-map.spec.ts",
+          "line": 42,
+          "name": "follows a relationship through its turns from the web and the dossier to the exact passage",
+          "outcome": "passed",
+          "duration": "5.6s"
+        },
+        {
+          "n": 30,
+          "engine": "chromium",
+          "file": "shortcuts.spec.ts",
+          "line": 68,
+          "name": "the editor ignores composition and supports print, export, replace and continuous typing",
+          "outcome": "passed",
+          "duration": "4.6s"
+        },
+        {
+          "n": 31,
+          "engine": "chromium",
+          "file": "story-map.spec.ts",
+          "line": 67,
+          "name": "keeps draft records and generated checks visibly apart from approved canon",
+          "outcome": "passed",
+          "duration": "5.0s"
+        },
+        {
+          "n": 32,
+          "engine": "chromium",
+          "file": "story-network.spec.ts",
+          "line": 3,
+          "name": "explores the relationship canvas, scrubs reveals and follows a bond through both list views",
+          "outcome": "passed",
+          "duration": "5.8s"
+        },
+        {
+          "n": 33,
+          "engine": "chromium",
+          "file": "shell-navigation.spec.ts",
+          "line": 64,
+          "name": "switching episode keeps the section and updates Write, Outline, Production and Series Intelligence",
+          "outcome": "passed",
+          "duration": "4.5s"
+        },
+        {
+          "n": 34,
+          "engine": "chromium",
+          "file": "story-map.spec.ts",
+          "line": 95,
+          "name": "verifies factual claims by status and opens the exact host line and its segment",
+          "outcome": "passed",
+          "duration": "3.4s"
+        },
+        {
+          "n": 35,
+          "engine": "chromium",
+          "file": "shell-navigation.spec.ts",
+          "line": 103,
+          "name": "switching episode in a factual series updates the editorial outline",
+          "outcome": "passed",
+          "duration": "3.3s"
+        },
+        {
+          "n": 36,
+          "engine": "chromium",
+          "file": "story.spec.ts",
+          "line": 5,
+          "name": "filters a 24-episode series, exports spoiler-safe data and traces a dossier interaction to its line",
+          "outcome": "passed",
+          "duration": "8.3s"
+        },
+        {
+          "n": 37,
+          "engine": "chromium",
+          "file": "studio.spec.ts",
+          "line": 3,
+          "name": "story overview scopes its sources, search and legacy links to the selected episode",
+          "outcome": "passed",
+          "duration": "6.1s"
+        },
+        {
+          "n": 38,
+          "engine": "chromium",
+          "file": "shell-navigation.spec.ts",
+          "line": 125,
+          "name": "the command palette jumps to sections, visible episodes and scenes without revealing future episodes",
+          "outcome": "passed",
+          "duration": "4.0s"
+        },
+        {
+          "n": 39,
+          "engine": "chromium",
+          "file": "studio.spec.ts",
+          "line": 36,
+          "name": "story threads link marked events to source lines and surface unanswered setups only in draft",
+          "outcome": "passed",
+          "duration": "9.3s"
+        },
+        {
+          "n": 40,
+          "engine": "chromium",
+          "file": "shell-navigation.spec.ts",
+          "line": 158,
+          "name": "keyboard shortcuts open the help dialog and navigate with g then a letter",
+          "outcome": "passed",
+          "duration": "6.3s"
+        },
+        {
+          "n": 41,
+          "engine": "chromium",
+          "file": "story.spec.ts",
+          "line": 62,
+          "name": "keeps the explicit reveal cutoff when searching the same manuscript from another section",
+          "outcome": "passed",
+          "duration": "5.6s"
+        },
+        {
+          "n": 42,
+          "engine": "chromium",
+          "file": "shell-navigation.spec.ts",
+          "line": 186,
+          "name": "the sidebar collapses inside Write and the shell has no horizontal scroll at any width",
+          "outcome": "passed",
+          "duration": "7.9s"
+        },
+        {
+          "n": 43,
+          "engine": "chromium",
+          "file": "story.spec.ts",
+          "line": 92,
+          "name": "connects portraits, series timeline filters, script drawer, command palette and script scan across the workspace",
+          "outcome": "passed",
+          "duration": "5.9s"
+        },
+        {
+          "n": 44,
+          "engine": "chromium",
+          "file": "team-accounts.spec.ts",
+          "line": 49,
+          "name": "an owner signs up, shares a series, invites a scoped writer, changes the role and removes access",
+          "outcome": "passed",
+          "duration": "18.6s"
+        },
+        {
+          "n": 45,
+          "engine": "chromium",
+          "file": "story.spec.ts",
+          "line": 134,
+          "name": "corrects a claim in a 75-minute outline and downloads four files from the same reissued revision",
+          "outcome": "passed",
+          "duration": "3.3s"
+        },
+        {
+          "n": 46,
+          "engine": "chromium",
+          "file": "team-live.spec.ts",
+          "line": 28,
+          "name": "two writers see each other live and both keep their words in the same line",
+          "outcome": "passed",
+          "duration": "18.3s"
+        },
+        {
+          "n": 47,
+          "engine": "chromium",
+          "file": "story.spec.ts",
+          "line": 176,
+          "name": "Film Intelligence maps a multi-act feature via scrollable Enter-to-import script scan, act filters and Film Intelligence sidebar across Script, Outline and Production",
+          "outcome": "passed",
+          "duration": "5.1s"
+        },
+        {
+          "n": 48,
+          "engine": "chromium",
+          "file": "story.spec.ts",
+          "line": 309,
+          "name": "Stage Intelligence honours explicit Act breaks, flags quick-change turnarounds and computes repertory doubling",
+          "outcome": "passed",
+          "duration": "3.3s"
+        },
+        {
+          "n": 49,
+          "engine": "chromium",
+          "file": "story.spec.ts",
+          "line": 401,
+          "name": "shows everyone a character interacts with, supports asymmetric both-ways relationships, and deletes draft records cleanly",
+          "outcome": "passed",
+          "duration": "6.7s"
+        },
+        {
+          "n": 50,
+          "engine": "chromium",
+          "file": "team-signout.spec.ts",
+          "line": 27,
+          "name": "team sign-out preserves a pending shared cache and waits for server confirmation",
+          "outcome": "passed",
+          "duration": "2.8s"
+        },
+        {
+          "n": 51,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 6,
+          "name": "creates, formats, saves and reopens a screenplay with the keyboard",
+          "outcome": "passed",
+          "duration": "4.9s"
+        },
+        {
+          "n": 52,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 38,
+          "name": "writes a scene with SmartType, auto-format, multi-block paste and undo",
+          "outcome": "passed",
+          "duration": "7.0s"
+        },
+        {
+          "n": 53,
+          "engine": "firefox",
+          "file": "ai-partner.spec.ts",
+          "line": 47,
+          "name": "the AI partner streams a scene continuation from the chosen model and inserts it into the script",
+          "outcome": "passed",
+          "duration": "18.2s"
+        },
+        {
+          "n": 54,
+          "engine": "firefox",
+          "file": "app-tour.spec.ts",
+          "line": 5,
+          "name": "every page renders cleanly in light mode",
+          "outcome": "passed",
+          "duration": "40.9s"
+        },
+        {
+          "n": 55,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 103,
+          "name": "recovers a pending offline edit after an interrupted write and page restart",
+          "outcome": "passed",
+          "duration": "4.7s"
+        },
+        {
+          "n": 56,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 144,
+          "name": "keeps the winning tab and downloads the conflicting draft after reload",
+          "outcome": "passed",
+          "duration": "7.1s"
+        },
+        {
+          "n": 57,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 177,
+          "name": "exports the stranded text when storage interrupts a conflicting write",
+          "outcome": "passed",
+          "duration": "5.6s"
+        },
+        {
+          "n": 58,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 213,
+          "name": "keeps the selection through Focus and drawers, and the scene list moves the caret",
+          "outcome": "passed",
+          "duration": "2.0s"
+        },
+        {
+          "n": 59,
+          "engine": "firefox",
+          "file": "av.spec.ts",
+          "line": 3,
+          "name": "reorders and retimes a sixty-second AV cut and opens a twenty-minute rehearsal",
+          "outcome": "passed",
+          "duration": "3.2s"
+        },
+        {
+          "n": 60,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 248,
+          "name": "shows every element shortcut in the element menu and applies the choice",
+          "outcome": "passed",
+          "duration": "2.3s"
+        },
+        {
+          "n": 61,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 273,
+          "name": "shows the title page as the first sheet and opens its details",
+          "outcome": "passed",
+          "duration": "2.1s"
+        },
+        {
+          "n": 62,
+          "engine": "firefox",
+          "file": "beat-plan.spec.ts",
+          "line": 3,
+          "name": "reorders outline cards by drag and keyboard, preserves setups and applies only a reviewed scene order",
+          "outcome": "passed",
+          "duration": "4.3s"
+        },
+        {
+          "n": 63,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 288,
+          "name": "anchors a comment to a passage, keeps it through edits and reloads, then resolves it",
+          "outcome": "passed",
+          "duration": "3.4s"
+        },
+        {
+          "n": 64,
+          "engine": "firefox",
+          "file": "casting.spec.ts",
+          "line": 4,
+          "name": "a writer can preview, cancel, save and redact local portraits and dream casting",
+          "outcome": "passed",
+          "duration": "13.6s"
+        },
+        {
+          "n": 65,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 330,
+          "name": "applies bold, italic and underline with shortcuts and toolbar, and keeps them after reload",
+          "outcome": "passed",
+          "duration": "3.4s"
+        },
+        {
+          "n": 66,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 359,
+          "name": "cycles alternate dialogue in place without losing any wording",
+          "outcome": "passed",
+          "duration": "2.1s"
+        },
+        {
+          "n": 67,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 383,
+          "name": "finds and replaces across the manuscript",
+          "outcome": "passed",
+          "duration": "1.6s"
+        },
+        {
+          "n": 68,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 403,
+          "name": "captures the writing workspace on desktop, tablet and phone",
+          "outcome": "passed",
+          "duration": "2.7s"
+        },
+        {
+          "n": 69,
+          "engine": "firefox",
+          "file": "app-tour.spec.ts",
+          "line": 5,
+          "name": "every page renders cleanly in dark mode",
+          "outcome": "passed",
+          "duration": "34.1s"
+        },
+        {
+          "n": 70,
+          "engine": "chromium",
+          "file": "writing.spec.ts",
+          "line": 427,
+          "name": "creates a scene from an outline beat and opens the exact linked heading",
+          "outcome": "passed",
+          "duration": "2.4s"
+        },
+        {
+          "n": 71,
+          "engine": "firefox",
+          "file": "feature-styles.spec.ts",
+          "line": 7,
+          "name": "Series Intelligence and Editorial load their layout styles when opened directly",
+          "outcome": "passed",
+          "duration": "5.9s"
+        },
+        {
+          "n": 72,
+          "engine": "firefox",
+          "file": "encrypted-backup.spec.ts",
+          "line": 4,
+          "name": "downloads an encrypted copy and requires the passphrase before preview and explicit restore on another device",
+          "outcome": "passed",
+          "duration": "9.8s"
+        },
+        {
+          "n": 73,
+          "engine": "firefox",
+          "file": "migration.spec.ts",
+          "line": 27,
+          "name": "reviews a Word draft, corrects an element and begins the editable screenplay",
+          "outcome": "passed",
+          "duration": "2.9s"
+        },
+        {
+          "n": 74,
+          "engine": "firefox",
+          "file": "migration.spec.ts",
+          "line": 50,
+          "name": "rejects an image-only scan and invalid source, then cancels and retries intake",
+          "outcome": "passed",
+          "duration": "3.9s"
+        },
+        {
+          "n": 75,
+          "engine": "firefox",
+          "file": "offline.spec.ts",
+          "line": 5,
+          "name": "reopens a saved screenplay from the production service worker offline",
+          "outcome": "passed",
+          "duration": "4.8s"
+        },
+        {
+          "n": 76,
+          "engine": "firefox",
+          "file": "migration.spec.ts",
+          "line": 70,
+          "name": "restores a project archive, opens its exact issued line and re-exports the asset",
+          "outcome": "passed",
+          "duration": "3.2s"
+        },
+        {
+          "n": 77,
+          "engine": "firefox",
+          "file": "organize.spec.ts",
+          "line": 6,
+          "name": "uploads a multi-episode series out of order, auto-sorts, files into season folders, and opens Series Intelligence",
+          "outcome": "passed",
+          "duration": "3.2s"
+        },
+        {
+          "n": 78,
+          "engine": "firefox",
+          "file": "production-breakdown.spec.ts",
+          "line": 39,
+          "name": "builds production from an imported film script and preserves issued call-sheet portraits",
+          "outcome": "passed",
+          "duration": "26.2s"
+        },
+        {
+          "n": 79,
+          "engine": "firefox",
+          "file": "organize.spec.ts",
+          "line": 57,
+          "name": "scaffolds a series, builds Season 2 with custom titles, and reorders episodes",
+          "outcome": "passed",
+          "duration": "4.0s"
+        },
+        {
+          "n": 80,
+          "engine": "firefox",
+          "file": "organize.spec.ts",
+          "line": 93,
+          "name": "creates folders, files and reorders scripts, renames and deletes a folder without losing scripts",
+          "outcome": "passed",
+          "duration": "8.4s"
+        },
+        {
+          "n": 81,
+          "engine": "firefox",
+          "file": "production-stripboard.spec.ts",
+          "line": 15,
+          "name": "schedules strips by keyboard, menu and drag and drop, and the call sheet follows",
+          "outcome": "passed",
+          "duration": "8.5s"
+        },
+        {
+          "n": 82,
+          "engine": "firefox",
+          "file": "production.spec.ts",
+          "line": 15,
+          "name": "resolves a cast clash, verifies costs and issues an acknowledged and reissued call sheet",
+          "outcome": "passed",
+          "duration": "13.2s"
+        },
+        {
+          "n": 83,
+          "engine": "firefox",
+          "file": "production-stripboard.spec.ts",
+          "line": 68,
+          "name": "flags script changes made after release on strips and breakdown and opens the revision review",
+          "outcome": "passed",
+          "duration": "7.0s"
+        },
+        {
+          "n": 84,
+          "engine": "firefox",
+          "file": "script-review.spec.ts",
+          "line": 3,
+          "name": "review links and private bookmarks follow a manuscript passage through an edit and reload",
+          "outcome": "passed",
+          "duration": "9.7s"
+        },
+        {
+          "n": 85,
+          "engine": "firefox",
+          "file": "production.spec.ts",
+          "line": 74,
+          "name": "reimports a moved and omitted shooting draft before applying the production links",
+          "outcome": "passed",
+          "duration": "8.3s"
+        },
+        {
+          "n": 86,
+          "engine": "firefox",
+          "file": "script-tools.spec.ts",
+          "line": 3,
+          "name": "script tools report characters, check formatting, cast a table read and track a daily goal",
+          "outcome": "passed",
+          "duration": "3.9s"
+        },
+        {
+          "n": 87,
+          "engine": "firefox",
+          "file": "security-headers.spec.ts",
+          "line": 14,
+          "name": "the app runs under the production security headers",
+          "outcome": "passed",
+          "duration": "6.5s"
+        },
+        {
+          "n": 88,
+          "engine": "firefox",
+          "file": "shell-navigation.spec.ts",
+          "line": 15,
+          "name": "every page has a trail and a working Back, Home and project link",
+          "outcome": "passed",
+          "duration": "29.7s"
+        },
+        {
+          "n": 89,
+          "engine": "firefox",
+          "file": "shortcuts.spec.ts",
+          "line": 3,
+          "name": "the manuscript applies the full number row and keeps text, selection and history",
+          "outcome": "passed",
+          "duration": "6.5s"
+        },
+        {
+          "n": 90,
+          "engine": "firefox",
+          "file": "security-headers.spec.ts",
+          "line": 41,
+          "name": "the canonical product overview has crawlable HTML and keeps the application out of search",
+          "outcome": "passed",
+          "duration": "784ms"
+        },
+        {
+          "n": 91,
+          "engine": "firefox",
+          "file": "story-map.spec.ts",
+          "line": 14,
+          "name": "maps every character across 24 episodes and opens an interaction at its exact script line",
+          "outcome": "passed",
+          "duration": "6.4s"
+        },
+        {
+          "n": 92,
+          "engine": "firefox",
+          "file": "shortcuts.spec.ts",
+          "line": 37,
+          "name": "remapped bindings stay consistent between the reference, editor and command palette",
+          "outcome": "passed",
+          "duration": "7.0s"
+        },
+        {
+          "n": 93,
+          "engine": "firefox",
+          "file": "story-map.spec.ts",
+          "line": 42,
+          "name": "follows a relationship through its turns from the web and the dossier to the exact passage",
+          "outcome": "passed",
+          "duration": "8.0s"
+        },
+        {
+          "n": 94,
+          "engine": "firefox",
+          "file": "shortcuts.spec.ts",
+          "line": 68,
+          "name": "the editor ignores composition and supports print, export, replace and continuous typing",
+          "outcome": "passed",
+          "duration": "5.9s"
+        },
+        {
+          "n": 95,
+          "engine": "firefox",
+          "file": "story-map.spec.ts",
+          "line": 67,
+          "name": "keeps draft records and generated checks visibly apart from approved canon",
+          "outcome": "passed",
+          "duration": "6.3s"
+        },
+        {
+          "n": 96,
+          "engine": "firefox",
+          "file": "story-network.spec.ts",
+          "line": 3,
+          "name": "explores the relationship canvas, scrubs reveals and follows a bond through both list views",
+          "outcome": "passed",
+          "duration": "9.6s"
+        },
+        {
+          "n": 97,
+          "engine": "firefox",
+          "file": "story-map.spec.ts",
+          "line": 95,
+          "name": "verifies factual claims by status and opens the exact host line and its segment",
+          "outcome": "passed",
+          "duration": "5.5s"
+        },
+        {
+          "n": 98,
+          "engine": "firefox",
+          "file": "story.spec.ts",
+          "line": 5,
+          "name": "filters a 24-episode series, exports spoiler-safe data and traces a dossier interaction to its line",
+          "outcome": "passed",
+          "duration": "12.4s"
+        },
+        {
+          "n": 99,
+          "engine": "firefox",
+          "file": "shell-navigation.spec.ts",
+          "line": 64,
+          "name": "switching episode keeps the section and updates Write, Outline, Production and Series Intelligence",
+          "outcome": "passed",
+          "duration": "7.3s"
+        },
+        {
+          "n": 100,
+          "engine": "firefox",
+          "file": "studio.spec.ts",
+          "line": 3,
+          "name": "story overview scopes its sources, search and legacy links to the selected episode",
+          "outcome": "passed",
+          "duration": "9.0s"
+        },
+        {
+          "n": 101,
+          "engine": "firefox",
+          "file": "shell-navigation.spec.ts",
+          "line": 103,
+          "name": "switching episode in a factual series updates the editorial outline",
+          "outcome": "passed",
+          "duration": "4.8s"
+        },
+        {
+          "n": 102,
+          "engine": "firefox",
+          "file": "studio.spec.ts",
+          "line": 36,
+          "name": "story threads link marked events to source lines and surface unanswered setups only in draft",
+          "outcome": "passed",
+          "duration": "10.3s"
+        },
+        {
+          "n": 103,
+          "engine": "firefox",
+          "file": "shell-navigation.spec.ts",
+          "line": 125,
+          "name": "the command palette jumps to sections, visible episodes and scenes without revealing future episodes",
+          "outcome": "passed",
+          "duration": "6.5s"
+        },
+        {
+          "n": 104,
+          "engine": "firefox",
+          "file": "story.spec.ts",
+          "line": 62,
+          "name": "keeps the explicit reveal cutoff when searching the same manuscript from another section",
+          "outcome": "passed",
+          "duration": "6.1s"
+        },
+        {
+          "n": 105,
+          "engine": "firefox",
+          "file": "story.spec.ts",
+          "line": 92,
+          "name": "connects portraits, series timeline filters, script drawer, command palette and script scan across the workspace",
+          "outcome": "passed",
+          "duration": "7.0s"
+        },
+        {
+          "n": 106,
+          "engine": "firefox",
+          "file": "shell-navigation.spec.ts",
+          "line": 158,
+          "name": "keyboard shortcuts open the help dialog and navigate with g then a letter",
+          "outcome": "passed",
+          "duration": "8.6s"
+        },
+        {
+          "n": 107,
+          "engine": "firefox",
+          "file": "team-accounts.spec.ts",
+          "line": 49,
+          "name": "an owner signs up, shares a series, invites a scoped writer, changes the role and removes access",
+          "outcome": "passed",
+          "duration": "25.8s"
+        },
+        {
+          "n": 108,
+          "engine": "firefox",
+          "file": "story.spec.ts",
+          "line": 134,
+          "name": "corrects a claim in a 75-minute outline and downloads four files from the same reissued revision",
+          "outcome": "passed",
+          "duration": "6.2s"
+        },
+        {
+          "n": 109,
+          "engine": "firefox",
+          "file": "shell-navigation.spec.ts",
+          "line": 186,
+          "name": "the sidebar collapses inside Write and the shell has no horizontal scroll at any width",
+          "outcome": "passed",
+          "duration": "10.8s"
+        },
+        {
+          "n": 110,
+          "engine": "firefox",
+          "file": "story.spec.ts",
+          "line": 176,
+          "name": "Film Intelligence maps a multi-act feature via scrollable Enter-to-import script scan, act filters and Film Intelligence sidebar across Script, Outline and Production",
+          "outcome": "passed",
+          "duration": "8.4s"
+        },
+        {
+          "n": 111,
+          "engine": "firefox",
+          "file": "team-live.spec.ts",
+          "line": 28,
+          "name": "two writers see each other live and both keep their words in the same line",
+          "outcome": "passed",
+          "duration": "20.5s"
+        },
+        {
+          "n": 112,
+          "engine": "firefox",
+          "file": "story.spec.ts",
+          "line": 309,
+          "name": "Stage Intelligence honours explicit Act breaks, flags quick-change turnarounds and computes repertory doubling",
+          "outcome": "passed",
+          "duration": "5.7s"
+        },
+        {
+          "n": 113,
+          "engine": "firefox",
+          "file": "story.spec.ts",
+          "line": 401,
+          "name": "shows everyone a character interacts with, supports asymmetric both-ways relationships, and deletes draft records cleanly",
+          "outcome": "passed",
+          "duration": "12.8s"
+        },
+        {
+          "n": 114,
+          "engine": "firefox",
+          "file": "team-signout.spec.ts",
+          "line": 27,
+          "name": "team sign-out preserves a pending shared cache and waits for server confirmation",
+          "outcome": "passed",
+          "duration": "3.9s"
+        },
+        {
+          "n": 115,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 6,
+          "name": "creates, formats, saves and reopens a screenplay with the keyboard",
+          "outcome": "passed",
+          "duration": "8.2s"
+        },
+        {
+          "n": 116,
+          "engine": "webkit",
+          "file": "ai-partner.spec.ts",
+          "line": 47,
+          "name": "the AI partner streams a scene continuation from the chosen model and inserts it into the script",
+          "outcome": "passed",
+          "duration": "22.2s"
+        },
+        {
+          "n": 117,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 38,
+          "name": "writes a scene with SmartType, auto-format, multi-block paste and undo",
+          "outcome": "passed",
+          "duration": "9.3s"
+        },
+        {
+          "n": 118,
+          "engine": "webkit",
+          "file": "app-tour.spec.ts",
+          "line": 5,
+          "name": "every page renders cleanly in light mode",
+          "outcome": "passed",
+          "duration": "50.9s"
+        },
+        {
+          "n": 119,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 103,
+          "name": "recovers a pending offline edit after an interrupted write and page restart",
+          "outcome": "passed",
+          "duration": "7.0s"
+        },
+        {
+          "n": 120,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 144,
+          "name": "keeps the winning tab and downloads the conflicting draft after reload",
+          "outcome": "passed",
+          "duration": "12.9s"
+        },
+        {
+          "n": 121,
+          "engine": "webkit",
+          "file": "av.spec.ts",
+          "line": 3,
+          "name": "reorders and retimes a sixty-second AV cut and opens a twenty-minute rehearsal",
+          "outcome": "passed",
+          "duration": "7.1s"
+        },
+        {
+          "n": 122,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 177,
+          "name": "exports the stranded text when storage interrupts a conflicting write",
+          "outcome": "passed",
+          "duration": "12.1s"
+        },
+        {
+          "n": 123,
+          "engine": "webkit",
+          "file": "beat-plan.spec.ts",
+          "line": 3,
+          "name": "reorders outline cards by drag and keyboard, preserves setups and applies only a reviewed scene order",
+          "outcome": "passed",
+          "duration": "8.7s"
+        },
+        {
+          "n": 124,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 213,
+          "name": "keeps the selection through Focus and drawers, and the scene list moves the caret",
+          "outcome": "passed",
+          "duration": "5.0s"
+        },
+        {
+          "n": 125,
+          "engine": "webkit",
+          "file": "casting.spec.ts",
+          "line": 4,
+          "name": "a writer can preview, cancel, save and redact local portraits and dream casting",
+          "outcome": "passed",
+          "duration": "29.3s"
+        },
+        {
+          "n": 126,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 248,
+          "name": "shows every element shortcut in the element menu and applies the choice",
+          "outcome": "passed",
+          "duration": "5.8s"
+        },
+        {
+          "n": 127,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 273,
+          "name": "shows the title page as the first sheet and opens its details",
+          "outcome": "passed",
+          "duration": "4.6s"
+        },
+        {
+          "n": 128,
+          "engine": "webkit",
+          "file": "app-tour.spec.ts",
+          "line": 5,
+          "name": "every page renders cleanly in dark mode",
+          "outcome": "passed",
+          "duration": "51.2s"
+        },
+        {
+          "n": 129,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 288,
+          "name": "anchors a comment to a passage, keeps it through edits and reloads, then resolves it",
+          "outcome": "passed",
+          "duration": "10.3s"
+        },
+        {
+          "n": 130,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 330,
+          "name": "applies bold, italic and underline with shortcuts and toolbar, and keeps them after reload",
+          "outcome": "passed",
+          "duration": "7.5s"
+        },
+        {
+          "n": 131,
+          "engine": "webkit",
+          "file": "encrypted-backup.spec.ts",
+          "line": 4,
+          "name": "downloads an encrypted copy and requires the passphrase before preview and explicit restore on another device",
+          "outcome": "passed",
+          "duration": "18.6s"
+        },
+        {
+          "n": 132,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 359,
+          "name": "cycles alternate dialogue in place without losing any wording",
+          "outcome": "passed",
+          "duration": "5.6s"
+        },
+        {
+          "n": 133,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 383,
+          "name": "finds and replaces across the manuscript",
+          "outcome": "passed",
+          "duration": "5.3s"
+        },
+        {
+          "n": 134,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 403,
+          "name": "captures the writing workspace on desktop, tablet and phone",
+          "outcome": "passed",
+          "duration": "7.9s"
+        },
+        {
+          "n": 135,
+          "engine": "webkit",
+          "file": "feature-styles.spec.ts",
+          "line": 7,
+          "name": "Series Intelligence and Editorial load their layout styles when opened directly",
+          "outcome": "passed",
+          "duration": "10.9s"
+        },
+        {
+          "n": 136,
+          "engine": "firefox",
+          "file": "writing.spec.ts",
+          "line": 427,
+          "name": "creates a scene from an outline beat and opens the exact linked heading",
+          "outcome": "passed",
+          "duration": "5.4s"
+        },
+        {
+          "n": 137,
+          "engine": "webkit",
+          "file": "offline.spec.ts",
+          "line": 5,
+          "name": "reopens a saved screenplay from the production service worker offline",
+          "outcome": "passed",
+          "duration": "12.1s"
+        },
+        {
+          "n": 138,
+          "engine": "webkit",
+          "file": "migration.spec.ts",
+          "line": 27,
+          "name": "reviews a Word draft, corrects an element and begins the editable screenplay",
+          "outcome": "passed",
+          "duration": "8.6s"
+        },
+        {
+          "n": 139,
+          "engine": "webkit",
+          "file": "organize.spec.ts",
+          "line": 6,
+          "name": "uploads a multi-episode series out of order, auto-sorts, files into season folders, and opens Series Intelligence",
+          "outcome": "passed",
+          "duration": "8.2s"
+        },
+        {
+          "n": 140,
+          "engine": "webkit",
+          "file": "migration.spec.ts",
+          "line": 50,
+          "name": "rejects an image-only scan and invalid source, then cancels and retries intake",
+          "outcome": "passed",
+          "duration": "10.0s"
+        },
+        {
+          "n": 141,
+          "engine": "webkit",
+          "file": "production-breakdown.spec.ts",
+          "line": 39,
+          "name": "builds production from an imported film script and preserves issued call-sheet portraits",
+          "outcome": "passed",
+          "duration": "52.5s"
+        },
+        {
+          "n": 142,
+          "engine": "webkit",
+          "file": "organize.spec.ts",
+          "line": 57,
+          "name": "scaffolds a series, builds Season 2 with custom titles, and reorders episodes",
+          "outcome": "passed",
+          "duration": "11.7s"
+        },
+        {
+          "n": 143,
+          "engine": "webkit",
+          "file": "migration.spec.ts",
+          "line": 70,
+          "name": "restores a project archive, opens its exact issued line and re-exports the asset",
+          "outcome": "passed",
+          "duration": "9.3s"
+        },
+        {
+          "n": 144,
+          "engine": "webkit",
+          "file": "organize.spec.ts",
+          "line": 93,
+          "name": "creates folders, files and reorders scripts, renames and deletes a folder without losing scripts",
+          "outcome": "passed",
+          "duration": "19.9s"
+        },
+        {
+          "n": 145,
+          "engine": "webkit",
+          "file": "production-stripboard.spec.ts",
+          "line": 15,
+          "name": "schedules strips by keyboard, menu and drag and drop, and the call sheet follows",
+          "outcome": "passed",
+          "duration": "21.3s"
+        },
+        {
+          "n": 146,
+          "engine": "webkit",
+          "file": "production.spec.ts",
+          "line": 15,
+          "name": "resolves a cast clash, verifies costs and issues an acknowledged and reissued call sheet",
+          "outcome": "passed",
+          "duration": "31.4s"
+        },
+        {
+          "n": 147,
+          "engine": "webkit",
+          "file": "production-stripboard.spec.ts",
+          "line": 68,
+          "name": "flags script changes made after release on strips and breakdown and opens the revision review",
+          "outcome": "passed",
+          "duration": "12.3s"
+        },
+        {
+          "n": 148,
+          "engine": "webkit",
+          "file": "script-review.spec.ts",
+          "line": 3,
+          "name": "review links and private bookmarks follow a manuscript passage through an edit and reload",
+          "outcome": "passed",
+          "duration": "23.2s"
+        },
+        {
+          "n": 149,
+          "engine": "webkit",
+          "file": "script-tools.spec.ts",
+          "line": 3,
+          "name": "script tools report characters, check formatting, cast a table read and track a daily goal",
+          "outcome": "passed",
+          "duration": "12.0s"
+        },
+        {
+          "n": 150,
+          "engine": "webkit",
+          "file": "production.spec.ts",
+          "line": 74,
+          "name": "reimports a moved and omitted shooting draft before applying the production links",
+          "outcome": "passed",
+          "duration": "19.5s"
+        },
+        {
+          "n": 151,
+          "engine": "webkit",
+          "file": "security-headers.spec.ts",
+          "line": 14,
+          "name": "the app runs under the production security headers",
+          "outcome": "passed",
+          "duration": "17.3s"
+        },
+        {
+          "n": 152,
+          "engine": "webkit",
+          "file": "shell-navigation.spec.ts",
+          "line": 15,
+          "name": "every page has a trail and a working Back, Home and project link",
+          "outcome": "failed",
+          "duration": "1.0m"
+        },
+        {
+          "n": 153,
+          "engine": "webkit",
+          "file": "security-headers.spec.ts",
+          "line": 41,
+          "name": "the canonical product overview has crawlable HTML and keeps the application out of search",
+          "outcome": "passed",
+          "duration": "1.6s"
+        },
+        {
+          "n": 154,
+          "engine": "webkit",
+          "file": "shortcuts.spec.ts",
+          "line": 3,
+          "name": "the manuscript applies the full number row and keeps text, selection and history",
+          "outcome": "passed",
+          "duration": "15.8s"
+        },
+        {
+          "n": 155,
+          "engine": "webkit",
+          "file": "story-map.spec.ts",
+          "line": 14,
+          "name": "maps every character across 24 episodes and opens an interaction at its exact script line",
+          "outcome": "passed",
+          "duration": "18.7s"
+        },
+        {
+          "n": 156,
+          "engine": "webkit",
+          "file": "shortcuts.spec.ts",
+          "line": 37,
+          "name": "remapped bindings stay consistent between the reference, editor and command palette",
+          "outcome": "passed",
+          "duration": "16.2s"
+        },
+        {
+          "n": 157,
+          "engine": "webkit",
+          "file": "story-map.spec.ts",
+          "line": 42,
+          "name": "follows a relationship through its turns from the web and the dossier to the exact passage",
+          "outcome": "passed",
+          "duration": "18.4s"
+        },
+        {
+          "n": 158,
+          "engine": "webkit",
+          "file": "shortcuts.spec.ts",
+          "line": 68,
+          "name": "the editor ignores composition and supports print, export, replace and continuous typing",
+          "outcome": "passed",
+          "duration": "13.0s"
+        },
+        {
+          "n": 159,
+          "engine": "webkit",
+          "file": "story-map.spec.ts",
+          "line": 67,
+          "name": "keeps draft records and generated checks visibly apart from approved canon",
+          "outcome": "passed",
+          "duration": "13.8s"
+        },
+        {
+          "n": 160,
+          "engine": "webkit",
+          "file": "story-network.spec.ts",
+          "line": 3,
+          "name": "explores the relationship canvas, scrubs reveals and follows a bond through both list views",
+          "outcome": "passed",
+          "duration": "18.3s"
+        },
+        {
+          "n": 161,
+          "engine": "webkit",
+          "file": "story-map.spec.ts",
+          "line": 95,
+          "name": "verifies factual claims by status and opens the exact host line and its segment",
+          "outcome": "passed",
+          "duration": "9.7s"
+        },
+        {
+          "n": 162,
+          "engine": "webkit",
+          "file": "shell-navigation.spec.ts",
+          "line": 64,
+          "name": "switching episode keeps the section and updates Write, Outline, Production and Series Intelligence",
+          "outcome": "passed",
+          "duration": "11.1s"
+        },
+        {
+          "n": 163,
+          "engine": "webkit",
+          "file": "story.spec.ts",
+          "line": 5,
+          "name": "filters a 24-episode series, exports spoiler-safe data and traces a dossier interaction to its line",
+          "outcome": "passed",
+          "duration": "20.4s"
+        },
+        {
+          "n": 164,
+          "engine": "webkit",
+          "file": "studio.spec.ts",
+          "line": 3,
+          "name": "story overview scopes its sources, search and legacy links to the selected episode",
+          "outcome": "passed",
+          "duration": "13.4s"
+        },
+        {
+          "n": 165,
+          "engine": "webkit",
+          "file": "shell-navigation.spec.ts",
+          "line": 103,
+          "name": "switching episode in a factual series updates the editorial outline",
+          "outcome": "passed",
+          "duration": "8.5s"
+        },
+        {
+          "n": 166,
+          "engine": "webkit",
+          "file": "shell-navigation.spec.ts",
+          "line": 125,
+          "name": "the command palette jumps to sections, visible episodes and scenes without revealing future episodes",
+          "outcome": "passed",
+          "duration": "10.6s"
+        },
+        {
+          "n": 167,
+          "engine": "webkit",
+          "file": "studio.spec.ts",
+          "line": 36,
+          "name": "story threads link marked events to source lines and surface unanswered setups only in draft",
+          "outcome": "passed",
+          "duration": "15.8s"
+        },
+        {
+          "n": 168,
+          "engine": "webkit",
+          "file": "story.spec.ts",
+          "line": 62,
+          "name": "keeps the explicit reveal cutoff when searching the same manuscript from another section",
+          "outcome": "passed",
+          "duration": "9.4s"
+        },
+        {
+          "n": 169,
+          "engine": "webkit",
+          "file": "shell-navigation.spec.ts",
+          "line": 158,
+          "name": "keyboard shortcuts open the help dialog and navigate with g then a letter",
+          "outcome": "passed",
+          "duration": "9.9s"
+        },
+        {
+          "n": 170,
+          "engine": "webkit",
+          "file": "story.spec.ts",
+          "line": 92,
+          "name": "connects portraits, series timeline filters, script drawer, command palette and script scan across the workspace",
+          "outcome": "passed",
+          "duration": "12.9s"
+        },
+        {
+          "n": 171,
+          "engine": "webkit",
+          "file": "team-accounts.spec.ts",
+          "line": 49,
+          "name": "an owner signs up, shares a series, invites a scoped writer, changes the role and removes access",
+          "outcome": "passed",
+          "duration": "45.0s"
+        },
+        {
+          "n": 172,
+          "engine": "webkit",
+          "file": "shell-navigation.spec.ts",
+          "line": 186,
+          "name": "the sidebar collapses inside Write and the shell has no horizontal scroll at any width",
+          "outcome": "passed",
+          "duration": "14.7s"
+        },
+        {
+          "n": 173,
+          "engine": "webkit",
+          "file": "story.spec.ts",
+          "line": 134,
+          "name": "corrects a claim in a 75-minute outline and downloads four files from the same reissued revision",
+          "outcome": "passed",
+          "duration": "9.8s"
+        },
+        {
+          "n": 174,
+          "engine": "webkit",
+          "file": "team-live.spec.ts",
+          "line": 28,
+          "name": "two writers see each other live and both keep their words in the same line",
+          "outcome": "passed",
+          "duration": "33.5s"
+        },
+        {
+          "n": 175,
+          "engine": "webkit",
+          "file": "story.spec.ts",
+          "line": 176,
+          "name": "Film Intelligence maps a multi-act feature via scrollable Enter-to-import script scan, act filters and Film Intelligence sidebar across Script, Outline and Production",
+          "outcome": "passed",
+          "duration": "13.9s"
+        },
+        {
+          "n": 176,
+          "engine": "webkit",
+          "file": "story.spec.ts",
+          "line": 309,
+          "name": "Stage Intelligence honours explicit Act breaks, flags quick-change turnarounds and computes repertory doubling",
+          "outcome": "passed",
+          "duration": "13.1s"
+        },
+        {
+          "n": 177,
+          "engine": "webkit",
+          "file": "story.spec.ts",
+          "line": 401,
+          "name": "shows everyone a character interacts with, supports asymmetric both-ways relationships, and deletes draft records cleanly",
+          "outcome": "passed",
+          "duration": "20.1s"
+        },
+        {
+          "n": 178,
+          "engine": "webkit",
+          "file": "team-signout.spec.ts",
+          "line": 27,
+          "name": "team sign-out preserves a pending shared cache and waits for server confirmation",
+          "outcome": "passed",
+          "duration": "5.6s"
+        },
+        {
+          "n": 179,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 6,
+          "name": "creates, formats, saves and reopens a screenplay with the keyboard",
+          "outcome": "passed",
+          "duration": "9.8s"
+        },
+        {
+          "n": 180,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 38,
+          "name": "writes a scene with SmartType, auto-format, multi-block paste and undo",
+          "outcome": "passed",
+          "duration": "5.9s"
+        },
+        {
+          "n": 181,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 103,
+          "name": "recovers a pending offline edit after an interrupted write and page restart",
+          "outcome": "passed",
+          "duration": "5.4s"
+        },
+        {
+          "n": 182,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 144,
+          "name": "keeps the winning tab and downloads the conflicting draft after reload",
+          "outcome": "passed",
+          "duration": "9.9s"
+        },
+        {
+          "n": 183,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 177,
+          "name": "exports the stranded text when storage interrupts a conflicting write",
+          "outcome": "passed",
+          "duration": "8.6s"
+        },
+        {
+          "n": 184,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 213,
+          "name": "keeps the selection through Focus and drawers, and the scene list moves the caret",
+          "outcome": "passed",
+          "duration": "2.9s"
+        },
+        {
+          "n": 185,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 248,
+          "name": "shows every element shortcut in the element menu and applies the choice",
+          "outcome": "passed",
+          "duration": "3.6s"
+        },
+        {
+          "n": 186,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 273,
+          "name": "shows the title page as the first sheet and opens its details",
+          "outcome": "passed",
+          "duration": "3.6s"
+        },
+        {
+          "n": 187,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 288,
+          "name": "anchors a comment to a passage, keeps it through edits and reloads, then resolves it",
+          "outcome": "passed",
+          "duration": "5.1s"
+        },
+        {
+          "n": 188,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 330,
+          "name": "applies bold, italic and underline with shortcuts and toolbar, and keeps them after reload",
+          "outcome": "passed",
+          "duration": "4.6s"
+        },
+        {
+          "n": 189,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 359,
+          "name": "cycles alternate dialogue in place without losing any wording",
+          "outcome": "passed",
+          "duration": "4.3s"
+        },
+        {
+          "n": 190,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 383,
+          "name": "finds and replaces across the manuscript",
+          "outcome": "passed",
+          "duration": "3.0s"
+        },
+        {
+          "n": 191,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 403,
+          "name": "captures the writing workspace on desktop, tablet and phone",
+          "outcome": "passed",
+          "duration": "4.9s"
+        },
+        {
+          "n": 192,
+          "engine": "webkit",
+          "file": "writing.spec.ts",
+          "line": 427,
+          "name": "creates a scene from an outline beat and opens the exact linked heading",
+          "outcome": "passed",
+          "duration": "3.4s"
+        }
+      ]
+    },
+    {
+      "purpose": "Additional AV contrast coverage plus a repeat of the retiming case after a CSS-only product change, 1 worker.",
+      "code": "6bd8f707603b0d31a0153b16a611707c1c56de21",
+      "passed": 9,
+      "failed": 0,
+      "cases": [
+        {
+          "n": 1,
+          "engine": "chromium",
+          "file": "av-contrast.spec.ts",
+          "line": 4,
+          "name": "AV cue text is legible in dark appearance",
+          "outcome": "passed",
+          "duration": "2.7s"
+        },
+        {
+          "n": 2,
+          "engine": "chromium",
+          "file": "av-contrast.spec.ts",
+          "line": 4,
+          "name": "AV cue text is legible in light appearance",
+          "outcome": "passed",
+          "duration": "4.8s"
+        },
+        {
+          "n": 3,
+          "engine": "chromium",
+          "file": "av.spec.ts",
+          "line": 3,
+          "name": "reorders and retimes a sixty-second AV cut and opens a twenty-minute rehearsal",
+          "outcome": "passed",
+          "duration": "4.8s"
+        },
+        {
+          "n": 4,
+          "engine": "firefox",
+          "file": "av-contrast.spec.ts",
+          "line": 4,
+          "name": "AV cue text is legible in dark appearance",
+          "outcome": "passed",
+          "duration": "12.6s"
+        },
+        {
+          "n": 5,
+          "engine": "firefox",
+          "file": "av-contrast.spec.ts",
+          "line": 4,
+          "name": "AV cue text is legible in light appearance",
+          "outcome": "passed",
+          "duration": "6.6s"
+        },
+        {
+          "n": 6,
+          "engine": "firefox",
+          "file": "av.spec.ts",
+          "line": 3,
+          "name": "reorders and retimes a sixty-second AV cut and opens a twenty-minute rehearsal",
+          "outcome": "passed",
+          "duration": "9.0s"
+        },
+        {
+          "n": 7,
+          "engine": "webkit",
+          "file": "av-contrast.spec.ts",
+          "line": 4,
+          "name": "AV cue text is legible in dark appearance",
+          "outcome": "passed",
+          "duration": "8.6s"
+        },
+        {
+          "n": 8,
+          "engine": "webkit",
+          "file": "av-contrast.spec.ts",
+          "line": 4,
+          "name": "AV cue text is legible in light appearance",
+          "outcome": "passed",
+          "duration": "9.8s"
+        },
+        {
+          "n": 9,
+          "engine": "webkit",
+          "file": "av.spec.ts",
+          "line": 3,
+          "name": "reorders and retimes a sixty-second AV cut and opens a twenty-minute rehearsal",
+          "outcome": "passed",
+          "duration": "9.6s"
+        }
+      ]
+    },
+    {
+      "purpose": "Isolated WebKit navigation rerun. Same 60 second test limit, two separate runs.",
+      "code": "6bd8f707603b0d31a0153b16a611707c1c56de21",
+      "passed": 2,
+      "failed": 0,
+      "cases": [
+        {
+          "n": 1,
+          "engine": "webkit",
+          "file": "shell-navigation.spec.ts",
+          "line": 15,
+          "name": "every page has a trail and a working Back, Home and project link",
+          "outcome": "passed",
+          "duration": "25.6s"
+        },
+        {
+          "n": 2,
+          "engine": "webkit",
+          "file": "shell-navigation.spec.ts",
+          "line": 15,
+          "name": "every page has a trail and a working Back, Home and project link",
+          "outcome": "passed",
+          "duration": "23.8s"
+        }
+      ]
+    }
+  ]
+}

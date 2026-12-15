@@ -1,7 +1,6 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import { newId } from '../../model';
 import type { Block, BlockKind, StyleRange, TextStyle } from '../../model';
-import { isUppercaseElement } from '../layout';
 import { schema } from './schema';
 
 const SPEECH: BlockKind[] = ['parenthetical', 'dialogue'];
@@ -72,7 +71,7 @@ function sameStyles(a?: StyleRange[], b?: StyleRange[]): boolean {
 }
 
 /** Model blocks → editor document. Dual cues and their speeches become one container. */
-export function blocksToDoc(blocks: Block[]): PMNode {
+export function blocksToDoc(blocks: Block[], segment = false): PMNode {
   const content: PMNode[] = [];
   const speechEnd = (from: number) => {
     let end = from + 1;
@@ -101,6 +100,15 @@ export function blocksToDoc(blocks: Block[]): PMNode {
     index++;
   }
   if (!content.length) content.push(elementNode({ id: newId(), kind: 'scene', text: '', sceneId: newId() }));
+  // Keep segments stable through edits. Never split a dual dialogue pair,
+  // paginate by segment or include segment boundaries in a saved document.
+  if (segment && content.length > 128) {
+    const groups = [];
+    for (let start = 0; start < content.length; start += 32) {
+      groups.push(schema.nodes.segment.create(null, content.slice(start, start + 32)));
+    }
+    return schema.nodes.doc.create(null, groups);
+  }
   return schema.nodes.doc.create(null, content);
 }
 
@@ -121,8 +129,8 @@ export function docToBlocks(doc: PMNode, previous: Block[], revisionLabel?: stri
   const blocks: Block[] = [];
   const read = (node: PMNode, dual?: 'left' | 'right') => {
     const kind = node.attrs.kind as BlockKind;
-    const raw = node.textContent;
-    const text = isUppercaseElement(kind) ? raw.toUpperCase() : raw;
+    // Case belongs to the manuscript and print display. Persist exactly what the writer entered.
+    const text = node.textContent;
     const before = prior.get(node.attrs.id);
     const styles = readStyles(node);
     const changed = !before || before.text !== text || before.kind !== kind || !sameStyles(before.styles, styles);
@@ -137,6 +145,7 @@ export function docToBlocks(doc: PMNode, previous: Block[], revisionLabel?: stri
     const revision = changed && revisionLabel ? revisionLabel : before?.revision ?? node.attrs.revision ?? undefined;
     const block: Block = {
       id: node.attrs.id, kind, text,
+      ...(before?.customType ? { customType: before.customType } : {}),
       ...(node.attrs.sceneId ? { sceneId: node.attrs.sceneId } : {}),
       ...(node.attrs.sceneNumber ? { sceneNumber: node.attrs.sceneNumber } : {}),
       ...(dual && kind === 'character' ? { dual } : {}),
@@ -146,7 +155,8 @@ export function docToBlocks(doc: PMNode, previous: Block[], revisionLabel?: stri
     };
     blocks.push(before && same(before, block) ? before : block);
   };
-  doc.forEach(node => {
+  doc.descendants(node => {
+    if (node.type === schema.nodes.segment) return true;
     if (node.type === schema.nodes.dual) {
       node.forEach(column => {
         let first = true;
@@ -156,6 +166,7 @@ export function docToBlocks(doc: PMNode, previous: Block[], revisionLabel?: stri
         });
       });
     } else read(node);
+    return false;
   });
   return blocks;
 }

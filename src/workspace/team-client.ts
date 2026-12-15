@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mergeTeamProjects } from '../../server/team-model';
+import { episodeDocument, mergeTeamProjects, toVisibleProject } from '../../server/team-model';
 import { newId } from '../model';
 import type { Project } from '../model';
 import { readWorkspaceCache, removeWorkspaceCache, removeWorkspaceCacheWhen, writeWorkspaceCache } from './database';
@@ -7,6 +7,16 @@ import type { TeamProject, TeamResponse } from './team-contract';
 
 const RECORD_KEY = 'team/current';
 const CACHE_WINDOW = 12 * 3600000;
+const ACCESS_CHANNEL = 'swdr:team-access';
+
+type AccessNotice = { type: 'signed-out' } | { type: 'revoked'; projectId: string; email: string };
+
+function announce(notice: AccessNotice): void {
+  if (typeof BroadcastChannel === 'undefined') return;
+  const channel = new BroadcastChannel(ACCESS_CHANNEL);
+  channel.postMessage(notice);
+  channel.close();
+}
 
 export type TeamLocalStatus = 'saved' | 'saving' | 'error';
 export type TeamServerStatus = 'synced' | 'pending' | 'syncing' | 'offline' | 'conflict' | 'denied' | 'error';
@@ -68,22 +78,78 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'The team request failed.';
 }
 
-function sameAccess(left: TeamProject, right: TeamProject): boolean {
+function sameScope(left: TeamProject, right: TeamProject): boolean {
   const a = left.grant;
   const b = right.grant;
-  return a.email === b.email && a.role === b.role
-    && Array.isArray(a.episodeIds) === Array.isArray(b.episodeIds)
+  return Array.isArray(a.episodeIds) === Array.isArray(b.episodeIds)
     && (a.episodeIds ?? []).length === (b.episodeIds ?? []).length
     && a.episodeIds?.every(id => b.episodeIds?.includes(id)) !== false;
 }
 
-export function useTeamDraft() {
+function sameAccess(left: TeamProject, right: TeamProject): boolean {
+  return left.grant.email === right.grant.email && left.grant.role === right.grant.role && sameScope(left, right);
+}
+
+/** Never replay an operation under a different grant. Surviving unsent work
+ * stays local and read-only until the user resolves it. */
+export function recoverTeamAccess(previous: TeamCache, remote: TeamProject): TeamCache {
+  const next = { head: remote, verifiedAt: Date.now() };
+  const local = previous.draft ?? previous.pending?.project;
+  if (!local || local.id !== remote.project.id || previous.head.grant.email !== remote.grant.email) return next;
+  let draft = local;
+  if (!sameScope(previous.head, remote)) {
+    // Start from the newly authorised projection, dropping old metadata, assets
+    // and snapshots. Only retain changed scripts still present in that scope.
+    let hasEdit = false;
+    const documents = remote.project.documents.map(document => {
+      const changed = local.documents.find(item => item.id === document.id && item.episodeId === document.episodeId);
+      const base = previous.head.project.documents.find(item => item.id === document.id);
+      if (!changed || !base || JSON.stringify(changed) === JSON.stringify(base)) return document;
+      hasEdit = true;
+      return remote.grant.episodeIds === null ? changed : episodeDocument(changed);
+    });
+    if (!hasEdit) return next;
+    draft = { ...remote.project, documents };
+  }
+  return { ...next, draft, conflict: { latest: remote, paths: ['access'] } };
+}
+
+// A cached project can predate the current projection rules. Reapply them
+// before any offline render, including a pending operation or a conflict.
+function filteredCache(saved: TeamCache): TeamCache {
+  const { grant } = saved.head;
+  if (grant.episodeIds === null) return saved;
+  const project = (value: Project) => toVisibleProject(value, grant);
+  return {
+    verifiedAt: saved.verifiedAt,
+    head: { ...saved.head, project: project(saved.head.project) },
+    ...(saved.draft && { draft: project(saved.draft) }),
+    ...(saved.pending && { pending: { ...saved.pending, project: project(saved.pending.project) } }),
+    ...(saved.conflict && { conflict: { ...saved.conflict,
+      latest: { ...saved.conflict.latest, project: project(saved.conflict.latest.project) } } })
+  };
+}
+
+export function useTeamDraft(onSessionEnd: () => void) {
   const [state, setState] = useState<TeamCache>();
   const [localStatus, setLocalStatus] = useState<TeamLocalStatus>('saved');
   const [serverStatus, setServerStatus] = useState<TeamServerStatus>('synced');
   const [message, setMessage] = useState<string>();
   const cache = useRef<TeamCache | undefined>(undefined);
   const writes = useRef(Promise.resolve());
+  // The editor coalesces a burst of typing. Replacing the live document
+  // mid-word can move the caret, even when the server merged both edits.
+  const pendingDraft = useRef<(() => void) | undefined>(undefined);
+  const afterTyping = useRef<(() => void) | undefined>(undefined);
+  const [typing, setTyping] = useState(false);
+  const onPendingDraft = useCallback((flush?: () => void) => {
+    pendingDraft.current = flush;
+    setTyping(Boolean(flush));
+    if (!flush) {
+      afterTyping.current?.();
+      afterTyping.current = undefined;
+    }
+  }, []);
   const busy = useRef(false);
   const signingOut = useRef(false);
   const generation = useRef(0);
@@ -110,9 +176,42 @@ export function useTeamDraft() {
     return write;
   }, []);
 
+  const withdraw = useCallback((notice: AccessNotice) => {
+    generation.current++;
+    pendingDraft.current = undefined;
+    afterTyping.current?.();
+    afterTyping.current = undefined;
+    setTyping(false);
+    if (notice.type === 'signed-out') onSessionEnd();
+    setServerStatus('denied');
+    void persist(undefined).catch(() => setMessage('Team access ended. Clear the team cache on this device before sharing it.'));
+  }, [onSessionEnd, persist]);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel(ACCESS_CHANNEL);
+    channel.onmessage = ({ data }: MessageEvent<AccessNotice>) => {
+      const active = cache.current?.head;
+      if (data.type === 'signed-out' || (data.type === 'revoked' && active?.project.id === data.projectId
+          && active.grant.email === data.email)) {
+        withdraw(data);
+        setMessage(data.type === 'signed-out' ? 'Signed out in another tab.' : 'Project unavailable.');
+      }
+    };
+    return () => channel.close();
+  }, [withdraw]);
+
+  const changeAccess = useCallback((previous: TeamCache, remote: TeamProject) => {
+    const next = recoverTeamAccess(previous, remote);
+    setMessage('Your project access changed.');
+    setServerStatus(next.conflict ? 'conflict' : 'synced');
+    return persist(next);
+  }, [persist]);
+
   const flush = useCallback(async () => {
     const opening = cache.current;
     if (!opening || busy.current || signingOut.current) return;
+    if (pendingDraft.current && opening.draft) return;
     if (!navigator.onLine) {
       setServerStatus('offline');
       return;
@@ -125,10 +224,14 @@ export function useTeamDraft() {
         if (!mount.current || generation.current !== stamp) return;
         const current = cache.current;
         if (!current) return;
+        if (remote.grant.email !== current.head.grant.email) {
+          withdraw({ type: 'signed-out' });
+          setMessage('Your signed-in account changed. Reopen the team workspace.');
+          return;
+        }
         if (!sameAccess(current.head, remote)) {
-          void persist({ head: remote, verifiedAt: Date.now() });
-          setMessage('Your project access changed.');
-          setServerStatus('synced');
+          pendingDraft.current?.();
+          void changeAccess(cache.current ?? current, remote);
           return;
         }
         if (current.conflict) {
@@ -138,7 +241,7 @@ export function useTeamDraft() {
           setServerStatus('conflict');
           return;
         }
-        if (current.draft || current.pending) return;
+        if (current.draft || current.pending || pendingDraft.current) return;
         if (current.head.version !== remote.version) void persist({ head: remote, verifiedAt: Date.now() });
         setServerStatus('synced');
         setMessage(undefined);
@@ -157,8 +260,13 @@ export function useTeamDraft() {
       setServerStatus('syncing');
       const updated = await teamRequest<TeamProject>('save', {
         projectId: opening.head.project.id, ...pending,
-        expectedRole: opening.head.grant.role, expectedEpisodeIds: opening.head.grant.episodeIds
+        expectedEmail: opening.head.grant.email, expectedRole: opening.head.grant.role, expectedEpisodeIds: opening.head.grant.episodeIds
       });
+      // Only one request can be in flight. If typing resumed during a save,
+      // let the editor submit those words before reconciling its acknowledgement.
+      if (pendingDraft.current && sameAccess(opening.head, updated)) {
+        await new Promise<void>(resolve => { afterTyping.current = resolve; });
+      }
       if (!mount.current || generation.current !== stamp) return;
       const current = cache.current;
       if (!current) return;
@@ -181,22 +289,26 @@ export function useTeamDraft() {
       }
     } catch (error) {
       if (!mount.current || generation.current !== stamp) return;
+      if (error instanceof TeamRequestError && error.latest) pendingDraft.current?.();
       const current = cache.current;
       setMessage(errorMessage(error));
       if (error instanceof TeamRequestError) {
-        if (error.status === 401 || error.status === 403 || error.status === 404) {
-          void persist(undefined);
-          setServerStatus('denied');
+        if ((error.status === 403 || error.status === 409) && current && error.latest && !sameAccess(current.head, error.latest)) {
+          void changeAccess(current, error.latest);
+        } else if (error.status === 401 || error.status === 403 || error.status === 404) {
+          const notice: AccessNotice = error.status === 401 ? { type: 'signed-out' }
+            : { type: 'revoked', projectId: opening.head.project.id, email: opening.head.grant.email };
+          withdraw(notice);
+          announce(notice);
         } else if (error.status === 409 && current && error.latest) {
-          if (sameAccess(current.head, error.latest)) {
-            void persist({ ...current, conflict: { latest: error.latest, paths: error.conflicts ?? ['project'] } });
-            setServerStatus('conflict');
-          } else {
-            void persist({ head: error.latest, verifiedAt: Date.now() });
-            setServerStatus('synced');
-            setMessage('Your project access changed.');
-          }
+          void persist({ ...current, conflict: { latest: error.latest, paths: error.conflicts ?? ['project'] } });
+          setServerStatus('conflict');
         } else {
+          // The server definitively refused the pending operation. A corrected
+          // draft must be able to replace it on the next sync.
+          if (error.status === 422 && current?.pending) {
+            void persist({ ...current, pending: undefined, draft: current.draft ?? current.pending.project });
+          }
           setServerStatus(error.status === 0 ? 'offline' : 'error');
         }
       } else {
@@ -205,7 +317,7 @@ export function useTeamDraft() {
     } finally {
       busy.current = false;
     }
-  }, [persist]);
+  }, [changeAccess, persist, withdraw]);
 
   // Sync faster while collaborators are active, slower when alone, and rarely in a background tab.
   const pace = useRef(1750);
@@ -230,10 +342,11 @@ export function useTeamDraft() {
     try {
       const remote = initial ?? await teamRequest<TeamProject>('open', { projectId });
       if (generation.current !== stamp) return;
+      if (remote.grant.email !== email) throw new TeamRequestError(401, { error: 'The signed-in account changed.' });
       stamp = ++generation.current;
-      if (old?.head.project.id === projectId && old.head.grant.email === email && sameAccess(old.head, remote)
-        && (old.draft || old.pending || old.conflict)) {
-        await persist({ ...old, verifiedAt: Date.now() });
+      if (old?.head.project.id === projectId && old.head.grant.email === email && hasPendingEdits(old)) {
+        if (!sameAccess(old.head, remote)) return await changeAccess(old, remote);
+        await persist({ ...filteredCache(old), verifiedAt: Date.now() });
         setServerStatus(old.conflict ? 'conflict' : 'pending');
       } else {
         await persist({ verifiedAt: Date.now(), head: remote });
@@ -245,7 +358,7 @@ export function useTeamDraft() {
       if (old?.head.project.id === projectId && old.head.grant.email === email && error instanceof TeamRequestError && error.status === 0
         && old.verifiedAt > Date.now() - CACHE_WINDOW) {
         generation.current++;
-        await persist(old);
+        await persist(filteredCache(old));
         setServerStatus('offline');
         return;
       }
@@ -253,23 +366,26 @@ export function useTeamDraft() {
         && (error.status === 401 || error.status === 403 || error.status === 404)) {
         generation.current++;
         await persist(undefined);
+        announce({ type: 'revoked', projectId, email });
       }
       throw error;
     }
-  }, [persist]);
+  }, [changeAccess, persist]);
 
   const resume = useCallback(async (email?: string) => {
+    const stamp = generation.current;
     const saved = await readWorkspaceCache<TeamCache>(RECORD_KEY);
-    if (!saved) return undefined;
+    if (stamp !== generation.current || !saved) return undefined;
     if ((email && saved.head.grant.email !== email) || saved.verifiedAt <= Date.now() - CACHE_WINDOW) {
       await persist(undefined);
       return undefined;
     }
     await open(saved.head.project.id, saved.head.grant.email);
-    return saved.head.grant.email;
+    return cache.current?.head.grant.email;
   }, [open, persist]);
 
   const close = useCallback(async () => {
+    pendingDraft.current?.();
     if (hasPendingEdits(cache.current)) {
       throw new Error('This draft has pending edits. Sync or resolve them before opening another team project.');
     }
@@ -277,8 +393,9 @@ export function useTeamDraft() {
     await persist(undefined);
   }, [persist]);
 
-  const signOut = useCallback(async (endSession: () => Promise<null>) => {
+  const signOut = useCallback(async (endSession: () => Promise<null>, deleting = false) => {
     if (signingOut.current) throw new Error('Sign-out is already in progress.');
+    pendingDraft.current?.();
     const pendingMessage = 'Sync or recover pending edits in the team workspace or the other SWDR tab before signing out.';
     if (hasPendingEdits(cache.current)) throw new Error(pendingMessage);
     signingOut.current = true;
@@ -298,7 +415,9 @@ export function useTeamDraft() {
       setMessage(undefined);
       try {
         await endSession();
-      } catch {
+        announce({ type: 'signed-out' });
+      } catch (error) {
+        if (deleting) throw error;
         throw new Error('SWDR could not confirm sign-out. Check your connection and try again.');
       }
     } finally {
@@ -323,7 +442,7 @@ export function useTeamDraft() {
   }, [persist]);
 
   const acceptServer = useCallback((head: TeamProject) => {
-    if (cache.current?.head.project.id !== head.project.id) return;
+    if (cache.current?.head.project.id !== head.project.id || !sameAccess(cache.current.head, head)) return;
     generation.current++;
     void persist({ head, verifiedAt: Date.now() });
     setServerStatus('synced');
@@ -366,5 +485,10 @@ export function useTeamDraft() {
     }
   }, [persist]);
 
-  return { state, localStatus, serverStatus, message, open, resume, close, signOut, forget, edit, acceptServer, resolve, flush, setPace };
+  const visibleLocalStatus: TeamLocalStatus = typing ? 'saving' : localStatus;
+  const visibleServerStatus: TeamServerStatus = typing && serverStatus === 'synced' ? 'pending' : serverStatus;
+  return {
+    state, localStatus: visibleLocalStatus, serverStatus: visibleServerStatus, onPendingDraft,
+    message, open, resume, close, signOut, forget, edit, acceptServer, resolve, flush, setPace
+  };
 }

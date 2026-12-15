@@ -18,13 +18,13 @@ const writer = { name: 'Wes Writer', email: 'wes@harbour.test', password: 'paper
 let server: TeamServer;
 test.beforeAll(async () => {
   test.setTimeout(120_000);
-  server = await startTeamServer({ signup: 'invite' });
+  server = await startTeamServer({ tls: true, signup: 'invite' });
 });
 test.afterAll(async () => { await server?.stop(); });
 
 async function context(browser: Browser): Promise<BrowserContext> {
   return browser.newContext({
-    viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL: server.origin
+    viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL: server.origin, ignoreHTTPSErrors: true
   });
 }
 
@@ -66,7 +66,6 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
 
     // Bootstrap: the operator command issues the first owner's workspace invitation.
     const bootstrap = await createWorkspaceInvitation(server.database, owner.email, 'workspace operator');
-    await ownerPage.goto('/');
     await loadDemo(ownerPage);
     await ownerPage.goto(`/#team?invite=${bootstrap.token}`);
     await expect(ownerPage.getByRole('heading', { name: 'Create your SWDR team account' })).toBeVisible();
@@ -105,6 +104,18 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     const link = await linkDialog.getByRole('textbox', { name: 'Invitation link' }).inputValue();
     expect(link).toMatch(new RegExp(`^${server.origin}/#team\\?invite=[A-Za-z0-9_-]{43}$`));
     await ownerPage.bringToFront();
+    if (browser.browserType().name() === 'chromium') {
+      // Headless Chromium cannot show the permission prompt. Exercise both decisions
+      // on this disposable origin without granting clipboard read access.
+      await ownerContext.grantPermissions([], { origin: server.origin });
+      await linkDialog.getByRole('button', { name: 'Copy link' }).click();
+      await expect(linkDialog.getByText('Clipboard unavailable. Copy the selected link manually.')).toBeVisible();
+      const field = linkDialog.getByRole('textbox', { name: 'Invitation link' });
+      await expect(field).toBeFocused();
+      expect(await field.evaluate((input: HTMLInputElement) =>
+        input.selectionStart === 0 && input.selectionEnd === input.value.length)).toBe(true);
+      await ownerContext.grantPermissions(['clipboard-write'], { origin: server.origin });
+    }
     await linkDialog.getByRole('button', { name: 'Copy link' }).click();
     await expect(linkDialog.getByRole('button', { name: 'Copied' })).toBeVisible();
     // Exercise a real paste because Playwright's clipboard-read permission is Chromium-specific.
@@ -184,6 +195,9 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     await expect(writerRow.getByRole('combobox', { name: `Role for ${writer.email}` })).toContainText('Viewer');
     await expect(writerPage.getByText('Your project access changed.')).toBeVisible({ timeout: 15_000 });
     await expect(editor).toHaveAttribute('contenteditable', 'false');
+    await lastLine.click();
+    await writerPage.keyboard.type('Unauthorised change');
+    await expect(lastLine).toHaveText(expectedLine);
     const projectId = (await api<Array<{ id: string }>>(writerPage, 'list')).body.data?.[0].id;
     const current = await api<{ project: unknown; version: number }>(writerPage, 'open', { projectId });
     const refused = await api(writerPage, 'save', {
@@ -192,14 +206,67 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
     });
     expect(refused.status).toBe(403);
 
-    // Remove access with confirmation; the writer's cached copy is withdrawn on the next sync.
+    // Restore editing with the same script, then downgrade while the writer is
+    // offline. The pending sentence must remain readable locally without reaching the owner.
+    const role = writerRow.getByRole('combobox', { name: `Role for ${writer.email}` });
+    await role.click();
+    await ownerPage.getByRole('option', { name: /^Writer/ }).click();
+    await expect(role).toContainText('Writer');
+    await expect(editor).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 });
+    const status = writerPage.locator('.team-save-status');
+    await writerContext.route('**/api/team', route => route.abort('internetdisconnected'));
+    await expect(status).toHaveText('Saved locally · Offline', { timeout: 15_000 });
+    await lastLine.click();
+    await lastLine.evaluate(node => {
+      const selection = node.ownerDocument.getSelection();
+      selection?.selectAllChildren(node);
+      selection?.collapseToEnd();
+    });
+    await writerPage.keyboard.type(' Still on the ferry.');
+    await expect(lastLine).toHaveText(expectedLine + ' Still on the ferry.');
+    await expect(status).toHaveText('Saved locally · Offline', { timeout: 15_000 });
+    await role.click();
+    await ownerPage.getByRole('option', { name: /^Viewer/ }).click();
+    await expect(role).toContainText('Viewer');
+    await writerContext.unroute('**/api/team');
+    await expect(status).toHaveText('Saved locally · Edit conflict', { timeout: 15_000 });
+    await expect(editor).toHaveAttribute('contenteditable', 'false');
+    await expect(lastLine).toHaveText(expectedLine + ' Still on the ferry.');
+    await expect(documents.locator('option')).toHaveText(['Doubt']);
+    await expect(writerPage.getByRole('button', { name: 'Stash my script' })).toHaveCount(0);
+    const unchanged = await api<{ project: { documents: Array<{ blocks: Array<{ text: string }> }> } }>(
+      writerPage, 'open', { projectId }
+    );
+    expect(unchanged.body.data?.project.documents[0].blocks.at(-1)?.text).toBe(expectedLine);
+
+    // Remove access with confirmation; even the unsynced local draft is withdrawn on the next sync.
     await writerRow.getByRole('button', { name: 'Remove' }).click();
     const confirm = ownerPage.getByRole('alertdialog', { name: `Remove ${writer.name}?` });
     await confirm.getByRole('button', { name: 'Remove access' }).click();
     await expect(sharing.getByRole('table').first().getByRole('row', { name: new RegExp(writer.email) })).toHaveCount(0);
     await expect(writerPage.getByText('Project unavailable.')).toBeVisible({ timeout: 15_000 });
+    await expect(editor).toHaveCount(0);
+    await expect(writerPage.getByText(/Still on the ferry/)).toHaveCount(0);
     expect((await api<unknown[]>(writerPage, 'list')).body.data).toEqual([]);
     expect((await api(writerPage, 'open', { projectId })).status).toBe(404);
+    await expect.poll(() => writerPage.evaluate(() => new Promise<boolean>((resolve, reject) => {
+      const opening = indexedDB.open('swdr-workspace', 1);
+      opening.onerror = () => reject(opening.error);
+      opening.onsuccess = () => {
+        const db = opening.result;
+        const read = db.transaction('cache', 'readonly').objectStore('cache').get('team/current');
+        read.onerror = () => reject(read.error);
+        read.onsuccess = () => { db.close(); resolve(read.result === undefined); };
+      };
+    }))).toBe(true);
+    await expect(writerPage.locator('.team-workspaces-nav')).toHaveCount(0);
+    await writerContext.route('**/api/team', route => route.abort('internetdisconnected'));
+    await writerPage.reload();
+    await expect(writerPage.getByRole('tab', { name: 'Sign in' })).toBeVisible();
+    await expect(editor).toHaveCount(0);
+    await expect(writerPage.getByText(/Still on the ferry/)).toHaveCount(0);
+    await writerContext.unroute('**/api/team');
+    await writerPage.reload();
 
     // Sign out from the account menu ends the session on the server.
     await writerPage.getByRole('button', { name: writer.name }).click();
@@ -210,5 +277,40 @@ test('an owner signs up, shares a series, invites a scoped writer, changes the r
   } finally {
     await ownerContext.close();
     await writerContext.close();
+  }
+});
+
+test('deleting a password account clears both tabs and old sessions while preserving local projects', async ({ browser }) => {
+  const profile = await context(browser);
+  try {
+    const first = await profile.newPage();
+    const second = await profile.newPage();
+    const account = { name: 'Jan Member', email: 'jan@deletion.test', password: 'a ferry home before sundown' };
+    const invitation = await createWorkspaceInvitation(server.database, account.email, 'workspace operator');
+    await loadDemo(first);
+    expect((await api(first, 'sign-up', { ...account, invite: invitation.token })).status).toBe(200);
+    await first.goto('/#team');
+    await second.goto('/#team');
+    await expect(second.getByRole('heading', { name: 'Team projects' })).toBeVisible();
+    await first.getByRole('button', { name: account.name }).click();
+    await first.getByRole('menuitem', { name: 'Delete team account' }).click();
+    const dialog = first.getByRole('dialog', { name: 'Delete team account' });
+    await dialog.getByLabel('Confirm email').fill(account.email);
+    await dialog.getByLabel('Current password').fill('not the password');
+    const confirm = dialog.getByRole('button', { name: 'Permanently delete account' });
+    await confirm.click();
+    await expect(dialog.getByText(/Enter your current password/)).toBeVisible();
+    expect((await api(first, 'session')).status).toBe(200);
+    await dialog.getByLabel('Current password').fill(account.password);
+    await confirm.click();
+    await expect(first.getByText(/Your team account was deleted/)).toBeVisible();
+    await expect(second.getByText('Signed out in another tab.')).toBeVisible();
+    await expect(second.getByRole('tab', { name: 'Sign in' })).toBeVisible();
+    expect((await api(second, 'session')).status).toBe(401);
+    expect((await api(second, 'sign-in', account)).status).toBe(401);
+    await first.goto('/');
+    await expect(first.getByRole('button', { name: 'Resume screenplay' })).toBeVisible();
+  } finally {
+    await profile.close();
   }
 });

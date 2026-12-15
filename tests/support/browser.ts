@@ -115,3 +115,30 @@ export async function choose(scope: Page | import('@playwright/test').Locator, l
     ? options.nth(option.index)
     : page.getByRole('option', { name: option, exact: typeof option === 'string' })).click();
 }
+
+/** Navigate through the same disclosure as a writer, including the compact editor rail. */
+export async function productionLinks(page: Page) {
+  const sections = page.getByRole('navigation', {name:'Project sections'});
+  const expand = sections.getByRole('button', {name:'Expand sidebar'});
+  if (await expand.isVisible()) await expand.click();
+  const toggle = sections.getByRole('button', { name: 'Production', exact: true });
+  if (!(await sections.getByRole('link', { name: 'Schedule', exact: true }).isVisible())) await toggle.click();
+  await expect(sections.getByRole('link', { name: 'Schedule', exact: true })).toBeVisible();
+}
+
+/** Model a pre-tier install using its original public IndexedDB schema before
+ * loading the new application. No grant is written by the test. */
+export async function openStudioUpgrade(page: Page) {
+  await page.goto('/swdr-192.png');
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('swdr-workspace', 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('projects', { keyPath: 'id' });
+      request.result.createObjectStore('cache');
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  }));
+  await openHome(page);
+  await expect(page.getByRole('button', { name: 'Studio access', exact: true })).toBeVisible();
+}

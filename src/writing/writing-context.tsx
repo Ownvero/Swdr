@@ -1,3 +1,4 @@
+import { ProPrompt, useAccess } from '../workspace/access';
 import { useState } from 'react';
 import { LockKeyhole, Printer, X } from 'lucide-react';
 import type { Block, DocumentModel, Project, WorkspaceViewProps } from '../model';
@@ -27,6 +28,7 @@ export function WritingContext({
   project, document, active, onProjectChange, onDocumentChange, onClose, onPrint, onResetHistory, onStatus, readOnly, section
 }: ContextProps) {
   const [draftName, setDraftName] = useState('');
+  const revisions = useAccess().has('revisions');
   const [compareId, setCompareId] = useState('');
   const history = project.snapshots.filter(snapshot => snapshot.document.id === document.id).slice().reverse();
   const compare = history.find(snapshot => snapshot.id === compareId);
@@ -131,26 +133,27 @@ export function WritingContext({
     <details>
       <summary>Drafts and revisions</summary>
       <div className="swdr-w-context-content">
-        <label className="swdr-w-label">Revision colour
+        {!revisions && <ProPrompt compact feature="revisions" />}
+        {(revisions || document.revisionLabel) && <label className="swdr-w-label">Revision colour
           <select disabled={readOnly} value={document.revisionLabel ?? ''} onChange={event => {
             const revisionLabel = event.target.value || undefined;
             onDocumentChange(current => ({ ...current, revisionLabel }));
           }}><option value="">Unmarked draft</option>{revisionColors.map(color => <option key={color}>{color}</option>)}</select>
-        </label>
-        <button type="button" className="swdr-w-button" disabled={readOnly} onClick={() => {
+        </label>}
+        {(revisions || !!document.lockedPages?.length) && <button type="button" className="swdr-w-button" disabled={readOnly} onClick={() => {
           onDocumentChange(current => ({ ...current, lockedPages: current.lockedPages?.length ? undefined : lockManuscriptPages(current) }));
-        }}><LockKeyhole size={14} /> {document.lockedPages?.length ? 'Unlock page numbers' : 'Lock page numbers'}</button>
+        }}><LockKeyhole size={14} /> {document.lockedPages?.length ? 'Unlock page numbers' : 'Lock page numbers'}</button>}
         {!readOnly && <>
           <label className="swdr-w-label">Version name<input value={draftName} onChange={event => setDraftName(event.target.value)} placeholder="e.g. Table read draft" /></label>
           <div className="swdr-w-tools"><button className="swdr-w-button" type="button" onClick={() => capture('draft')}>Save draft</button>
             <button className="swdr-w-button" type="button" onClick={() => capture('stash')}>Stash</button>
-            <button className="swdr-w-button" type="button" onClick={() => capture('issued')}>Issue script</button></div>
+            {revisions && <button className="swdr-w-button" type="button" onClick={() => capture('issued')}>Issue script</button>}</div>
         </>}
         {history.length ? <ol className="swdr-w-versions">{history.map(snapshot => <li key={snapshot.id}>
           <strong>{snapshot.label}</strong>
           <small>{snapshot.kind} · {new Date(snapshot.createdAt).toLocaleDateString('en-GB')}</small>
           <div className="swdr-w-tools">
-            <button className="swdr-w-quiet" type="button" aria-pressed={compareId === snapshot.id} onClick={() => setCompareId(id => id === snapshot.id ? '' : snapshot.id)}>Compare</button>
+            {revisions && <button className="swdr-w-quiet" type="button" aria-pressed={compareId === snapshot.id} onClick={() => setCompareId(id => id === snapshot.id ? '' : snapshot.id)}>Compare</button>}
             {!readOnly && <button className="swdr-w-quiet" type="button" onClick={() => {
               onProjectChange(current => {
                 const restored = restoreDocument(current, snapshot.id);
@@ -166,7 +169,7 @@ export function WritingContext({
             }}>Restore as draft</button>}
           </div>
         </li>)}</ol> : <p>Saved drafts and issued scripts appear here.</p>}
-        {compare && <CompareDraft past={compare.document} present={document} />}
+        {revisions && compare && <CompareDraft past={compare.document} present={document} />}
       </div>
     </details>
   </aside>;

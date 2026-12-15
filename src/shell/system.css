@@ -158,3 +158,36 @@
   .app .page-heading > .page-actions { justify-content: flex-start; }
   .app .page-heading > .page-actions > :is(.actions, .creator-actions, .swdr-w-tools) { justify-content: flex-start; }
 }
+.app .project-jacket .jacket-copy :is(small,h1,h2,p) { color: var(--color-on-dark); }
+.app .project-jacket .jacket-copy :is(h1,h2) { font-weight: 400; }
+
+.studio-story .page-heading { margin: 0; }
+.app .story-overview { gap: var(--spacing-6); }
+.story-progress { border-left: thin solid var(--color-border-emphasized); padding-left: var(--spacing-6); }
+.story-track { width: 100%; height: .6rem; }
+.story-filters { padding-bottom: var(--spacing-2); }
+.overview-cast { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(9rem, 100%), 1fr)); gap: var(--spacing-4); }
+.app .overview-cast button { padding: 0; border: none; background: transparent; display: grid; grid-template-columns: 100%; gap: var(--spacing-1); text-align: left; overflow-wrap: anywhere; align-content: start; }
+.overview-cast strong { margin-top: var(--spacing-1); }
+.overview-cast button:hover { color: var(--color-text-accent); text-decoration: underline; }
+.evidence-line { border-top: thin solid var(--color-border); padding-block: var(--spacing-3); }
+@media (max-width: 70rem) {
+  .story-progress { border: 0; padding-left: 0; }
+}
+
+.thread-fields summary { cursor: pointer; font-weight: 600; padding-block: var(--spacing-2); }
+.story-lanes { min-width: 0; max-width: 100%; overflow: auto; }
+.story-lanes table { border-collapse: separate; border-spacing: var(--spacing-1); text-align: start; font-size: .86rem; }
+.story-lanes th { text-align: start; padding: var(--spacing-2); color: var(--color-text-secondary); }
+.story-lanes th:first-child {
+  position: sticky; inset-inline-start: 0; z-index: 1; min-width: min(9rem, 33vw); max-width: 13rem;
+  overflow-wrap: anywhere; background: var(--color-background-surface);
+}
+.story-lanes th[scope=row] { border-inline-start: var(--spacing-1) solid; color: var(--color-text-primary); }
+.story-lanes th:not(:first-child), .story-lanes button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-lanes td { border-radius: var(--radius-md); background: var(--color-background-muted); }
+.story-lanes button {
+  display: block; width: 100%; cursor: pointer; text-align: start;
+  border: 0; padding: var(--spacing-3) var(--spacing-2); border-radius: inherit; color: var(--color-text-primary); font: inherit;
+}
+.story-lanes button:is(:focus-visible, :hover, [aria-pressed=true]) { outline: medium solid currentColor; outline-offset: -.16rem; }

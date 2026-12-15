@@ -11,7 +11,7 @@ interface OdraftNode {
 }
 
 const mappedNodes: Record<string, BlockKind> = {
-  sceneHeading: 'scene', action: 'action', paragraph: 'action', general: 'action', character: 'character',
+  sceneHeading: 'scene', action: 'action', paragraph: 'action', general: 'general', castList: 'castList', character: 'character',
   parenthetical: 'parenthetical', dialogue: 'dialogue', transition: 'transition', shot: 'shot',
   newAct: 'act', endOfAct: 'act', section: 'note', synopsis: 'note', lyrics: 'dialogue', note: 'note'
 };

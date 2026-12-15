@@ -1,0 +1,448 @@
+{
+  "date": "2026-12-12",
+  "browser": "Chromium 148.0.7778.96, Linux x64 headless",
+  "screens": "1440x900 desktop, 390x844 for 17\u201321, 720x450 for 22. A reduced viewport simulates reflow only.",
+  "rules": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa"
+  ],
+  "tool": "axe-core 4.11.1, injected in a test profile. Missing violations field means only document width was measured.",
+  "priorFindings": [
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "08-dossier",
+      "overflow": 0,
+      "view": "Nora Vale",
+      "violations": [
+        {
+          "id": "nested-interactive",
+          "impact": "serious",
+          "count": 1,
+          "targets": [
+            [
+              "svg[viewBox=\"0 0 440 160\"]"
+            ]
+          ],
+          "cause": "Fix any of the following:\n  Element has focusable descendants"
+        }
+      ]
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "05b-pulse",
+      "overflow": 0,
+      "view": "The North Shore",
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "count": 2,
+          "targets": [
+            [
+              ".is-current > td:nth-child(2) > .row-meta"
+            ],
+            [
+              ".is-current > td:nth-child(3) > .row-meta"
+            ]
+          ],
+          "cause": "Fix any of the following:\n  Element has insufficient color contrast of 4.38 (foreground color: #a09d98, background color: #123c4a, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+        }
+      ]
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "08-dossier",
+      "overflow": 0,
+      "view": "Nora Vale",
+      "violations": [
+        {
+          "id": "nested-interactive",
+          "impact": "serious",
+          "count": 1,
+          "targets": [
+            [
+              "svg[viewBox=\"0 0 440 160\"]"
+            ]
+          ],
+          "cause": "Fix any of the following:\n  Element has focusable descendants"
+        }
+      ]
+    }
+  ],
+  "additionalManualFinding": "Dark-mode timed cue text 1.016:1, fixed and regression-tested in av-contrast.spec.ts",
+  "samples": [
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "00-start",
+      "overflow": 0,
+      "view": "Projects",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "01-home",
+      "overflow": 0,
+      "view": "Projects",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "05b-pulse",
+      "overflow": 0,
+      "view": "The North Shore",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "06-write",
+      "overflow": 0,
+      "view": "Doubt",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "07-outline",
+      "overflow": 0,
+      "view": "Episode outline",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "08-story",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "08-relationship-web",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "08-dossier",
+      "overflow": 0,
+      "view": "Nora Vale",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "08-characters",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "08-event-ledger",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "08-story-map",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "08-scene-matrix",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "08-arcs-and-continuity",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "09-shots",
+      "overflow": 0,
+      "view": "Shots and storyboard"
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "09-sides",
+      "overflow": 0,
+      "view": "Shooting sides"
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "09-reports",
+      "overflow": 0,
+      "view": "Production reports"
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "16-import",
+      "overflow": 0,
+      "view": "Import script"
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "17-home",
+      "overflow": 0,
+      "view": "Projects"
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "18-overview",
+      "overflow": 0,
+      "view": "Series Intelligence"
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "19-cast",
+      "overflow": 0,
+      "view": "Series Intelligence"
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "20-timeline",
+      "overflow": 0,
+      "view": "Series Intelligence"
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "21-writer",
+      "overflow": 0,
+      "view": "Doubt"
+    },
+    {
+      "when": "after",
+      "mode": "light",
+      "name": "22-network-half-width",
+      "overflow": 0,
+      "view": "Series Intelligence"
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "00-start",
+      "overflow": 0,
+      "view": "Projects",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "01-home",
+      "overflow": 0,
+      "view": "Projects",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "05b-pulse",
+      "overflow": 0,
+      "view": "The North Shore",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "06-write",
+      "overflow": 0,
+      "view": "Doubt",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "07-outline",
+      "overflow": 0,
+      "view": "Episode outline",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "08-story",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "08-relationship-web",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "08-dossier",
+      "overflow": 0,
+      "view": "Nora Vale",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "08-characters",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "08-event-ledger",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "08-story-map",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "08-scene-matrix",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "08-arcs-and-continuity",
+      "overflow": 0,
+      "view": "Series Intelligence",
+      "violations": []
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "09-shots",
+      "overflow": 0,
+      "view": "Shots and storyboard"
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "09-sides",
+      "overflow": 0,
+      "view": "Shooting sides"
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "09-reports",
+      "overflow": 0,
+      "view": "Production reports"
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "16-import",
+      "overflow": 0,
+      "view": "Import script"
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "17-home",
+      "overflow": 0,
+      "view": "Projects"
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "18-overview",
+      "overflow": 0,
+      "view": "Series Intelligence"
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "19-cast",
+      "overflow": 0,
+      "view": "Series Intelligence"
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "20-timeline",
+      "overflow": 0,
+      "view": "Series Intelligence"
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "21-writer",
+      "overflow": 0,
+      "view": "Doubt"
+    },
+    {
+      "when": "after",
+      "mode": "dark",
+      "name": "22-network-half-width",
+      "overflow": 0,
+      "view": "Series Intelligence"
+    },
+    {
+      "mode": "dark",
+      "when": "after",
+      "name": "23-av",
+      "bg": "rgb(39, 37, 34)",
+      "ink": "rgb(255, 255, 255)",
+      "overflow": 0,
+      "view": "AV script",
+      "violations": []
+    },
+    {
+      "mode": "light",
+      "when": "after",
+      "name": "23-av",
+      "bg": "rgb(255, 255, 255)",
+      "ink": "rgb(28, 30, 33)",
+      "overflow": 0,
+      "view": "AV script",
+      "violations": []
+    }
+  ]
+}

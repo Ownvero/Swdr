@@ -6,11 +6,12 @@ import type { SearchSource } from '@astryxdesign/core/Typeahead';
 import { useEffect, useMemo, useRef } from 'react';
 import type { DocumentModel, Project } from '../model';
 import { sceneList, sourceFor } from '../model';
-import { getStory, queryStory, storySourceInScope } from '../story/series-model';
+import { getStory, queryStory, storyEvidenceInScope } from '../story/series-model';
 import { isStoryProject, storyStructure } from '../story/story-profile';
 import { projectNavigation, workspaceTabs } from './navigation';
 import { documentForEpisode, episodeCode, orderedEpisodes } from './routes';
 import type { Route } from './routes';
+import { getWritingSettings, ignoreKey, writerCommandEvent } from '../writing/commands';
 
 export interface CommandAction {
   id: string;
@@ -30,20 +31,22 @@ interface Props {
   openLine?: (documentId: string, blockId: string) => void;
   switchEpisode: (episodeId: string) => void;
   actions: CommandAction[];
+  storyScope?: Route['storyScope'];
   storyAsOf?: string;
   sceneId?: string;
 }
 
-export function CommandMenu({ isOpen, onOpenChange, projects, project, document, navigate, openScene, openLine, switchEpisode, actions, storyAsOf, sceneId }: Props) {
+export function CommandMenu({ isOpen, onOpenChange, projects, project, document, navigate, openScene, openLine, switchEpisode, actions, storyScope, storyAsOf, sceneId }: Props) {
   const storySearch = useMemo(() => {
-    if (!project || !isStoryProject(project)) return undefined;
+    if (!isOpen || !project || !isStoryProject(project)) return undefined;
     const structure = storyStructure(project, document?.id);
     const asOfId = storyAsOf ?? (structure.mode === 'episodic' ? document?.episodeId ?? structure.units[0]?.id : sceneId);
-    const scope = { asOfId, documentId: document?.id };
-    return { structure, scope, visible: storySourceInScope(project, scope) };
-  }, [document?.episodeId, document?.id, project, sceneId, storyAsOf]);
+    const scope = { ...storyScope, asOfId, documentId: structure.mode === 'script' && (asOfId || storyScope) ? document?.id : undefined };
+    return { structure, scope, visible: storyEvidenceInScope(project, scope) };
+  }, [isOpen, document?.episodeId, document?.id, project, sceneId, storyAsOf, storyScope]);
   const items = useMemo(() => {
     const list: CommandAction[] = [];
+    if (!isOpen) return list;
     if (project) {
       for (const group of projectNavigation(project, document)) {
         for (const entry of group.entries) list.push({ id: `go-${entry.id}`, label: `${group.title === 'Production' ? 'Production · ' : ''}${entry.label}`,
@@ -56,7 +59,7 @@ export function CommandMenu({ isOpen, onOpenChange, projects, project, document,
         list.push({ id: `scene-${scene.id}`, label: `Scene ${scene.number} · ${scene.heading || 'Untitled scene'}`,
           auxiliaryData: { group: 'Scenes in this script', run: () => openScene(scene.id, scene.blockId) } });
       }
-      if (!project.episodes.length) for (const item of project.documents) list.push({
+      if (!project.episodes.length && !storySearch?.scope.asOfId && !storyScope) for (const item of project.documents) list.push({
         id: `document-${item.id}`, label: item.title,
         auxiliaryData: { group: 'Documents', hint: item.id === document?.id ? 'Current' : item.kind === 'av' ? 'AV script' : 'Script',
           run: () => navigate({ view: item.kind === 'av' ? 'av' : 'write', projectId: project.id, documentId: item.id }) }
@@ -101,12 +104,19 @@ export function CommandMenu({ isOpen, onOpenChange, projects, project, document,
       }
     }
     list.push(...actions);
+    const manuscript = window.document.querySelector<HTMLElement>('.swdr-pm[contenteditable="true"]');
+    if (manuscript) for (const { id, element, label, key } of Object.values(getWritingSettings().bindings)) {
+      list.push({ id: 'write-' + id, label: element ? 'Format as ' + label : label, auxiliaryData: {
+        group: element ? 'Screenplay elements' : 'Writing', keys: key,
+        run: () => requestAnimationFrame(() => manuscript.dispatchEvent(new CustomEvent(writerCommandEvent, { detail: id })))
+      } });
+    }
     for (const item of projects.filter(entry => !entry.archivedAt && entry.id !== project?.id)) list.push({
       id: `project-${item.id}`, label: item.title,
       auxiliaryData: { group: 'Projects', hint: 'Open project', run: () => navigate({ view: 'project', projectId: item.id, documentId: item.documents[0]?.id }) }
     });
     return list;
-  }, [actions, document, navigate, openScene, project, projects, storyAsOf, storySearch, switchEpisode]);
+  }, [isOpen, actions, document, navigate, openScene, project, projects, storyScope, storyAsOf, storySearch, switchEpisode]);
   const lines = useRef<CommandAction[]>([]);
   const source = useMemo((): SearchSource<CommandAction> => {
     const base = createStaticSource(items, { keywords: item => item.auxiliaryData.keywords ?? [item.auxiliaryData.group] });
@@ -119,7 +129,7 @@ export function CommandMenu({ isOpen, onOpenChange, projects, project, document,
         const matches: CommandAction[] = [];
         for (const doc of project.documents) {
           if (matches.length >= 25) break;
-          const sceneScoped = storySearch?.structure.mode === 'script' && Boolean(storySearch.scope.asOfId);
+          const sceneScoped = storySearch && (storySearch.scope.sceneId || (storySearch.structure.mode === 'script' && (storySearch.scope.asOfId || storySearch.scope.season || storySearch.scope.episodeId)));
           if (storySearch && !sceneScoped && !storySearch.visible(sourceFor(project, doc))) continue;
           const sceneStarts = sceneScoped ? new Map(sceneList(doc).map(scene => [scene.index, scene.id])) : undefined;
           let currentScene: string | undefined;
@@ -144,7 +154,7 @@ export function CommandMenu({ isOpen, onOpenChange, projects, project, document,
     if (!isOpen) return;
     function onKey(event: KeyboardEvent) {
       const input = event.target;
-      if (event.key !== 'Enter' || event.isComposing || !(input instanceof HTMLInputElement) || input.getAttribute('role') !== 'combobox') return;
+      if (event.key !== 'Enter' || ignoreKey(event) || !(input instanceof HTMLInputElement) || input.getAttribute('role') !== 'combobox') return;
       if (input.getAttribute('aria-activedescendant')) return;
       const list = window.document.getElementById(input.getAttribute('aria-controls') ?? '');
       const first = list?.querySelector<HTMLElement>('[role="option"][data-value]:not([aria-disabled="true"])');

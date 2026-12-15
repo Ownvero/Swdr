@@ -178,7 +178,7 @@ test('idempotent operation returns its current allowed scope and access changes 
   let episodeIds: string[] | null = [project.episodes[0].id];
   const db = poolFake(sql => {
     SQL.push(sql);
-    if (sql.includes('FROM swdr_team_sessions')) return [{ email: ownerEmail }];
+    if (sql.includes('FROM swdr_team_sessions')) return [{ email: ownerEmail, key_version: createHash('sha256').update(keyDigest).digest('hex') }];
     if (sql.includes('FOR UPDATE')) return [{ body: project, version: 7 }];
     if (sql.includes('FROM swdr_team_grants')) return [{ role, episode_ids: episodeIds }];
     if (sql.includes('FROM swdr_team_operations')) return [{ email: ownerEmail }];
@@ -251,4 +251,45 @@ test('two people typing in different parts of the same line both keep their word
     { ...base, blocks: [{ id: 'b1', text: 'Nora waits by the back door.' }] } as never);
   assert.deepEqual(merged.conflicts, []);
   assert.equal((merged.project as unknown as typeof base).blocks[0].text, 'Nora waits nervously by the back door.');
+});
+
+test('an episode editor cannot see private notes or annotations, and editing retains them on shared and issued pages', () => {
+  const seed = twoEpisodes();
+  const script = seed.documents[0];
+  const note = newBlock('note', 'Private turn in episode six');
+  script.blocks.splice(1, 0, note);
+  script.comments = [{
+    id: 'aside', blockId: script.blocks[0].id, text: 'Private reveal', quote: 'A',
+    from: 0, to: 1, createdAt: seed.createdAt
+  }];
+  const { project } = issueDocument(seed, script.id, 'Issued');
+  const grant: TeamGrant = { email: writerEmail, role: 'editor', episodeIds: [project.episodes[0].id] };
+  const visible = toVisibleProject(project, grant);
+  assert.doesNotMatch(JSON.stringify(visible), /Private/);
+  const next = structuredClone(visible);
+  next.documents[0].blocks[1].text = 'The ferry departs.';
+  const saved = applyProjection(project, next, grant);
+  preserveSnapshots(project, saved);
+  assert.deepEqual(saved.documents[0].comments, script.comments);
+  assert.deepEqual(saved.documents[0].blocks[1], note);
+  assert.equal(saved.documents[0].blocks[2].text, 'The ferry departs.');
+  assert.deepEqual(saved.snapshots, project.snapshots);
+  const invalid = structuredClone(next);
+  invalid.documents[0].blocks.push(note);
+  assert.throws(() => applyProjection(project, invalid, grant), /Private annotations/);
+});
+
+test('an AV frame cannot disclose a private casting headshot or a non-image attachment to an episode grant', () => {
+  const project = twoEpisodes();
+  const grant: TeamGrant = { email: writerEmail, role: 'editor', episodeIds: [project.episodes[0].id] };
+  project.modules.story = { canon: [{ data: { characters: [
+    { casting: { portraits: [{ assetId: 'allowed-asset' }] } }
+  ] } }] };
+  const scoped = toVisibleProject(project, grant);
+  assert.deepEqual(scoped.assets, []);
+  assert.deepEqual(applyProjection(project, scoped, grant).assets, project.assets);
+  assert.deepEqual(toVisibleProject(project, { ...grant, episodeIds: null }).assets, project.assets);
+  project.modules = {};
+  project.assets[0].mime = 'text/html';
+  assert.deepEqual(toVisibleProject(project, grant).assets, []);
 });

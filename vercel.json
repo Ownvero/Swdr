@@ -3,7 +3,7 @@
   "framework": "vite",
   "outputDirectory": "dist",
   "git": {
-    "deploymentEnabled": { "release/swdr-v1.0.0": false }
+    "deploymentEnabled": { "release/swdr-v1.0.0": false, "codex/swdr-story-studio-rc": false }
   },
   "functions": {
     "api/team.ts": {

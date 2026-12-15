@@ -9,6 +9,7 @@ test('Series Intelligence and Editorial load their layout styles when opened dir
 
   await page.getByRole('button', { name: 'Open project The North Shore' }).click();
   await page.getByRole('button', { name: /^Series Intelligence/ }).click();
+  await page.locator('[aria-label="Series workspaces"]').getByRole('button', { name: 'Relationships', exact: true }).click();
   const webRegion = page.getByRole('region', { name: 'Relationship web' });
   const inspector = page.getByRole('complementary', { name: 'Selected character' });
   await expect(webRegion).toBeVisible();

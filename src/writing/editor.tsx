@@ -3,15 +3,19 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } fr
 import {
   BookOpen, Check, ChevronDown, CircleCheck, MessageSquarePlus, NotebookPen, Columns2, Expand, List, MessageSquareText, Printer, Redo2, Replace, Search, Undo2, X
 } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { baseKeymap, toggleMark } from 'prosemirror-commands';
 import { closeHistory, history, redo, redoDepth, undo, undoDepth } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { EditorState, Plugin, Selection, TextSelection } from 'prosemirror-state';
-import { EditorView } from 'prosemirror-view';
+import { DecorationSet, EditorView } from 'prosemirror-view';
+import { profile } from './profile';
+import { useWritingDisplay } from './display';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Kbd } from '@astryxdesign/core/Kbd';
+import { bindAiInsertion } from '../ai/insert';
 import { sceneList } from '../model';
 import { newId } from '../model';
 import type { Block, BlockKind, DocumentModel, ScriptComment, SourceRef, WorkspaceViewProps } from '../model';
@@ -22,19 +26,26 @@ import { isStoryProject, storyWorkspaceTitle } from '../story/story-profile';
 import { WritingContext } from './writing-context';
 import { useScriptPrint } from './print';
 import { blocksToDoc, docToBlocks } from './pm/convert';
-import { ELEMENTS, ELEMENT_ORDER, shortcutLabel } from './pm/elements';
+import { ELEMENTS, ELEMENT_ORDER } from './pm/elements';
+import { getWritingSettings, ignoreKey, keyChord, platformLabel, useWritingSettings, writerCommandEvent, type WritingCommand } from './commands';
 import {
-  bracketPlugin, clipboardProps, cycleAlternate, commentAnchors, commentDecorations, commentsKey, commentsPlugin, currentElement, enterCommand, integrityPlugin, measurePages, pageDecorations, pagesKey,
+  bracketPlugin, clipboardProps, cycleAlternate, commentAnchors, commentDecorations, commentsKey, commentsPlugin, currentElement, enterCommand, inlineEdit, integrityPlugin, joinSegments, measurePages, pageDecorations, pagesKey,
   pagesPlugin, presentationPlugin, searchKey, searchPlugin, searchTransaction, setKind, tabCommand
 } from './pm/plugins';
-import { indexScript, suggest } from './pm/smarttype';
+import { suggest } from './pm/smarttype';
+import { indexProject } from './pm/project-index';
 import { schema } from './pm/schema';
+import { remoteTextUpdate } from './pm/remote';
 
 export interface WritingProps extends WorkspaceViewProps {
   target?: SourceRef;
+  storyAsOf?: string;
+  storyScope?: import('../story/series-model').StoryScope;
   onFocusChange?: (focus: boolean) => void;
   toolbarEnd?: ReactNode;
   saveLabel?: string;
+  /** Give team sync a way to drain a burst of typing before merging a remote change. */
+  onPendingDraft?: (flush?: () => void) => void;
   /** Kept for callers; the project sidebar now carries Outline. */
   onOpenOutline?: () => void;
   /** Opens Series Intelligence (optionally straight into a character's dossier) for series projects. */
@@ -66,18 +77,27 @@ interface Popover {
 }
 
 export function WritingView(props: WritingProps) {
-  const { document, onDocumentChange, onFocusChange, saveLabel, toolbarEnd, readOnly, target } = props;
+  const { document, onDocumentChange, onFocusChange, onPendingDraft, toolbarEnd, readOnly, target } = props;
+  const [pendingDraft, setPendingDraft] = useState(false);
+  const saveLabel = pendingDraft ? 'Saving…' : props.saveLabel;
   const deferred = useDeferredValue(document);
-  const layout = useMemo(() => paginateDocument(deferred, { includeNotes: true }), [deferred]);
+  const layout = useMemo(() => profile('pagination', () => paginateDocument(deferred, { includeNotes: true })), [deferred]);
   const scenes = useMemo(() => sceneList(deferred), [deferred]);
   const print = useScriptPrint(document);
+  const { bindings } = useWritingSettings();
+  const shortcut = (id: WritingCommand) => platformLabel(bindings[id].key);
+  const flushDraft = useRef<() => void>(() => {});
+  const run = useRef<(id: WritingCommand) => void>(() => {});
 
   const mount = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const display = useWritingDisplay(view, scroller, props.onStatus);
+  const displayRef = useRef(display);
+  displayRef.current = display;
   const emitted = useRef<Block[]>(document.blocks);
-  const latest = useRef({ document, onDocumentChange, readOnly });
+  const latest = useRef({ document, onDocumentChange, readOnly, onPendingDraft });
   const popoverRef = useRef<Popover | null>(null);
   const dismissed = useRef('');
   const pageStarts = useRef<number[]>([0]);
@@ -93,12 +113,14 @@ export function WritingView(props: WritingProps) {
   const emittedComments = useRef<ScriptComment[] | undefined>(document.comments);
   const [focused, setFocused] = useState(false);
   const [finder, setFinder] = useState<{ open: boolean; replace: string }>({ open: false, replace: '' });
-  const [search, setSearch] = useState({ query: '', count: 0, current: 0 });
+  const [search, setSearch] = useState({ query: '', count: 0, current: 0, caseSensitive: false, wholeWord: false });
   const [popover, setPopoverState] = useState<Popover | null>(null);
   const [elementMenuOpen, setElementMenuOpen] = useState(false);
   const [notesSection, setNotesSection] = useState<'title' | undefined>();
   const [depth, setDepth] = useState({ undo: 0, redo: 0 });
   const [compact, setCompact] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const [phone, setPhone] = useState(false);
   const [page, setPage] = useState(1);
   const [caption, setCaption] = useState('');
   const [zoom, setZoomState] = useState(readZoom);
@@ -108,14 +130,26 @@ export function WritingView(props: WritingProps) {
   const compactRef = useRef(compact);
   compactRef.current = compact;
 
-  useLayoutEffect(() => { latest.current = { document, onDocumentChange, readOnly }; });
+  useLayoutEffect(() => { latest.current = { document, onDocumentChange, readOnly, onPendingDraft }; });
 
   const setPopover = useCallback((next: Popover | null) => {
     popoverRef.current = next;
     setPopoverState(next);
   }, []);
 
-  const scriptIndex = useMemo(() => indexScript(deferred.blocks, active.id), [deferred.blocks, active.id]);
+  // A role change can arrive without a single manuscript change. ProseMirror
+  // caches editability on each view update, so refresh it independently of text.
+  useLayoutEffect(() => {
+    view.current?.setProps({ editable: () => !latest.current.readOnly });
+    if (readOnly) {
+      setPopover(null);
+      setElementMenuOpen(false);
+    }
+  }, [readOnly, setPopover]);
+
+  const project = useDeferredValue(props.project);
+  const scriptIndex = useMemo(() => profile('indexing', () => indexProject(project, deferred, active.id, props.storyAsOf, props.storyScope)),
+    [project, deferred, active.id, props.storyAsOf, props.storyScope]);
   const indexRef = useRef(scriptIndex);
   indexRef.current = scriptIndex;
 
@@ -130,9 +164,9 @@ export function WritingView(props: WritingProps) {
     const run = () => {
       measureFrame.current = requestAnimationFrame(() => {
         const editor = view.current;
-        if (!editor || compactRef.current) return;
+        if (!editor || compactRef.current || displayRef.current.continuous) return;
         const contentHeight = (geometry.height - geometry.top - geometry.bottom) * PT;
-        pageStarts.current = measurePages(editor, contentHeight, geometry.top * PT, zoomRef.current / 100);
+        pageStarts.current = profile('pageGeometry', () => measurePages(editor, contentHeight, geometry.top * PT, zoomRef.current / 100));
       });
     };
     if (immediate) run();
@@ -154,12 +188,17 @@ export function WritingView(props: WritingProps) {
     setActiveMarks(previous => previous === styled ? previous : styled);
     const found2 = searchKey.getState(state);
     if (found2) setSearch(previous => previous.query === found2.query && previous.count === found2.matches.length && previous.current === found2.current
-      ? previous : { query: found2.query, count: found2.matches.length, current: found2.current });
+      && found2.caseSensitive === previous.caseSensitive && found2.wholeWord === previous.wholeWord
+      ? previous : { query: found2.query, count: found2.matches.length, current: found2.current, caseSensitive: found2.caseSensitive, wholeWord: found2.wholeWord });
 
     // SmartType: offered when the caret sits at the end of a heading, cue or transition.
     if (popoverRef.current?.mode === 'elements') return;
     const { selection } = state;
-    if (!found || !selection.empty || !editor.hasFocus() || latest.current.readOnly) { if (popoverRef.current) setPopover(null); return; }
+    if (!found || !['scene', 'character', 'transition'].includes(found.node.attrs.kind) ||
+        editor.composing || !selection.empty || !editor.hasFocus() || latest.current.readOnly) {
+      if (popoverRef.current) setPopover(null);
+      return;
+    }
     const text = found.node.textContent;
     const atEnd = selection.$from.parentOffset === found.node.content.size;
     const key = `${found.node.attrs.id}:${text}`;
@@ -175,18 +214,36 @@ export function WritingView(props: WritingProps) {
     });
   }, [setPopover]);
 
+  // A native whole-document movement can land in a non-editable page
+  // widget or skip offscreen content. Address the manuscript itself.
+  const moveToEdge = (end: boolean, extend = false): import('prosemirror-state').Command => (state, dispatch) => {
+    const edge = end ? Selection.atEnd(state.doc) : Selection.atStart(state.doc);
+    const selection = extend ? TextSelection.between(state.selection.$anchor, edge.$head) : edge;
+    dispatch?.(state.tr.setSelection(selection).scrollIntoView());
+    return true;
+  };
+
   // ------------------------------------------------------------ editor creation
   const plugins = useMemo(() => [
-    new Plugin({ props: { handleKeyDown: (editor, event) => { syncSelection(editor); return handlePopoverKey(editor, event); } } }),
-    keymap(elementKeys()),
+    new Plugin({ props: {
+      handleKeyDown(editor, event) {
+        syncSelection(editor);
+        const chord = keyChord(event);
+        if (chord) {
+          const command = getWritingSettings().byKey.get(chord);
+          if (!command) return false;
+          if (!event.repeat || command === 'undo' || command === 'redo') run.current(command);
+          return true;
+        }
+        if (event.altKey || event.ctrlKey || event.metaKey) return false;
+        return handlePopoverKey(editor, event);
+      }
+    } }),
+    keymap({ Enter: enterCommand, 'Shift-Enter': enterCommand, Tab: tabCommand(false), 'Shift-Tab': tabCommand(true) }),
     keymap({
-      Enter: enterCommand,
-      'Shift-Enter': enterCommand,
-      Tab: tabCommand(false),
-      'Shift-Tab': tabCommand(true),
-      'Mod-z': undo,
-      'Mod-y': redo,
-      'Shift-Mod-z': redo
+      Backspace: joinSegments(true), Delete: joinSegments(false),
+      'Mod-Home': moveToEdge(false), 'Mod-End': moveToEdge(true),
+      'Mod-Shift-Home': moveToEdge(false, true), 'Mod-Shift-End': moveToEdge(true, true)
     }),
     keymap(baseKeymap),
     history({ newGroupDelay: 650 }),
@@ -197,23 +254,6 @@ export function WritingView(props: WritingProps) {
     commentsPlugin,
     pagesPlugin
   ], []);
-
-  function elementKeys() {
-    const keys: Record<string, (state: EditorState, dispatch?: EditorView['dispatch']) => boolean> = {};
-    for (const kind of ELEMENT_ORDER) {
-      const digit = ELEMENTS[kind].digit;
-      keys[`Mod-${digit}`] = setKind(kind);
-      keys[`Mod-Alt-${digit}`] = setKind(kind);
-    }
-    keys['Mod-e'] = (_state, dispatch) => { if (dispatch) openElementMenu(); return true; };
-    keys['Mod-Alt-ArrowDown'] = cycleAlternate(1);
-    keys['Mod-Alt-ArrowUp'] = cycleAlternate(-1);
-    keys['Mod-b'] = toggleMark(schema.marks.bold);
-    keys['Mod-i'] = toggleMark(schema.marks.italic);
-    keys['Mod-u'] = toggleMark(schema.marks.underline);
-    keys['Mod-Alt-m'] = (state, dispatch) => { if (state.selection.empty) return false; if (dispatch) addComment(); return true; };
-    return keys;
-  }
 
   function accept(editor: EditorView, choice: Popover['items'][number]) {
     const current = popoverRef.current;
@@ -247,13 +287,15 @@ export function WritingView(props: WritingProps) {
       return true;
     }
     if (event.key === 'Escape') {
+      event.stopPropagation();
       const found = currentElement(editor.state.selection.$from);
       if (found) dismissed.current = `${found.node.attrs.id}:${found.node.textContent}`;
       setPopover(null);
       return true;
     }
-    if (current.mode === 'elements' && /^[1-9]$/.test(event.key)) {
-      const kind = ELEMENT_ORDER.find(item => String(ELEMENTS[item].digit) === event.key);
+    if (current.mode === 'elements' && (/^[0-9]$/.test(event.key) || /^Digit[0-9]$/.test(event.code))) {
+      const digit = event.code.startsWith('Digit') ? event.code.slice(-1) : event.key;
+      const kind = ELEMENT_ORDER.find(item => String(ELEMENTS[item].digit) === digit);
       if (kind) accept(editor, { label: '', insert: kind });
       return true;
     }
@@ -263,13 +305,14 @@ export function WritingView(props: WritingProps) {
   function openElementMenu() {
     const editor = view.current;
     if (!editor || latest.current.readOnly) return;
+    editor.focus();
     const frame = scroller.current?.getBoundingClientRect();
     const coords = editor.coordsAtPos(editor.state.selection.from);
     const kind = currentElement(editor.state.selection.$from)?.node.attrs.kind as BlockKind | undefined;
     if (!frame) return;
     setPopover({
       mode: 'elements', from: 0,
-      items: ELEMENT_ORDER.map(item => ({ label: ELEMENTS[item].label, insert: item, hint: shortcutLabel(item) })),
+      items: ELEMENT_ORDER.map(item => ({ label: ELEMENTS[item].label, insert: item, hint: shortcut(item) })),
       index: Math.max(0, ELEMENT_ORDER.indexOf(kind ?? 'action')),
       x: coords.left - frame.left + (scroller.current?.scrollLeft ?? 0), y: coords.bottom - frame.top + (scroller.current?.scrollTop ?? 0) + 4
     });
@@ -277,7 +320,7 @@ export function WritingView(props: WritingProps) {
 
   useEffect(() => {
     if (!mount.current) return;
-    const state = EditorState.create({ doc: blocksToDoc(latest.current.document.blocks), plugins });
+    const state = EditorState.create({ doc: blocksToDoc(latest.current.document.blocks, true), plugins });
     let emitTimer: number | undefined;
     let dirty = false;
     const flushEmit = (ed: EditorView) => {
@@ -286,7 +329,7 @@ export function WritingView(props: WritingProps) {
       emitTimer = undefined;
       dirty = false;
       const { document: current, onDocumentChange: emit } = latest.current;
-      const blocks = docToBlocks(ed.state.doc, emitted.current, current.revisionLabel);
+      const blocks = profile('conversion', () => docToBlocks(ed.state.doc, emitted.current, current.revisionLabel));
       emitted.current = blocks;
       const comments = reanchor(current.comments, commentAnchors(ed.state));
       emittedComments.current = comments;
@@ -298,6 +341,8 @@ export function WritingView(props: WritingProps) {
           ...(lockedPages === working.lockedPages ? {} : { lockedPages })
         };
       });
+      latest.current.onPendingDraft?.();
+      setPendingDraft(false);
     };
 
     const editor: EditorView = new EditorView(mount.current, {
@@ -309,17 +354,34 @@ export function WritingView(props: WritingProps) {
         spellcheck: 'true'
       },
       ...clipboardProps,
+      nodeViews: {
+        segment() {
+          const dom = globalThis.document.createElement('section');
+          dom.className = 'swdr-segment';
+          return {
+            dom, contentDOM: dom,
+            // Only the reserved geometry style on the wrapper is ours.
+            ignoreMutation: mutation => mutation.target === dom && mutation.type === 'attributes' && mutation.attributeName === 'style'
+          };
+        }
+      },
       dispatchTransaction(tr) {
+        if (latest.current.readOnly && tr.docChanged && !tr.getMeta('swdr-external')) return;
         // Paste, cut and drop are always their own undo step.
         if (['paste', 'cut', 'drop'].includes(tr.getMeta('uiEvent'))) closeHistory(tr);
-        const prevChildCount = editor.state.doc.childCount;
-        const next = editor.state.apply(tr);
-        editor.updateState(next);
+        const next = profile('applyTransaction', () => editor.state.apply(tr));
+        profile('updateView', () => editor.updateState(next));
         if (tr.docChanged && !tr.getMeta('swdr-external')) {
-          dirty = true;
-          const structural = next.doc.childCount !== prevChildCount
+          const structural = !inlineEdit(tr)
             || Boolean(tr.getMeta('uiEvent'))
-            || Boolean(tr.getMeta('history$'));
+            || Boolean(tr.getMeta('history$'))
+            || Boolean(tr.getMeta('swdr-kind'));
+          if (!dirty && !structural) {
+            // The previous IndexedDB acknowledgement describes an older document.
+            setPendingDraft(true);
+            latest.current.onPendingDraft?.(() => flushEmit(editor));
+          }
+          dirty = true;
           if (structural) {
             flushEmit(editor);
           } else {
@@ -328,10 +390,13 @@ export function WritingView(props: WritingProps) {
           }
         }
         refreshUi(next, editor);
+        if (displayRef.current.typewriter && (tr.docChanged || tr.selectionSet)) displayRef.current.center();
         if (tr.getMeta(pagesKey)) measure(true);
         else if (tr.docChanged) measure(false);
       },
       handleDOMEvents: {
+        // Returning true here bypasses *all* ProseMirror keymaps, without cancelling native input.
+        keydown: (ed, event) => ed.composing || ignoreKey(event),
         // Clicking blank paper (a page gap or the empty foot of the last page) puts the
         // caret at the nearest writable position instead of inside a non-editable widget.
         mousedown: (_view, event) => {
@@ -361,11 +426,26 @@ export function WritingView(props: WritingProps) {
       }
     });
     const onPageHide = () => flushEmit(editor);
+    flushDraft.current = onPageHide;
+    const onCommand = (event: Event) => {
+      if (!editor.editable || editor.composing) return;
+      const id = (event as CustomEvent<WritingCommand>).detail;
+      if (!Object.hasOwn(getWritingSettings().bindings, id)) return;
+      editor.focus();
+      run.current(id);
+    };
+    editor.dom.addEventListener(writerCommandEvent, onCommand);
+    const onVisibility = () => { if (window.document.hidden) onPageHide(); };
+    window.document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
     view.current = editor;
+    const unbindAi = bindAiInsertion(editor, latest.current.document.id);
     emitted.current = latest.current.document.blocks;
     refreshUi(editor.state, editor);
     return () => {
+      unbindAi();
+      editor.dom.removeEventListener(writerCommandEvent, onCommand);
+      window.document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
       flushEmit(editor);
       window.clearTimeout(measureTimer.current);
@@ -381,15 +461,20 @@ export function WritingView(props: WritingProps) {
     if (!editor || document.blocks === emitted.current) return;
     emitted.current = document.blocks;
     const anchor = editor.state.selection.from;
-    const doc = blocksToDoc(document.blocks);
+    const doc = blocksToDoc(document.blocks, true);
+    const remote = onPendingDraft && remoteTextUpdate(editor.state, doc);
+    if (remote) {
+      if (remote.docChanged) editor.dispatch(remote);
+      return;
+    }
     let state = EditorState.create({ doc, plugins });
     const selection = Selection.near(state.doc.resolve(Math.min(anchor, state.doc.content.size - 1)));
     state = state.apply(state.tr.setSelection(selection).setMeta('swdr-external', true));
     editor.updateState(state);
-    editor.dispatch(editor.state.tr.setMeta(pagesKey, pageDecorations(editor.state.doc, layout.pages))
+    editor.dispatch(editor.state.tr.setMeta(pagesKey, display.continuous ? DecorationSet.empty : profile('pageDecorations', () => pageDecorations(editor.state.doc, layout.pages)))
       .setMeta(commentsKey, commentDecorations(editor.state.doc, document.comments ?? [], activeComment)).setMeta('swdr-external', true).setMeta('addToHistory', false));
     refreshUi(editor.state, editor);
-  }, [document.blocks, plugins, refreshUi, layout.pages]);
+  }, [document.blocks, plugins, refreshUi, layout.pages, onPendingDraft]);
 
   // Comments added, edited, resolved or deleted outside the text (the Comments panel).
   useEffect(() => {
@@ -407,27 +492,32 @@ export function WritingView(props: WritingProps) {
     if (!editor) return;
     // Most keystrokes move no page break; then the mapped widgets are already right and
     // replacing them would make ProseMirror diff every widget in the script.
-    const signature = pageSignature(layout.pages);
+    const signature = display.continuous ? 'continuous' : pageSignature(layout.pages);
     if (signature === breakSignature.current) return;
     breakSignature.current = signature;
-    editor.dispatch(editor.state.tr.setMeta(pagesKey, pageDecorations(editor.state.doc, layout.pages)).setMeta('swdr-external', true).setMeta('addToHistory', false));
-  }, [layout.pages, compact]);
+    editor.dispatch(editor.state.tr.setMeta(pagesKey, display.continuous ? DecorationSet.empty : profile('pageDecorations', () => pageDecorations(editor.state.doc, layout.pages))).setMeta('swdr-external', true).setMeta('addToHistory', false));
+  }, [layout.pages, compact, display.continuous]);
 
   // Re-render decorations that read document settings (scene numbering).
   useEffect(() => {
     const editor = view.current;
     if (editor) editor.dispatch(editor.state.tr.setMeta('swdr-external', true).setMeta('addToHistory', false));
-  }, [document.showSceneNumbers]);
+  }, [document.showSceneNumbers, bindings]);
 
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    const observer = new ResizeObserver(() => setCompact(element.clientWidth < Math.max(COMPACT_WIDTH * zoomRef.current / 100, 600)));
+    const observer = new ResizeObserver(() => {
+      setCompact(element.clientWidth < Math.max(COMPACT_WIDTH * zoomRef.current / 100, 600));
+      const width = toolbar.current?.clientWidth ?? element.clientWidth;
+      setNarrow(width < 1230);
+      setPhone(width < 450);
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => { measure(); }, [compact, measure, zoom]);
+  useEffect(() => { measure(); }, [compact, measure, zoom, display.continuous]);
 
   function setZoom(value: number) {
     setZoomState(value);
@@ -538,13 +628,13 @@ export function WritingView(props: WritingProps) {
     let index = 0;
     pageStarts.current.forEach((start, position) => { if (start <= offset) index = position; });
     setPage(previous => previous === index + 1 ? previous : index + 1);
-    if (popoverRef.current) setPopover(null);
+    if (popoverRef.current && !display.typewriter) setPopover(null);
   }
 
   // ------------------------------------------------------------ commands from chrome
   function changeKind(kind: BlockKind) {
     const editor = view.current;
-    if (!editor) return;
+    if (!editor?.editable || editor.composing) return;
     setKind(kind)(editor.state, editor.dispatch);
     setCaption(ELEMENTS[kind].label);
     editor.focus();
@@ -598,7 +688,7 @@ export function WritingView(props: WritingProps) {
     const state = editor && searchKey.getState(editor.state);
     if (!editor || readOnly || !state?.matches.length) return;
     const targets = all ? state.matches : [state.matches[state.current]];
-    const tr = editor.state.tr;
+    const tr = closeHistory(editor.state.tr);
     for (const match of [...targets].reverse()) {
       if (finder.replace) tr.insertText(finder.replace, match.from, match.to);
       else tr.delete(match.from, match.to);
@@ -609,18 +699,79 @@ export function WritingView(props: WritingProps) {
     requestAnimationFrame(() => globalThis.document.querySelector<HTMLInputElement>('#swdr-find-input')?.focus());
   }
 
+  function openFinder(replaceMode: boolean) {
+    const selected = view.current?.state.selection;
+    if (selected && !selected.empty && selected.$from.sameParent(selected.$to)) {
+      updateSearch(selected.$from.parent.textBetween(selected.$from.parentOffset, selected.$to.parentOffset));
+    }
+    setFinder(previous => ({ ...previous, open: true }));
+    const id = replaceMode && !readOnly ? '#swdr-replace-input' : '#swdr-find-input';
+    requestAnimationFrame(() => globalThis.document.querySelector<HTMLInputElement>(id)?.select());
+  }
+
+  // The keymap stays mounted. Menus, the palette and live key bindings all address this same command.
+  run.current = id => {
+    const editor = view.current;
+    if (!editor || editor.composing) return;
+    setPopover(null);
+    const kind = bindings[id].element;
+    if (kind) { changeKind(kind); return; }
+    switch (id) {
+      case 'find': case 'replace': openFinder(id === 'replace'); return;
+      case 'focus': setFocus(!focused); return;
+      case 'print':
+        flushSync(() => flushDraft.current());
+        print.requestPrint();
+        return;
+      case 'export': {
+        flushSync(() => {
+          flushDraft.current();
+          if (focused) { setFocused(false); onFocusChange?.(false); }
+        });
+        const menu = toolbar.current?.querySelector<HTMLDetailsElement>('details.export-actions');
+        if (!menu) { props.onStatus('Export is unavailable in this workspace.'); return; }
+        menu.open = true;
+        menu.querySelector('button')?.focus();
+        return;
+      }
+    }
+    if (!editor.editable) return;
+    switch (id) {
+      case 'save': flushDraft.current(); setCaption('Local save requested.'); break;
+      case 'undo': case 'redo': runHistory(id); break;
+      case 'menu': openElementMenu(); break;
+      case 'comment':
+        flushSync(() => {
+          flushDraft.current();
+          if (focused) { setFocused(false); onFocusChange?.(false); }
+        });
+        addComment();
+        break;
+      case 'previousAlternate': case 'nextAlternate':
+        cycleAlternate(id === 'nextAlternate' ? 1 : -1)(editor.state, editor.dispatch);
+        break;
+      case 'bold': case 'italic': case 'underline':
+        toggleMark(schema.marks[id])(editor.state, editor.dispatch);
+        editor.focus();
+        break;
+    }
+  };
+
   function shellKeys(event: ReactKeyboardEvent<HTMLElement>) {
-    const modifier = event.metaKey || event.ctrlKey;
-    const key = event.key.toLowerCase();
-    if (modifier && key === 'f' && !event.shiftKey) {
+    // ProseMirror claims Escape on keydown even with no popup. Let the shell dismiss its own panels.
+    if ((event.key !== 'Escape' && ignoreKey(event.nativeEvent)) || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || view.current?.composing) return;
+    const chord = keyChord(event.nativeEvent);
+    const command = chord && getWritingSettings().byKey.get(chord);
+    const target = event.target as HTMLElement;
+    if (command && ['find', 'replace', 'focus', 'print', 'export', 'save'].includes(command)
+      && !target.closest('textarea, input, select, [role="dialog"]')) {
       event.preventDefault();
-      setFinder(previous => ({ ...previous, open: true }));
-      requestAnimationFrame(() => globalThis.document.querySelector<HTMLInputElement>('#swdr-find-input')?.select());
+      run.current(command);
       return;
     }
-    if (modifier && event.shiftKey && key === 'f') {
-      event.preventDefault();
-      setFocus(!focused);
+    if (event.key === 'Escape' && target.closest('details.export-actions[open]')) {
+      target.closest('details')?.removeAttribute('open');
+      view.current?.focus();
       return;
     }
     if (event.key === 'Escape' && !popoverRef.current) {
@@ -637,26 +788,45 @@ export function WritingView(props: WritingProps) {
 
   const activeBlock = document.blocks.find(block => block.id === active.id) ?? document.blocks[0];
   // Menu item trees are rebuilt only when what they show changes, not on every keystroke.
-  const changeKindRef = useRef(changeKind);
-  changeKindRef.current = changeKind;
   const setZoomRef = useRef(setZoom);
   setZoomRef.current = setZoom;
   const elementItems = useMemo(() => [{
     type: 'section' as const, title: 'Tab to switch', id: 'elements',
     items: ELEMENT_ORDER.map(kind => ({
       id: kind, label: ELEMENTS[kind].label,
-      endContent: <span className="swdr-w-menu-key">{kind === active.kind && <Check size={14} aria-label="Current element" />}<Kbd keys={`mod+alt+${ELEMENTS[kind].digit}`} /></span>,
-      onClick: () => { changeKindRef.current(kind); requestAnimationFrame(() => view.current?.focus()); }
+      endContent: <span className="swdr-w-menu-key">{kind === active.kind && <Check size={14} aria-label="Current element" />}<Kbd keys={bindings[kind].key} /></span>,
+      onClick: () => { run.current(kind); requestAnimationFrame(() => view.current?.focus()); }
     }))
-  }], [active.kind]);
+  }], [active.kind, bindings]);
   const zoomItems = useMemo(() => ZOOM_LEVELS.map(level => ({
     id: String(level), label: `${level}%`, endContent: level === zoom ? <Check size={14} aria-label="Current zoom" /> : undefined, onClick: () => setZoomRef.current(level)
   })), [zoom]);
-  const styles = { '--swdr-paper-width': `${geometry.width * PT}px` } as CSSProperties;
+  function changeDisplay(toggle: () => void) {
+    toggle();
+    requestAnimationFrame(() => { view.current?.focus(); if (displayRef.current.typewriter) displayRef.current.center(); });
+  }
+  const viewItems = [
+    { id: 'layout', label: display.continuous ? 'Paginated view' : 'Continuous view', onClick: () => changeDisplay(display.toggleContinuous) },
+    { id: 'typewriter', label: display.typewriter ? 'Stop typewriter scrolling' : 'Typewriter scrolling', onClick: () => changeDisplay(display.toggleTypewriter) },
+    ...(globalThis.document.fullscreenEnabled ? [{ id: 'fullscreen', label: display.fullScreen ? 'Exit full screen' : 'Full screen', onClick: () => void display.toggleFullScreen() }] : []),
+    { id: 'print', label: 'Print', endContent: <Kbd keys={bindings.print.key} />, onClick: () => run.current('print') }
+  ];
+  const viewMenu = <DropdownMenu
+    menuWidth={230}
+    menuMaxHeight={490}
+    button={{ label: `${zoom}%`, variant: 'ghost', size: 'sm', tooltip: 'View, zoom and print' }}
+    items={[{ type: 'section', title: 'View', items: viewItems }, { type: 'section', title: 'Zoom', items: zoomItems }]}
+  />;
+  const currentPage = useMemo(() => {
+    if (!display.continuous && !compact) return page;
+    const index = layout.pages.filter(sheet => !sheet.titlePage).findIndex(sheet => sheet.lines.some(line => line.blockId === active.id));
+    return index + 1;
+  }, [display.continuous, compact, page, layout.pages, active.id]);
+  const styles = { '--swdr-paper-width': `${geometry.width * PT}px`, '--swdr-zoom': zoom / 100 } as CSSProperties;
   const heading = document.kind === 'stageplay' ? 'Stageplay editor' : 'Manuscript editor';
 
   return (
-    <section className={`swdr-writing ${focused ? 'swdr-writing-focus' : ''}`} style={styles} onKeyDown={shellKeys} aria-label={heading}>
+    <section className={`swdr-writing ${focused ? 'swdr-writing-focus' : ''}`} style={styles} onKeyDown={shellKeys} data-active-block-id={active.id} aria-label={heading}>
       {!focused && <div className="swdr-write-toolbar" ref={toolbar} role="toolbar" aria-label="Writing tools">
         <h1 className="swdr-sr">{document.title}</h1>
         <DropdownMenu
@@ -670,28 +840,24 @@ export function WritingView(props: WritingProps) {
           </button>}
           items={elementItems}
         />
-        <IconButton label="Undo" tooltip="Undo (Ctrl+Z)" icon={<Undo2 size={16} />} variant="ghost" size="sm" isDisabled={readOnly || !depth.undo} onClick={() => runHistory('undo')} />
-        <IconButton label="Redo" tooltip="Redo (Ctrl+Shift+Z)" icon={<Redo2 size={16} />} variant="ghost" size="sm" isDisabled={readOnly || !depth.redo} onClick={() => runHistory('redo')} />
+        <IconButton label="Undo" tooltip={`Undo (${shortcut('undo')})`} icon={<Undo2 size={16} />} variant="ghost" size="sm" isDisabled={readOnly || !depth.undo} onClick={() => runHistory('undo')} />
+        <IconButton label="Redo" tooltip={`Redo (${shortcut('redo')})`} icon={<Redo2 size={16} />} variant="ghost" size="sm" isDisabled={readOnly || !depth.redo} onClick={() => runHistory('redo')} />
         <span className="swdr-w-divider" aria-hidden="true" />
-        {([['bold', 'Bold', 'B', 'mod+b'], ['italic', 'Italic', 'I', 'mod+i'], ['underline', 'Underline', 'U', 'mod+u']] as const).map(([mark, label, glyph]) =>
-          <button key={mark} type="button" className={`swdr-w-mark swdr-w-mark-${mark}`} aria-label={label} title={`${label} (${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+'}${glyph})`}
+        {([['bold', 'Bold', 'B'], ['italic', 'Italic', 'I'], ['underline', 'Underline', 'U']] as const).map(([mark, label, glyph]) =>
+          <button key={mark} type="button" className={`swdr-w-mark swdr-w-mark-${mark}`} aria-label={label} title={`${label} (${shortcut(mark)})`}
             aria-pressed={activeMarks.split(' ').includes(mark)} disabled={readOnly} onMouseDown={event => event.preventDefault()}
-            onClick={() => { const editor = view.current; if (editor) { toggleMark(schema.marks[mark])(editor.state, editor.dispatch); editor.focus(); } }}>{glyph}</button>)}
-        {active.kind === 'character' && !readOnly && <Button label="Dual" variant="ghost" size="sm" icon={<Columns2 size={15} />} tooltip="Pair this speech with the next one" onClick={toggleDual} />}
-        <IconButton label="Add comment" tooltip="Comment on the selected words (Ctrl+Alt+M)" icon={<MessageSquarePlus size={16} />} variant="ghost" size="sm"
+            onClick={() => run.current(mark)}>{glyph}</button>)}
+        {active.kind === 'character' && !readOnly && <Button label="Dual" isIconOnly={narrow} variant="ghost" size="sm" icon={<Columns2 size={15} />} tooltip="Pair this speech with the next one" onClick={toggleDual} />}
+        <IconButton label="Add comment" tooltip={`Comment on the selected words (${shortcut('comment')})`} icon={<MessageSquarePlus size={16} />} variant="ghost" size="sm"
           isDisabled={readOnly || !hasSelection} onClick={addComment} />
-        <DropdownMenu
-          menuWidth={120}
-          button={{ label: `${zoom}%`, variant: 'ghost', size: 'sm', tooltip: 'Zoom' }}
-          items={zoomItems}
-        />
-        <span className="swdr-write-save"><CircleCheck size={14} aria-hidden="true" /> {saveLabel || 'Local draft'}</span>
-        <IconButton label="Find and replace" tooltip="Find and replace (Ctrl+F)" icon={<Search size={16} />} variant="ghost" size="sm"
+        {!phone && viewMenu}
+        <i className="swdr-w-tools-gap" aria-hidden="true" />
+        <IconButton label="Find and replace" tooltip={`Find and replace (${shortcut('find')})`} icon={<Search size={16} />} variant="ghost" size="sm"
           onClick={() => { setFinder(previous => ({ ...previous, open: !previous.open })); requestAnimationFrame(() => globalThis.document.querySelector<HTMLInputElement>('#swdr-find-input')?.focus()); }} />
-        <Button label="Scenes" variant={drawer === 'scenes' ? 'secondary' : 'ghost'} size="sm" icon={<List size={16} />} onClick={() => setDrawer(previous => previous === 'scenes' ? null : 'scenes')} />
+        <Button label="Scenes" isIconOnly={narrow} tooltip="Scenes" variant={drawer === 'scenes' ? 'secondary' : 'ghost'} size="sm" icon={<List size={16} />} onClick={() => setDrawer(previous => previous === 'scenes' ? null : 'scenes')} />
         {isStoryProject(props.project) && (
           <Button
-            label={storyWorkspaceTitle(props.project.kind)}
+            label={storyWorkspaceTitle(props.project.kind)} isIconOnly={narrow}
             tooltip={`Open ${storyWorkspaceTitle(props.project.kind)} sidebar (characters, relationships & open questions)`}
             variant={drawer === 'story' ? 'secondary' : 'ghost'}
             size="sm"
@@ -705,14 +871,18 @@ export function WritingView(props: WritingProps) {
             onClick={() => setDrawer(previous => previous === 'comments' ? null : 'comments')} />
           {openComments.length > 0 && <span className="swdr-w-count" aria-hidden="true">{openComments.length}</span>}
         </span>
-        <Button label="Focus" variant="secondary" size="sm" icon={<Expand size={14} />} tooltip="Focus mode (Ctrl+Shift+F)" onClick={() => setFocus(true)} />
+        <Button label="Focus" isIconOnly={narrow} variant="secondary" size="sm" icon={<Expand size={14} />} tooltip={`Focus mode (${shortcut('focus')})`} onClick={() => setFocus(true)} />
         {toolbarEnd || <Button label="Print" variant="secondary" size="sm" icon={<Printer size={14} />} onClick={print.requestPrint} />}
       </div>}
 
       {finder.open && <div className="swdr-finder" role="search" aria-label="Find and replace">
         <label className="swdr-sr" htmlFor="swdr-find-input">Find</label>
         <input id="swdr-find-input" placeholder="Find in script" value={search.query} onChange={event => updateSearch(event.target.value)}
-          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); step(event.shiftKey ? -1 : 1); } }} />
+          onKeyDown={event => { if (!ignoreKey(event.nativeEvent) && event.key === 'Enter') { event.preventDefault(); step(event.shiftKey ? -1 : 1); } }} />
+        <button type="button" aria-pressed={search.caseSensitive} aria-label="Match case" title="Match case" className="swdr-w-quiet"
+          onClick={() => { const ed = view.current; if (ed) ed.dispatch(searchTransaction(ed.state, { caseSensitive: !search.caseSensitive, current: 0 })); }}>Aa</button>
+        <button type="button" aria-pressed={search.wholeWord} aria-label="Whole words" title="Whole words" className="swdr-w-quiet"
+          onClick={() => { const ed = view.current; if (ed) ed.dispatch(searchTransaction(ed.state, { wholeWord: !search.wholeWord, current: 0 })); }}>ab</button>
         <span className="swdr-finder-count" aria-live="polite">{search.query ? (search.count ? `${search.current + 1} of ${search.count}` : 'No matches') : ''}</span>
         <button type="button" className="swdr-w-quiet" aria-label="Previous match" onClick={() => step(-1)} disabled={!search.count}>‹</button>
         <button type="button" className="swdr-w-quiet" aria-label="Next match" onClick={() => step(1)} disabled={!search.count}>›</button>
@@ -726,7 +896,7 @@ export function WritingView(props: WritingProps) {
       </div>}
 
       <div className="swdr-w-stage">
-        <div ref={scroller} className={`swdr-manuscript-scroll ${compact ? 'swdr-compact' : ''}`} onScroll={onScroll}
+        <div ref={scroller} className={`swdr-manuscript-scroll ${compact ? 'swdr-compact' : ''} ${display.continuous ? 'swdr-continuous' : ''} ${display.typewriter ? 'swdr-typewriter' : ''}`} onScroll={onScroll}
           role="region" aria-label="Manuscript pages" tabIndex={0}>
           {titleSheet && <button type="button" className={`swdr-sheet swdr-title-sheet swdr-sheet-${document.paper}`} style={compact ? undefined : { zoom: zoom / 100 }}
             aria-label="Title page. Edit title page details" onClick={() => { setNotesSection('title'); setDrawer('notes'); }}>
@@ -762,7 +932,7 @@ export function WritingView(props: WritingProps) {
         </aside>}
         {!focused && drawer === 'comments' && <aside className="swdr-w-drawer swdr-w-context swdr-w-comments" aria-label="Comments">
           <div className="swdr-w-drawer-head"><h2>Comments <small>{openComments.length}</small></h2><button className="swdr-w-quiet" aria-label="Close comments" onClick={() => setDrawer(null)}><X size={17} /></button></div>
-          {!orderedComments.length && <p>Select words in the script and choose <strong>Add comment</strong> (<Kbd keys="mod+alt+m" />) to leave a note on that passage.</p>}
+          {!orderedComments.length && <p>Select words in the script and choose <strong>Add comment</strong> (<Kbd keys={bindings.comment.key} />) to leave a note on that passage.</p>}
           {orderedComments.length > openComments.length && <label className="swdr-w-check swdr-w-resolved-toggle"><input type="checkbox" checked={showResolved} onChange={event => setShowResolved(event.target.checked)} /> Show resolved ({orderedComments.length - openComments.length})</label>}
           <ol className="swdr-comment-list">{orderedComments.filter(comment => showResolved || !comment.resolved).map(comment => <li key={comment.id}
             className={`swdr-comment-card${comment.id === activeComment ? ' is-current' : ''}${comment.resolved ? ' is-resolved' : ''}`}>
@@ -787,6 +957,8 @@ export function WritingView(props: WritingProps) {
             project={props.project}
             document={document}
             activeBlockId={active.id}
+            storyAsOf={props.storyAsOf}
+            storyScope={props.storyScope}
             onOpenSource={props.onOpenSource}
             onOpenSeries={props.onOpenSeries}
             onClose={() => setDrawer(null)}
@@ -796,10 +968,12 @@ export function WritingView(props: WritingProps) {
       </div>
 
       <footer className="swdr-write-footer">
-        <span className="swdr-w-page-control"><span>Page {Math.min(page, pageCount) || 1} of {pageCount || 1}</span><span aria-hidden="true">·</span><span className="swdr-w-words">{words.toLocaleString()} words</span><span aria-hidden="true">·</span><span className="swdr-w-element-name">{ELEMENTS[active.kind]?.label}</span></span>
+        <span className="swdr-w-page-control"><span>Page {Math.min(currentPage, pageCount) || 1} of {pageCount || 1}</span><span aria-hidden="true">·</span><span className="swdr-w-words">{words.toLocaleString()} words</span><span aria-hidden="true">·</span><span className="swdr-w-element-name">{ELEMENTS[active.kind]?.label}</span></span>
         <span className="swdr-sr" role="status">{caption}</span>
+        {!focused && phone && viewMenu}
+        {!focused && <span className="swdr-write-save"><CircleCheck size={14} aria-hidden="true" /> {saveLabel || 'Local draft'}</span>}
         <span>{focused ? <><span>{saveLabel || 'Local draft'}</span><button type="button" className="swdr-w-quiet" onClick={() => setFocus(false)}>Esc to exit focus</button></>
-          : <>{readOnly ? 'Read only' : document.revisionLabel || 'Draft'} <span aria-hidden="true">·</span> {document.paper === 'a4' ? 'A4' : 'Letter'}<span className="swdr-w-hint"><span aria-hidden="true"> · </span><button type="button" className="swdr-w-link-quiet" onClick={openElementMenu} disabled={readOnly}>Element menu <Kbd keys="mod+e" /></button></span></>}</span>
+          : <>{readOnly ? 'Read only' : document.revisionLabel || 'Draft'} <span aria-hidden="true">·</span> {document.paper === 'a4' ? 'A4' : 'Letter'}<span className="swdr-w-hint"><span aria-hidden="true"> · </span><button type="button" className="swdr-w-link-quiet" onClick={openElementMenu} disabled={readOnly}>Element menu <Kbd keys={bindings.menu.key} /></button></span></>}</span>
       </footer>
       {print.output}
     </section>
@@ -817,7 +991,7 @@ function syncSelection(editor: EditorView) {
   if (!dom || !dom.anchorNode || !dom.focusNode || !editor.dom.contains(dom.anchorNode) || !editor.dom.contains(dom.focusNode)) return;
   try {
     const anchor = editor.posAtDOM(dom.anchorNode, dom.anchorOffset);
-    const head = editor.posAtDOM(dom.focusNode, dom.focusOffset);
+    const head = dom.isCollapsed ? anchor : editor.posAtDOM(dom.focusNode, dom.focusOffset);
     const { selection } = editor.state;
     if (selection.anchor === anchor && selection.head === head) return;
     const $anchor = editor.state.doc.resolve(anchor);

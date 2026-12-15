@@ -1,0 +1,2542 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "swdr-1.0.0-local-rc-portable-pwa.zip",
+      "version": "1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fad3cce127d1e274c48fa8ac4f8dd23dcdfb3bf02fc69e6f8f45c29bb61a2bce"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "astryxdesign-core@0.7.16",
+      "name": "@astryxdesign/core",
+      "version": "0.7.16",
+      "purl": "pkg:npm/%40astryxdesign/core@0.7.16",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@astryxdesign/core/-/core-0.7.16.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/@astryxdesign/core"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dc51501883a245573396b06d447fcf9b84d0c25e855530a432119f96355cc63181635009e32871e9f4459cfecdc3f5a36a2735be77b64db27b1d6d34777bcad9"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "astryxdesign-theme-neutral@0.7.16",
+      "name": "@astryxdesign/theme-neutral",
+      "version": "0.7.16",
+      "purl": "pkg:npm/%40astryxdesign/theme-neutral@0.7.16",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@astryxdesign/theme-neutral/-/theme-neutral-0.7.16.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/@astryxdesign/theme-neutral"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e2d8d5beb2fd54cda3a5f4dc78e4676169d1f5f8928fddecb00528efce9898e0e5387a1922cd5bfda09c982971af45547465616b8cb7dc3a42aa8bad9b017c0d"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fflate@0.7.5",
+      "name": "fflate",
+      "version": "0.7.5",
+      "purl": "pkg:npm/fflate@0.7.5",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/fflate/-/fflate-0.7.5.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/fflate"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4227987fffdc8aceb2c07362e6a5b5f8f5cf4386c2f9754902d4b801720c2fc3fbe86ae81223b19bfa10b67d5fd36524258d7e2ac5cc25c0be476bff120e06de"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fontsource-courier-prime@5.3.0",
+      "name": "@fontsource/courier-prime",
+      "version": "5.3.0",
+      "purl": "pkg:npm/%40fontsource/courier-prime@5.3.0",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@fontsource/courier-prime/-/courier-prime-5.3.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/@fontsource/courier-prime"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2888b5938546d56bfefc21a96f5014a4b914b8e01003ace6bed86ac4e646374015f011204206caeea02daaebf5e33b012406356dbe411c811b59514b804361d3"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "formatjs-fast-memoize@3.1.7",
+      "name": "@formatjs/fast-memoize",
+      "version": "3.1.7",
+      "purl": "pkg:npm/%40formatjs/fast-memoize@3.1.7",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@formatjs/fast-memoize/-/fast-memoize-3.1.7.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/@formatjs/fast-memoize"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cd77e12e9bc0e93efe79f76df492db070674d2d4fb36c04c0d59c3bbcae91de34dbfc29f45900ca368241b493d94afcdcdcfffde427da489ac7ee2719372a150"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "formatjs-icu-messageformat-parser@3.5.18",
+      "name": "@formatjs/icu-messageformat-parser",
+      "version": "3.5.18",
+      "purl": "pkg:npm/%40formatjs/icu-messageformat-parser@3.5.18",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@formatjs/icu-messageformat-parser/-/icu-messageformat-parser-3.5.18.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/@formatjs/icu-messageformat-parser"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c17d5e7dc2fc77b2b941aa4e4d1b0ffce2d303f929c1ee0bc2a5b23710cd839891b3c8bd8c96c2cb10793fc8dce0a396e6888bcf3d8326bf81458e71315f7e6c"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "formatjs-icu-skeleton-parser@2.1.11",
+      "name": "@formatjs/icu-skeleton-parser",
+      "version": "2.1.11",
+      "purl": "pkg:npm/%40formatjs/icu-skeleton-parser@2.1.11",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@formatjs/icu-skeleton-parser/-/icu-skeleton-parser-2.1.11.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/@formatjs/icu-skeleton-parser"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8fc71498e273560907b92d10890ea06bbe942282ce15200c5a1b3b699273b47dda01d08e004eafa42f0a56f141e1c535d0e374cb6ff9a0e5663c9e37b36953c0"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "intl-messageformat@11.2.15",
+      "name": "intl-messageformat",
+      "version": "11.2.15",
+      "purl": "pkg:npm/intl-messageformat@11.2.15",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/intl-messageformat/-/intl-messageformat-11.2.15.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/intl-messageformat"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5b854dcadb17c96816e65bd57219ac6fdc60039ad22aaa1f96edff210f540ad074cf847e071f4ca04930153ffedf444297f2b35281f440619ef65a691794aebd"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "lucide-react@0.468.0",
+      "name": "lucide-react",
+      "version": "0.468.0",
+      "purl": "pkg:npm/lucide-react@0.468.0",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lucide-react/-/lucide-react-0.468.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/lucide-react"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ea4a184619ccd8dd0619921d5f349e88dc20bafd60b7f1408d93a23e5efaae8062df12845dae1699fa71810c134cbe0a8a95e379fae77f7a15e08b18862e0914"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "lucide-react@1.74.0",
+      "name": "lucide-react",
+      "version": "1.74.0",
+      "purl": "pkg:npm/lucide-react@1.74.0",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lucide-react/-/lucide-react-1.74.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/@astryxdesign/theme-neutral/node_modules/lucide-react"
+        },
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/@astryxdesign/theme-stone/node_modules/lucide-react"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "03576822cff57e3d569cf6ed213ed646233a2afc3935483e06d9283a1dd2869af8a1bc120d5b7a5b108470d1f9e845a9af3b82a0a95ed4e17446a224a23c0bd4"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "orderedmap@2.1.1",
+      "name": "orderedmap",
+      "version": "2.1.1",
+      "purl": "pkg:npm/orderedmap@2.1.1",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/orderedmap/-/orderedmap-2.1.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/orderedmap"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4ef016c62d270ded63febb4c7167088fde3e15f7ba9fbce1a30df7878d122b19ac9a8cece9dcff7be11a8f299fa0570777bb31367f321ccf3cdfdba2c4c395ea"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "prosemirror-commands@1.7.2",
+      "name": "prosemirror-commands",
+      "version": "1.7.2",
+      "purl": "pkg:npm/prosemirror-commands@1.7.2",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-commands/-/prosemirror-commands-1.7.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/prosemirror-commands"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "aba43ab33c6a76ef5777a11c74ab2a5e086ee6741d653a41e10f72774e1645ceff8edefaddefeb4fad0ec21d0bd46618f93e3aa39ac3fbd944377e9d652e37b7"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "prosemirror-history@1.5.1",
+      "name": "prosemirror-history",
+      "version": "1.5.1",
+      "purl": "pkg:npm/prosemirror-history@1.5.1",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-history/-/prosemirror-history-1.5.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/prosemirror-history"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a279709ea2af82d160eacad93a60ce021940cb51481d0a4e131391c9b5f44be0ef25ea44e6d3c02eb07d8867adff6b2aaaaade9529c1d743a888e26a02fbb60c"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "prosemirror-keymap@1.2.3",
+      "name": "prosemirror-keymap",
+      "version": "1.2.3",
+      "purl": "pkg:npm/prosemirror-keymap@1.2.3",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-keymap/-/prosemirror-keymap-1.2.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/prosemirror-keymap"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e07b9c465a622ddd483d041736a7a8f35046b6463c022e6c98784a5bd8e33ca45cdb0408c64b20ec7975b5323621f4f607f2e05fa6df62f5f1129265eda2982b"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "prosemirror-model@1.25.13",
+      "name": "prosemirror-model",
+      "version": "1.25.13",
+      "purl": "pkg:npm/prosemirror-model@1.25.13",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-model/-/prosemirror-model-1.25.13.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/prosemirror-model"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3250cc5868d85da60e78288ed7b8dcc9b9ed08eccf9cdfbded4d3cd3d91ed90b203edc56de7e7fb03e992b224e35480cc3588ff77a216538de2a39d127b2fa91"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "prosemirror-state@1.4.4",
+      "name": "prosemirror-state",
+      "version": "1.4.4",
+      "purl": "pkg:npm/prosemirror-state@1.4.4",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-state/-/prosemirror-state-1.4.4.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/prosemirror-state"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ea38981c7d822066c27e7c5d1db5d9d7683248563f7f3fee959137df71ba6cfa8867817e4d7a3d89f891f3a9c01e95a77e836339bde8e444a2ec9f14cf58d71f"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "prosemirror-transform@1.12.6",
+      "name": "prosemirror-transform",
+      "version": "1.12.6",
+      "purl": "pkg:npm/prosemirror-transform@1.12.6",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-transform/-/prosemirror-transform-1.12.6.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/prosemirror-transform"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "369a2dd2e2104c339b6c32c28b0dd351cd3c1084f58cd72a6ee69d1becb94f88d3fb834df1fe3a00fe61ff1fbac04fbeabb35c5bcfbea01bdcd4cd305ef143fe"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "prosemirror-view@1.42.9",
+      "name": "prosemirror-view",
+      "version": "1.42.9",
+      "purl": "pkg:npm/prosemirror-view@1.42.9",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-view/-/prosemirror-view-1.42.9.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/prosemirror-view"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6ca6dfcde2993aed87d89414d93689998bba101728af75671884788d1df571b12dd73b549df501e9b286575f9f27338976b55647eb51534db4f33337a10c78c0"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "react-dom@19.3.1",
+      "name": "react-dom",
+      "version": "19.3.1",
+      "purl": "pkg:npm/react-dom@19.3.1",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/react-dom"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6346c0473e77961102d4d302012b34fe3f9f681ff3aaddd1f21a6f8357bcfbad59549e142f451d0b87016d77d931c22e86b7e07882d32def9978109abd03ed29"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "react@19.3.1",
+      "name": "react",
+      "version": "19.3.1",
+      "purl": "pkg:npm/react@19.3.1",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/react/-/react-19.3.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/react"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "40d85676dee7ae05565901b9f10b86b004778efdc76dee266f8bf3ef0d9cb271dabdc89926075ad423cd6a5745e9e571bfdd2e7778d45e92a51cbebd80edfccb"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "rope-sequence@1.3.4",
+      "name": "rope-sequence",
+      "version": "1.3.4",
+      "purl": "pkg:npm/rope-sequence@1.3.4",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/rope-sequence/-/rope-sequence-1.3.4.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/rope-sequence"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "513e440ded9cbb613fe8ee22814af93d216cdb79efbee9227161f1e869ce3e51c08a261bccdb824500ae89474725072a29a94b2a5ad82678d8d32486b173505d"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "scheduler@0.28.0",
+      "name": "scheduler",
+      "version": "0.28.0",
+      "purl": "pkg:npm/scheduler@0.28.0",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/scheduler/-/scheduler-0.28.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/scheduler"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8eea2b7c2988908c3cb53fa9e415d29ba3c98d017fc9c11898acb3511088b7f45a64884bf8fba56d0f58bb6cf51dd3890dda834e5c40d7ec4a0661d726c73303"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "stylexjs-stylex@0.19.2",
+      "name": "@stylexjs/stylex",
+      "version": "0.19.2",
+      "purl": "pkg:npm/%40stylexjs/stylex@0.19.2",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@stylexjs/stylex/-/stylex-0.19.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/@stylexjs/stylex"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9747d184e059e2b1626741a7b584a5a789583b974f4f5d45de62dbecee1284ae9e13558e8c7b6ff461c6419bb31c96d09237046918cf4a9067ea2b48ef25dcdd"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "w3c-keyname@2.2.8",
+      "name": "w3c-keyname",
+      "version": "2.2.8",
+      "purl": "pkg:npm/w3c-keyname@2.2.8",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/w3c-keyname/-/w3c-keyname-2.2.8.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/w3c-keyname"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "769a2306136c08d37b4fcd939bb936e80e86f4c2f7364843b27c3d9ff7a8c52465541078084b4843f29308b2361707f76ad6925d1858164422dd29671703ef3d"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "yaml@2.8.4",
+      "name": "yaml",
+      "version": "2.8.4",
+      "purl": "pkg:npm/yaml@2.8.4",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/yaml/-/yaml-2.8.4.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "swdr:package-lock:path",
+          "value": "node_modules/yaml"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9a5fc93ce8fd7ce40af113675a88c0ebb19b6740295c0525376510725c2fd9e5604e09fb3bd820f68ee969958a329e20d07de74cbb52f4b573864a4e1482b3a2"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "NotoSansMono-Regular.ttf",
+      "version": "2.006",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6b692c4b6d15ccf59f1c1fe8d11cb8a92f51960f3e9f1f523781755a3af7e29f"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/anthropic-ai-sdk@1.10.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7fc343be7ec189b803c1872267cbaf0381b12ffdb22d972b8ea7b21b262ba563"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/anthropic-ai-sdk@1.10.0/LICENSE-MIT",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d09e6e88d79d708a5b9e9456104cf4ac0bd936191620e143aea35cbd89af3d87"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/astryxdesign-core@0.7.16/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a6855be541fc8f446acd1bc4f2f8efce1ace6dce71dba32fcd8da553ee54b473"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/astryxdesign-core@0.7.16/THIRD_PARTY_LICENSES.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ddaf51728eabb748294d9cce917f0990ab61958214d349869dce314689f48a1f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/astryxdesign-theme-neutral@0.7.16/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a6855be541fc8f446acd1bc4f2f8efce1ace6dce71dba32fcd8da553ee54b473"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/astryxdesign-theme-stone@0.7.16/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a6855be541fc8f446acd1bc4f2f8efce1ace6dce71dba32fcd8da553ee54b473"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/babel-runtime@7.29.14/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "117da2af0d4ce0fe1c8e19b5cff9dcd806adf973d328d27b11d4448c4ff24f76"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/csstype@3.2.3/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "11d55bd4541c75ee7879547ac49089c489163dae49551389713c3d026cab383e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/fast-sha256@1.3.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/fflate@0.7.5/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "62249119bb7df6e54300f37a37145c26a6d4420410aac8881a119c5b427cf751"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/fontsource-courier-prime@5.3.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "195bfcfb42f32343efc8475e902c3c4936cda7a9c435c39634e03c1e85fa862b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/formatjs-fast-memoize@3.1.7/LICENSE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b1cc980e28e9e48f377db191578a9361494ca7117185b69dd66cabaf5b460fb7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/formatjs-icu-messageformat-parser@3.5.18/LICENSE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b1cc980e28e9e48f377db191578a9361494ca7117185b69dd66cabaf5b460fb7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/formatjs-icu-skeleton-parser@2.1.11/LICENSE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b1cc980e28e9e48f377db191578a9361494ca7117185b69dd66cabaf5b460fb7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/intl-messageformat@11.2.15/LICENSE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cc4143615b27c66eafbe913f132a9e41ac14c1e2ec6b2df24dafeaa97f028850"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/json-schema-to-ts@3.1.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "18a2bfd070b08bd1cc538c90f59989a9523e070e72fe9a9068593c3e82f44fa7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/lucide-react@0.468.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1e7290b35280a048667bbf0ebabac1c7fd52a75300e8b2946ac165715997f2bc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/lucide-react@1.74.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/noto-sans-mono@2.006/OFL.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0e041aeb54dfca5f4f2b5006e3440c60bfaac45da39588ddc9f2ba94daf1eb50"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/opentelemetry-api@1.10.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/orderedmap@2.1.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "869c30f368eb08735e779027b9f4bc9fea2f39624351856aebe42741f0bc0884"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/pg-cloudflare@1.4.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "192b8f5c96900f04a1271dec39688655d7416c1c6ea84a508e18b50d2b6751f3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/pg-connection-string@2.14.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2244b5486c4427001b6756a87b9a297d427c111dcc3ba64a097492a8979c23d0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/pg-int8@1.0.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4e8e87ccdfc7e4b47fd89015f78468aa53b6bf43ab6e6e12d43e8f55294911de"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/pg-pool@3.14.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4f15ee7fc2a72082859d7e0d12dfa4bcdd70b1c744ad3850d07780730ac08557"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/pg-protocol@1.16.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "192b8f5c96900f04a1271dec39688655d7416c1c6ea84a508e18b50d2b6751f3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/pg-types@2.2.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2c8a6e1b7782f0ca241792868af742f1c281c9661f59ec36c9acf40381c86645"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/pg@8.20.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "192b8f5c96900f04a1271dec39688655d7416c1c6ea84a508e18b50d2b6751f3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/pgpass@1.0.5/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f660a02f22de943c8c28a93791e8571c67f9088be93226fd526842b586cb4db4"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/postgres-array@2.0.0/license",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/postgres-bytea@1.0.1/license",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/postgres-date@1.0.7/license",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/postgres-interval@1.2.0/license",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/prosemirror-commands@1.7.2/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef0b452ced6304db2ce78ca66de1fc7b97bab05bc1750c95df359ed3fe1d65c8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/prosemirror-history@1.5.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef0b452ced6304db2ce78ca66de1fc7b97bab05bc1750c95df359ed3fe1d65c8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/prosemirror-keymap@1.2.3/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef0b452ced6304db2ce78ca66de1fc7b97bab05bc1750c95df359ed3fe1d65c8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/prosemirror-model@1.25.13/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef0b452ced6304db2ce78ca66de1fc7b97bab05bc1750c95df359ed3fe1d65c8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/prosemirror-state@1.4.4/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef0b452ced6304db2ce78ca66de1fc7b97bab05bc1750c95df359ed3fe1d65c8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/prosemirror-transform@1.12.6/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef0b452ced6304db2ce78ca66de1fc7b97bab05bc1750c95df359ed3fe1d65c8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/prosemirror-view@1.42.9/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef0b452ced6304db2ce78ca66de1fc7b97bab05bc1750c95df359ed3fe1d65c8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/react-dom@19.3.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/react@19.3.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/rope-sequence@1.3.4/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "530424aebdd0e73f53238d1f89df250057bc8d8ce090cf5954197fadce5bf226"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/scheduler@0.28.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/split2@4.2.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c372ef2fa1dfcb124ed807609751e75e3a009f108c5724916b489288fcb88a0c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/stablelib-base64@1.0.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1605b77bebe018db1fc27bd22fbcdeed1335c617937a124299a8b042b42b0fb6"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/standardwebhooks@1.3.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5ec8c7b26b64d881a6706617bed25c049f97f2f35de034c756de8546fd6dbe27"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/styleq@0.2.1/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b00770e3c5d6a029cb104f7ac0d328c88ec684d31e8188c61ca91fcc17743cdc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/stylexjs-stylex@0.19.2/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/ts-algebra@2.0.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "18a2bfd070b08bd1cc538c90f59989a9523e070e72fe9a9068593c3e82f44fa7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/types-react@19.3.0/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/w3c-keyname@2.2.8/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "869c30f368eb08735e779027b9f4bc9fea2f39624351856aebe42741f0bc0884"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/xtend@4.0.2/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "82e67379203d5794e7c44549847d8d64ae6904591381682360470898bd306821"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/yaml@2.8.4/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5bba27375d93e9119f76c1015f7672cf9ad5f70952296e0842fb2243d6376869"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/LICENSES/zod@4.6.7/LICENSE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3f1189b28e3866e0d979968d466b78f813f76827cfdca1fbb124cc0a5c8841f8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/THIRD_PARTY_NOTICES.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "78606dccbf184d16ac88938c7b9c9799e633265fb8cfbf2c411365f841920b7b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/about.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6606744b737f4ab149a64c13884d4ece1031567a7391ac9f554ee74ae30455cd"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/AiPartner-B1hC8fbQ.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "353738b6ee3c9082cf184324faa63b4098649999c663e19258d418bc9d1f3636"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/AiPartner-Cwipft16.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5182b67919f07f399ba5edef3fe49a290dc476519c5c46afd7d91909b2241e88"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/Badge-BSPsh4Pu.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8757262cbe5794064b879460608083a2a7bd27eb33c41adeab79b3c3e371babd"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/Banner-CmXlPLuc.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "533f92bdf95e9fb341af15175cc7716642005b2386e9250e7d7b991fd531dd8e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/BottomSheet-DOwu5UCw.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ddd72635761741b419f79ff5884d7e585fde2bba176ca1487367329eea983f70"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/Card-BrAWmyAV.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dd5a5629f5db86151348ed79554482dfd8ecc4315c39bc31dbde9a3ee666fe22"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/CreatorStudio-57KhaoIw.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9a3cb45c1d113495d2ef7a61073731983fb9d7dc912e4fd64e82302197e7de12"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/CreatorStudio-Cnz93gNn.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cad9105e5239c1b5b6330f2685c5f66ba574f69bdd5f85f7d515569d6e4e11f2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/DialogHeader-BVUOiXcc.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "da5c12e825ff8f5461bc2534098be715db9fa5eee66659c7807d1dd53bfc1875"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/DropdownMenu-rm1GVy9i.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a8e2c221aca4810aa200f08116b8b91c5d930008f91ef81305d331aab8bdea74"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/EditorialView-BRy8E2WG.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "97e116950fa19051c6452e206dd2c66471fde42cc8184d9b27561ea7f24cfe1c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/Grid-DAaydg34.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f3413dd5c1c1e1b30a836fc22115329e63eb64dcc46388118389bbd83ed1c197"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/ItemSwipeLayer-BPBIBp21.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f3fdf26474a28fb4dd79cb31b4bfd1d795a44da59afa99c3a69e35526f9a751d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/MediaLibrary-Bl_60fA2.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "924ff1d980732580b4243864332fb2a00b07fdbd852f0976f7596d60d8f32c98"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/MediaLibrary-DTiUOB8C.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a39c90750fe1c9c3f3f8f2dc90f8342fa5ab4fbba01fa3b383353c376ee0e24a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/MenuBottomSheet-CLhP7jWt.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "672c29639504b55051e4519101eb5ab23547dfd56e6d9551632e142896791ee5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/MetadataListItem-CmVSsMjq.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0ad0d853311a64a6d7952436a42fb7996f57b4fb66b21e6fecc16157f1f36d33"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/NewProjectDialog--jAIPRKd.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2146aab96921bba3aa5e7702897320dc476281292d70046ecb7703452e924d79"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/NumberInput-D5z3_wmO.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8dca61249fd6cc63cb88d57c0acbadf47cbb87439869b88208e5841685d0a6bb"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/PageHeader-mmU14DcY.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "04d56fddef503595ff3752387ff3ed561467b4d6b1fd26d8f4e543c5513152de"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/ProductionView-CRtrQ2kE.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f63f3f90d9cdec4ed22c3371c1269a3fa6bf7f0748ca578440b21a390483ff19"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/ProductionView-U2fRH6an.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "51a3ad5e74bd5366559106efe8aa2a91674605c62f08e7e07ea35361f39660e2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/ProgressBar-DIEq5jYl.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8af4ae29e9c844fd50dbf1949f409c4084f6dd6c101b70c1d93f432d35a6e221"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/ProgressBarMarkTooltip-C0wOP1QV.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f904d6dd5594676c094b2d8cf77899432d24b322ca9689d3337fc8445e6bca1b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/ProjectView-DutiM35x.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "01141be051c71198d34fe39aeb591c0a001b7dd5875f51e799858f5f3c0fe20e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/RecoveryDialog-DTGC85Uf.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b9011f9ad9ce02b013e4f81351005316714e5a5a332a9a6b9f72285d34cdb67e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/ScriptTools-BS8iSlx_.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "28b0168fb387f4c932d1a0205326ba419fa6f42f76606e965f947b4be20bf25c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/Selector-Cm5ALcGm.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f41a69bb9d7a5b8f8088be2dad3b27e2c711972f70cc67b2a3ded893bd9aff51"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/SeriesView-D5MKkeGG.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4c4cb22be3519f2773f4a3ee79e58998018c450996a5c5e8f53263d97dfaf705"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/ShortcutsDialog-DTJjx8g4.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "edde4ffd632e77ad13869580237564fec656ef3648ec6a5ff38d24392c65c738"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/StatusDot-DBt9Y71e.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "38df5e3456b20a67b6c0a7861f73ac09b202561cc2fd6ebc73b19349a0a631eb"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/StoryDrawer-FVjJuE47.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "13b648812f4a56a564f4a13e815da776ec26b439605ec9a0c33d8621d3bc92bf"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/StoryParts-ChOdrZnf.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4d00d7c6f891583569b4e14a5352f07f0bf030bd44715d92b33194473963617b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/Tab-aUTByeVO.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4ecaaeefde4e7b16c77041cb7a2800f5a1a7b38f1872c07f69020b6205b3a492"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/TextArea-BgMv9E2o.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "978cc8a20d5dbc4abfc6685fddf0d89332f050580bfd4e18275f4766ab33da2b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/Token-DgUI0yq7.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3b8ce78596d0fb8b362a2a3d7ba7305b8a6d5eac63a5aff6f566bc76c1bfe379"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/about-CTkuC1-7.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6787c5cfcc1448d1e010bc62e2c643f31a7bdeae5cdcc662617484b8ce99ac84"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/analysis.worker-cugJM9cz.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a37c4c84cca7d813a15e8db32ce6435029a6807eb16ea8422cec2ce4370dd020"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/arrow-up-7S0_Ftie.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "281382eb375c08bb1661f1a29a17979750f80a7cb13860bf047e3b3dc2002d63"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/av-D_ZmX7LR.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8088ee348691c2f784e4255e6795d7897f4cce8114ccc53c590a645959e1daef"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/av-timing-DUlQLZ0v.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4f6bccb07769841c6f0aacc2faf651c262008a4ff047c7d1240262d4576dcf62"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/beat-plan-D7IRnJmP.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ff1bc01e7ba84705a92b97bc06bb34736b2b58e0da26227e7f3c31bd54b5680e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/calendar-days-68l2lfsQ.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aba9ecf67af1081fefdb8c598b3c823ec096883a9e73f8e92bfa081dd399b756"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/check-B8XQYYmR.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "91c6ff9d9dcd9451c77b15b514ec36c2e5db1da10a2124912c7a8a2ccf7dc1c5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/chevron-down-jLseCI0s.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d61cd9486e2b782a62e8cf332cdd22130b8ea31b2adf3260414e4adc616339bc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/circle-check-BtOXQrMD.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "088717bd70f21c8353e5cab084efccad87d3d386a5c03297b47c7cf351a1f030"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/clock-3-GTajeBak.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b30a11737f2ffbe9f95da609ed6fc0bdb3f7aca9e54adc52c00a41cc6ad17b39"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/copy-C28gvQRO.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9428474a39ce4d5b4c0625a80902bb413cd1c8e30f834fad783b78cf06821776"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/courier-prime-latin-400-normal-BAlbUm6l.woff",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "eef1a8c90dd3e7c8ebcc79b6404e8b45fa7760b211d1e41af545f4f4076560d2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/courier-prime-latin-400-normal-BbyBr73r.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f09844e1f4fe9e67df2cc77474519e68756d559b4648278b9dd4f03c8ac9c31f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/courier-prime-latin-700-normal-CVvp4Sof.woff",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d6ad67763840787d840fc035f814826739be14c024ad25a75446fc2459c559d5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/courier-prime-latin-700-normal-D1YCjmaD.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5c7ae1cc9aae183453565c836b74a1b988f5f2e52b65098decb909b3930957ec"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/courier-prime-latin-ext-400-normal-B-EsvyE4.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "efbea074e3d87eecd5bcc05fc363853b68e703a45ecb896cd804c80c9918acd0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/courier-prime-latin-ext-400-normal-CKOCNFvK.woff",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d8a1479fe57eb811b430248d152fc4a1c88e753bfd27cd60f7e0b5554c8d8611"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/courier-prime-latin-ext-700-normal-BIFoAzHx.woff",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c2390f14d965bf416a168ed83877fe6a387ddb8cc82e2d0775104b2ec19e456e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/courier-prime-latin-ext-700-normal-ByMJlNdM.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b7ce6854b9082533919ab47566fc92e9dac95d9a9cc209f5ee1922faa6a19ea9"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/demo-CmILFiSL.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "353545a88cff7be649320128a52506b3255621b3210c4fd0a177277a1d0fb3ea"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/download-CfSk9AXK.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "56aeb1b51338cb21e820e886d465d3af9d3157698c0aa50303a709055d635078"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/editor-9GPHJuwa.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4d83dfb0baaa231167fe33a0ba06937dcf2f3e3436242ef5c62c98c243e7c4b3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/editorial-model-CDwZCqrh.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "97db27d0dccd4dd0248a36ffdf481f0ef694cb5dfbe68a846bad442003930219"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/expand-DJHZtHiO.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6f19a90d6d73107423655015bce8ac85d238c712f8c011886bdb0d46587596dc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/folder-plus-BaRB2ZcF.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "24dd331c662e7c1998eef895d3153f5d81ff027b22c3e7549f0b5855ac7c22c4"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/formats-CdRqeg3_.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3b3330364c74ed1cacdf8d0818f63b3a58bcca2ec5417419e708cf3c30928d27"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/grip-vertical-FdB7ShSy.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e651e10f8cc56142b66af5682f63f7399daa5f25f30a427426f5276685f61f98"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/image-vfa4zAhP.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fd7b72f38100160666fe814962e3c245c2e218f9bbdffe30ebaf1fe228464927"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/import-view-B5kptq5e.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0f48839d8df350ca10cabf393318ff13031ead6f146450f98b9fa272971e02be"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/index-Df17BGMI.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "027b1afb2a409aca0632d849aa2ff14c77a3113d3862257460e6ce20a5d2181b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/index-DfCcoC7L.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d06933942e2b2f84ab74db8b5d14c21f83dfc916211336b75b1040dd31514e04"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/insert-DRweE0B9.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "47f169fa1079959e7240ac2b532c54b4b62a82fd34309d19fbc750aa3c98bc1f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/interchange-CKfTVHTR.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "97b4c8495868f9296856da10adbdd06052629aceec69fa2449ee30c993310db9"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/interchange-D5opRo2C.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ebaec35e2458d7bdf33dee1fc8334fb717f4dd81da01878cd8a5f660854567e2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/key-round-Kfq34m1F.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "70a148de2f3f03561472d48c647ae94ee84a4051a7d16d45c222e75259e7045a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/link-2-DYfWO3Dj.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e5470703bc52ae6a3c337007a688d8dd01f5f3ceed7af4b4835b534fa8794079"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/list-1JnCeQMR.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9d906831a8fa13fdc73f8e0d6cea93f15ad342d46d5678a274436a42f495e190"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/media-v0whwGmL.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "183e0f87fb2179c4829e55de16d6fe0a284843ff28efb0f2719dbcb4e39c776e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/message-circle-CEJJ_pBB.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4e7ce33de188965dfe51320e9dc390c2a4a44c1137fed8097ac1c5eff1851b33"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/message-square-UiNOixP-.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "da23b23a0015e29d17c098ce14725a21de17e794eb5ec1a9d07deef5739443ec"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/minus-BsTPRm9Q.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3b60736855388c323fcf9bce1320f9af080e116eba352e9df83d0d86c65d0b04"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/model-D-N8E6qd.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "077e1cea4a2deb363c98ac2880aa67a092ef6a3d09fffeba2f9681668ed41162"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/outline-DFTzF6AD.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b2f55ff9f55259aca4ef5ec097cea806509f115f4889f04e144e4c2bfd95e38a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/pdf-write-DiWLFhyn.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6a1155144ef77b46d73f4ae0f8c2c92f23225970df9b4ec31bdac3d564067cfc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/plans-Dbq-rkMK.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "59f431a8ca23adf51d997f017b1021e3e30119a11de888f82af2a1df51167290"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/plans-DwSVofBp.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1c52155068a0bc9d41a0faa13f4f0461c3c45f10890cb8cc8b5e8d9034a15911"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/play-DgS8dtU2.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aeffd6af6e91ccf051216c5c6309dae4208f5e937873d9e331b59c44f58c4adf"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/print-n5qgkFey.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fba594b7f554f01ca5ad58fa6e75648286093b500d24ba1af6e1820886e2d561"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/printer-DniVWOqp.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ddd56e3d4ee304b3c17f1f5d1a48fb331b5c4a869681df17c38cb86198ddb101"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/react-CRUwp1Gv.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9326e0d6c1b7b224bf6412979869cac48e5609e4f5b09e8965c680677f2692a2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/reconcile-CW7lo1BA.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "38c6c90a2bf22ee53f36fff57c406619fb8e471be522f6229a9c09080834040a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/rows-3-D0Cn0J0K.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "875d6b344f3aab03f947d9b116ef7166bc922d9db393273ed4a0edcd652b58b1"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/screenplay-CACgRZ-v.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9a1f7e8919607b5e40075a8ce3bb136dd0ad0fdc0f24302bb944c580b6ec1ec3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/series-analysis-yY7tjnwF.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "40b427c6bf39178ab076bf92b7aad93b8113ce0fe7e38ebe29f73bb1e17318b8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/square-CbByP-Hu.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a5a01a1792171e7110d4b3e566d6259a7cdd2534d5d3cde455052edca4d65a89"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/styles-bvIsJMTS.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "effaebc55748e90b9a6b2eae749120d5ebda3f6b5e090b109a81cc12ea06e313"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/target-CYqmJzVp.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "48128cf266513e91afbadbc71a8f616b0884380bb9ced4b910e26618022a3cfb"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/team-ui-Czd7Z3ak.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b66a07a5c13b48b7f2ef5ca2987542e0ee328e0c2451e4b55a2f5febb45c6198"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/team-ui-axK32oWf.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ec76745bec90a1e259d1c271d1b000cc4899fe0b36cd36526543b7de3a9beaf8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/trash-2-ON6sA9YN.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5e190f46b3d95571701d4f933b2bbebc9b65e44bbf92755798293db728ef3220"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/triangle-alert-BvIBA93n.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "72f0860d8a22564a003f2f9ef4626aa66f8fde01f4ae983e284bcf0ecb06a32f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/upload-CxcinUeo.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4d413ae5dc38121c4cb4cb883633ae0e7bb66310e8a395324cda8ffa6df610d1"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/use-story-analysis-eyVl4D08.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f831a498848435e02579662104cb83a0cd32bfdbd5c8a70f3287f05ad10a7648"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/assets/useGroupPressTracking-D-V03-n_.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0ca912ef7b9e7f1e7480c7e83836d9582d1abffe9f0a71e86f731f2cc691cb2c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/bundled-packages.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2f8525921dacb309075958fb5d504188d36a327df39fa827a6dab49828796d4b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/index.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2bde98db30b4561aaf058af59b0343783bf09ada1ea327e9fed0411300b43496"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/manifest.webmanifest",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aace7195e84378fa8ea61cc3bf0a42a7019ec80ebd0ad92feb3a5460b1a10ed0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/sw.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c5ee83d9dbf4009479256610eb067ae26936436befeefa0bbcbe16f2ec76453b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/swdr-192.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "753f3a42fd7036adea6fb59562bec629e5733b8f72319b4414c0ea3355a34b55"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "web/swdr-512.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b3d10489eb4714e086e35890dec7c851defa48e5c84c4c08221d33bec4a07e49"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "README.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b49d40cf32302d7e06451ee1d1d7ead89963291c51a73ed297696f6161011313"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "launch.mjs",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7dca363dfa591267511577a3d9465458bb73ea6eb2e38f29cb03b31808844862"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "release.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2c46a343f5c69802fe83d2ca36f1f79e8e0a1683085c162146f9313e5a22f620"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Launch.cmd",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "af79c4d7c86b018dd2711218b6805217611bbec82dda6874bf85ecf1b41639c0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Launch.command",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "203885dbed33a9377ad278faa2e41f7cda0facf0222de1a1916464d26f9821b7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Launch.sh",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "203885dbed33a9377ad278faa2e41f7cda0facf0222de1a1916464d26f9821b7"
+        }
+      ]
+    }
+  ]
+}

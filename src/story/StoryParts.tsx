@@ -1,4 +1,5 @@
-import { Avatar } from '@astryxdesign/core/Avatar';
+import { CharacterAvatar } from './Portrait';
+export { CharacterAvatar } from './Portrait';
 import { Button } from '@astryxdesign/core/Button';
 import { Divider } from '@astryxdesign/core/Divider';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -6,7 +7,6 @@ import { Item } from '@astryxdesign/core/Item';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import type { Project, WorkspaceViewProps } from '../model';
-import { resolveCharacterPhoto } from './series-analysis';
 import type { CanonState } from './series-analysis';
 import type { Character, KnowledgeState, RelationshipState, StoryKind, StoryPoint } from './series-model';
 import { episodeCode, orderedEpisodes } from './source';
@@ -91,7 +91,7 @@ export const relationshipStyle: Record<RelationshipState, {
 export const knowledgeTokenColor: Record<KnowledgeState, TokenColor> = {
   Confirmed: 'green',
   Unresolved: 'yellow',
-  Believes: 'purple',
+  Believes: 'purple', Suspects: 'yellow', Unaware: 'blue',
   Refuted: 'red'
 };
 
@@ -105,28 +105,6 @@ export const kindTokenColor: Record<StoryKind, TokenColor> = {
 };
 
 export type CanonLookup = Map<string, CanonState> | undefined;
-
-/** Portrait avatar for a story character with an initials fallback. */
-export function CharacterAvatar({ project, character, size = 40, shape = 'circle', decorative, highlighted }: {
-  project: Project;
-  character: Pick<Character, 'name' | 'aliases' | 'photoAssetId' | 'portraitUrl'>;
-  size?: 'xsm' | 'sm' | 'md' | 'lg' | 'xl' | 24 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96;
-  shape?: 'circle' | 'rounded' | 'square';
-  decorative?: boolean;
-  highlighted?: boolean;
-}) {
-  const src = resolveCharacterPhoto(project, character);
-  const ringStyle = highlighted
-    ? {
-        display: 'inline-flex',
-        borderRadius: shape === 'circle' ? 'var(--radius-full)' : 'var(--radius-container)',
-        boxShadow: '0 0 0 3px var(--color-background-surface), 0 0 0 5px var(--color-accent), var(--shadow-med)'
-      }
-    : { display: 'inline-flex' };
-  return <HStack as="span" align="center" aria-hidden={decorative || undefined} style={ringStyle}>
-    <Avatar src={src} name={character.name} size={size} shape={shape} tooltip={false} />
-  </HStack>;
-}
 
 /** Marks records that belong to the working draft or have changed since the latest approved canon. */
 export function CanonBadge({ id, states }: { id: string; states: CanonLookup }) {
@@ -151,7 +129,7 @@ export interface PointPrefill {
 export const knowledgeDotColor: Record<KnowledgeState, string> = {
   Confirmed: 'var(--color-success)',
   Unresolved: 'var(--color-warning)',
-  Believes: 'var(--color-accent)',
+  Believes: 'var(--color-accent)', Suspects: 'var(--color-warning)', Unaware: 'var(--color-info)',
   Refuted: 'var(--color-error)'
 };
 
@@ -237,7 +215,8 @@ export function PointRows({ rows, project, onOpen, onEdit, empty, showKind = fal
         ? point.participants.map(id => people.find(person => person.id === id)).filter((item): item is Character => Boolean(item))
         : [];
       const names = matched.map(person => person.name);
-      const summary = [names.join(' · '), point.detail].filter(Boolean).join(' — ');
+      const summary = [names.join(' · '), point.detail, [point.storyline, point.marker, point.timing, point.storyDate].filter(Boolean).join(' · '),
+        point.factType && `${point.factType} · ${point.subject} — ${point.value}`].filter(Boolean).join(' — ');
       const tag = stateTag(point, showKind);
       const flag = flags?.get(point.id);
       const hasCanonBadge = Boolean(states?.get(point.id) && states.get(point.id) !== 'approved');

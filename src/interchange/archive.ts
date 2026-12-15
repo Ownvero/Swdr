@@ -1,4 +1,8 @@
-import { BLOCK_KINDS, DOCUMENT_KINDS, PROJECT_KINDS } from '../model';
+import { validRevisionRuns, validRevisionSets } from './fdx-revisions';
+import { validateDetails } from '../story/record-review';
+import { validateCharacterAdditions } from '../story/casting';
+import type { Character } from '../story/series-model';
+import { BLOCK_KINDS, DOCUMENT_KINDS, PROJECT_KINDS, TEXT_STYLES } from '../model';
 import type { Asset, DocumentModel, Project } from '../model';
 import { dataUrl, dataUrlBytes, MAX_FILE_BYTES, pack, requiredText, unpack } from './container';
 
@@ -62,12 +66,22 @@ function validateDocument(
     const episodeId = opaqueId(item.episodeId);
     if (activeEpisodes && !activeEpisodes.has(episodeId)) throw new Error('A document links to a missing episode.');
   }
+  if (item.fdxSource !== undefined && item.fdxSource !== true) throw new Error('Invalid FDX source marker.');
+  if (item.fdxRevisions !== undefined && !validRevisionSets(item.fdxRevisions)) throw new Error('Invalid FDX revision settings.');
   const scenes = new Set<string>();
   const blockIds = uniqueIds(list(item.blocks), block => {
     acceptKind(block.kind, BLOCK_KINDS, 'screenplay element');
     string(block.text, 'screenplay line');
+    if (block.styles !== undefined) for (const value of list(block.styles)) {
+      const range = record(value);
+      acceptKind(range.style, TEXT_STYLES, 'text style');
+      if (typeof range.from !== 'number' || typeof range.to !== 'number' || !Number.isSafeInteger(range.from) ||
+          !Number.isSafeInteger(range.to) || range.from < 0 || range.to <= range.from) throw new Error('Invalid text style offsets.');
+    }
+    optionalString(block.customType, 'custom paragraph type');
     optionalString(block.sceneNumber, 'scene number');
     optionalString(block.revision, 'block revision');
+    if (block.fdxRuns !== undefined && !validRevisionRuns(block.fdxRuns)) throw new Error('Invalid FDX revision ranges.');
     if (block.kind === 'scene') {
       const scene = opaqueId(block.sceneId ?? block.id);
       if (scenes.has(scene)) throw new Error('A screenplay has duplicate scene identifiers.');
@@ -79,6 +93,8 @@ function validateDocument(
   uniqueIds(list(item.beats), beat => {
     string(beat.title, 'beat title');
     string(beat.notes, 'beat notes');
+    if (beat.storyline !== undefined && string(beat.storyline, 'storyline').length > 120) throw new Error('A storyline name exceeds 120 characters.');
+    if (beat.setupBeatId !== undefined) opaqueId(beat.setupBeatId);
     if (beat.sceneId !== undefined) opaqueId(beat.sceneId);
   });
   uniqueIds(list(item.avRows), row => {
@@ -114,6 +130,22 @@ function validateDocument(
 interface ArchiveAsset extends Omit<Asset, 'dataUrl'> {
   entry: string;
   size: number;
+  crc32?: number;
+}
+
+// fflate's synchronous reader does not verify ZIP CRCs. A manifest checksum
+// catches accidental media damage, including same-size substitutions. Use an
+// encrypted backup for authenticated protection of the entire archive.
+const table = Uint32Array.from({ length: 256 }, (_, index) => {
+  let value = index;
+  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
+  return value;
+});
+
+function checksum(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = (crc >>> 8) ^ table[(crc ^ byte) & 0xff];
+  return (crc ^ 0xffffffff) >>> 0;
 }
 
 export function exportArchive(project: Project): Uint8Array {
@@ -124,7 +156,7 @@ export function exportArchive(project: Project): Uint8Array {
     const entry = 'assets/' + opaqueId(asset.id);
     if (Object.hasOwn(files, entry)) throw new Error('Two attached assets use the same identifier.');
     files[entry] = bytes;
-    assets.push({ id: asset.id, name: asset.name, mime, addedAt: asset.addedAt, entry, size: bytes.length });
+    assets.push({ id: asset.id, name: asset.name, mime, addedAt: asset.addedAt, entry, size: bytes.length, crc32: checksum(bytes) });
   }
   files['manifest.json'] = JSON.stringify({ format: MAGIC, version: VERSION, project: { ...project, assets } });
   const archive = pack(files);
@@ -144,9 +176,9 @@ export function importArchive(data: Uint8Array): Project {
   string(project.createdAt, 'creation date');
   string(project.updatedAt, 'update date');
   optionalString(project.archivedAt, 'archive date');
-  record(project.modules);
+  const modules = record(project.modules);
   const restored: Asset[] = [];
-  const assets = uniqueIds(list(project.assets, 1000), asset => {
+  const assets = uniqueIds(list(project.assets, 2047), asset => {
     const id = opaqueId(asset.id);
     const mime = string(asset.mime, 'asset type');
     const entry = 'assets/' + id;
@@ -154,8 +186,19 @@ export function importArchive(data: Uint8Array): Project {
     if (!assetMime.test(mime) || asset.entry !== entry || !bytes || asset.size !== bytes.length) {
       throw new Error('An asset is missing or inconsistent with its archive manifest.');
     }
+    if (asset.crc32 !== undefined && asset.crc32 !== checksum(bytes)) throw new Error('An asset checksum failed. Restore another copy.');
     restored.push({ id, mime, name: string(asset.name, 'asset name'), addedAt: string(asset.addedAt, 'asset date'), dataUrl: dataUrl(bytes, mime) });
   });
+  if (modules.story && typeof modules.story === 'object' && 'schema' in modules.story && modules.story.schema === 1) {
+    const story = record(modules.story);
+    for (const data of [story.draft, ...list(story.canon ?? []).map(entry => record(entry).data)]) {
+      if (!data) continue;
+      for (const point of list(record(data).points ?? [])) validateDetails(record(point));
+      for (const character of list(record(data).characters ?? [])) {
+        validateCharacterAdditions(record(character) as unknown as Character, assets);
+      }
+    }
+  }
   const episodes = uniqueIds(list(project.episodes, 5000), episode => {
     if (!Number.isInteger(episode.season) || !Number.isInteger(episode.number)) throw new Error('The archive contains an invalid episode position.');
     string(episode.title, 'episode title');

@@ -58,13 +58,16 @@ test('providers switch on by key, and a custom server serves your own fine-tuned
   assert.equal(listed.defaultModel, 'custom:my-voice-lora');
 
   let text = '';
-  await streamAi(readAiRequest({ mode: 'continue', model: 'custom:my-voice-lora', context: 'Project: Lamp', prompt: 'darker' }), chunk => { text += chunk; }, undefined, env);
+  await streamAi(readAiRequest({ mode: 'continue', model: 'custom:my-voice-lora', context: 'Project: Lamp', prompt: 'darker', maxTokens: 512 }), chunk => { text += chunk; }, undefined, env);
   assert.equal(text, 'NORA\nI kept the ticket.');
-  const sent = fake.seen[0] as { model: string; stream: boolean; authorization: string; messages: Array<{ role: string; content: string }> };
+  const sent = fake.seen[0] as { model: string; stream: boolean; max_tokens: number; authorization: string; messages: Array<{ role: string; content: string }> };
   assert.equal(sent.model, 'my-voice-lora');
   assert.equal(sent.stream, true);
   assert.equal(sent.authorization, 'Bearer secret');
-  assert.match(sent.messages[0].content, /writing partner inside SWDR[\s\S]*<project_context>\nProject: Lamp/);
+  assert.equal(sent.max_tokens, 512);
+  assert.match(sent.messages[0].content, /writing partner inside SWDR/);
+  assert.doesNotMatch(sent.messages[0].content, /Project: Lamp/);
+  assert.match(sent.messages.at(-1)!.content, /<project_context>\nProject: Lamp/);
   assert.match(sent.messages.at(-1)!.content, /Continue the scene[\s\S]*Writer's note: darker/);
 });
 
@@ -216,4 +219,25 @@ test('a model that thinks too long without writing is stopped without switching 
   const env = { SWDR_AI_CUSTOM_BASE_URL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`, SWDR_AI_FIRST_TEXT_MS: '300' };
   await assert.rejects(streamAi(readAiRequest({ mode: 'outline', model: 'custom:slow-thinker' }),
     () => assert.fail('An unapproved model wrote output'), undefined, env), /took too long to start answering/);
+});
+
+test('truncated or refused streams cannot finish as a reviewable draft', async t => {
+  const endings = ['', 'data: {"error":{"message":"private"}}\n\ndata: [DONE]\n\n',
+    'data: {"choices":[{"finish_reason":"length"}]}\n\ndata: [DONE]\n\n',
+    'data: {"choices":[{"delta":{"refusal":"private"}}]}\n\ndata: [DONE]\n\n',
+    'data: {"choices":[{"finish_reason":"stop"}]}'];
+  const server = createServer((request, response) => {
+    request.resume();
+    response.setHeader('Content-Type', 'text/event-stream');
+    response.end('data: {"choices":[{"delta":{"content":"Partial draft."}}]}\n\n' + endings.shift());
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const env = { SWDR_AI_CUSTOM_BASE_URL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1` };
+  const request = readAiRequest({ mode: 'continue', model: 'custom:house' });
+  const received: string[] = [];
+  const run = () => streamAi(request, text => received.push(text), undefined, env);
+  for (let i = 0; i < 4; i++) await assert.rejects(run(), /incomplete|declined|length limit/);
+  await run();
+  assert.deepEqual(received, Array(5).fill('Partial draft.'));
 });
